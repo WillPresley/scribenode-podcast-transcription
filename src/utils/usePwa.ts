@@ -1,9 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from "react";
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[];
   readonly userChoice: Promise<{
-    outcome: 'accepted' | 'dismissed';
+    outcome: "accepted" | "dismissed";
     platform: string;
   }>;
   prompt(): Promise<void>;
@@ -18,10 +18,10 @@ export function usePwa() {
   useEffect(() => {
     // Check if already running in standalone PWA mode
     const checkStandalone = () => {
-      const isStandaloneMode = 
-        window.matchMedia('(display-mode: standalone)').matches ||
+      const isStandaloneMode =
+        window.matchMedia("(display-mode: standalone)").matches ||
         (window.navigator as any).standalone === true ||
-        document.referrer.includes('android-app://');
+        document.referrer.includes("android-app://");
       setIsInstalled(isStandaloneMode);
     };
 
@@ -42,24 +42,24 @@ export function usePwa() {
     const handleOnline = () => setIsOffline(false);
     const handleOffline = () => setIsOffline(true);
 
-    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-    window.addEventListener('appinstalled', handleAppInstalled);
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
+    window.addEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+    window.addEventListener("appinstalled", handleAppInstalled);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
 
-    const mediaQuery = window.matchMedia('(display-mode: standalone)');
+    const mediaQuery = window.matchMedia("(display-mode: standalone)");
     const handleDisplayChange = (e: MediaQueryListEvent) => {
       setIsInstalled(e.matches);
       if (e.matches) setIsInstallable(false);
     };
-    mediaQuery.addEventListener('change', handleDisplayChange);
+    mediaQuery.addEventListener("change", handleDisplayChange);
 
     return () => {
-      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
-      window.removeEventListener('appinstalled', handleAppInstalled);
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      mediaQuery.removeEventListener('change', handleDisplayChange);
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
+      window.removeEventListener("appinstalled", handleAppInstalled);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      mediaQuery.removeEventListener("change", handleDisplayChange);
     };
   }, []);
 
@@ -68,13 +68,13 @@ export function usePwa() {
     try {
       await deferredPrompt.prompt();
       const choiceResult = await deferredPrompt.userChoice;
-      if (choiceResult.outcome === 'accepted') {
+      if (choiceResult.outcome === "accepted") {
         setIsInstallable(false);
         setDeferredPrompt(null);
         return true;
       }
     } catch (err) {
-      console.error('Error invoking PWA install prompt:', err);
+      console.error("Error invoking PWA install prompt:", err);
     }
     return false;
   }, [deferredPrompt]);
@@ -83,6 +83,6 @@ export function usePwa() {
     isInstallable,
     isInstalled,
     isOffline,
-    promptInstall
+    promptInstall,
   };
 }

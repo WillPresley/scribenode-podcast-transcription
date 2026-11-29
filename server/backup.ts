@@ -106,7 +106,7 @@ export function resolveSafeBackupPath(storage: JobsStorage, filename: string): s
 export async function createBackupArchive({
   storage,
   includeAudio = true,
-  customFilename
+  customFilename,
 }: {
   storage: JobsStorage;
   includeAudio?: boolean;
@@ -147,7 +147,7 @@ export async function createBackupArchive({
       filename: job.filename,
       duration: job.duration,
       hasAudio,
-      status: job.status
+      status: job.status,
     };
   });
 
@@ -159,7 +159,7 @@ export async function createBackupArchive({
     jobCount: jobs.length,
     includesAudio: includeAudio && totalAudioSizeBytes > 0,
     totalAudioSizeBytes,
-    jobsSummary
+    jobsSummary,
   };
 
   // Add manifest and raw jobs data
@@ -170,10 +170,12 @@ export async function createBackupArchive({
   const zipBuffer = await zip.generateAsync({
     type: "nodebuffer",
     compression: "DEFLATE",
-    compressionOptions: { level: 6 }
+    compressionOptions: { level: 6 },
   });
 
-  const filename = customFilename ? sanitizeBackupFilename(customFilename) : generateBackupFilename();
+  const filename = customFilename
+    ? sanitizeBackupFilename(customFilename)
+    : generateBackupFilename();
   const filePath = path.join(backupsDir, filename);
 
   fs.writeFileSync(filePath, zipBuffer);
@@ -184,7 +186,7 @@ export async function createBackupArchive({
     filePath,
     sizeBytes,
     manifest,
-    zipBuffer
+    zipBuffer,
   };
 }
 
@@ -230,7 +232,7 @@ export async function listStoredBackups(storage: JobsStorage): Promise<BackupFil
         createdAt: stats.mtimeMs,
         formattedDate: new Date(stats.mtimeMs).toISOString(),
         jobCount,
-        includesAudio
+        includesAudio,
       });
     } catch {}
   }
@@ -260,7 +262,7 @@ export function deleteStoredBackup(storage: JobsStorage, filename: string): bool
 export async function restoreBackupFromBuffer({
   storage,
   zipBuffer,
-  mode = "merge"
+  mode = "merge",
 }: {
   storage: JobsStorage;
   zipBuffer: Buffer;
@@ -292,7 +294,9 @@ export async function restoreBackupFromBuffer({
     try {
       const manifestStr = await manifestEntry.async("string");
       const manifest = JSON.parse(manifestStr) as BackupManifest;
-      console.log(`[Restore] Restoring ScribeNode backup created on ${manifest.createdAt} from v${manifest.appVersion}`);
+      console.log(
+        `[Restore] Restoring ScribeNode backup created on ${manifest.createdAt} from v${manifest.appVersion}`
+      );
     } catch {}
   }
 
@@ -329,8 +333,9 @@ export async function restoreBackupFromBuffer({
 
     // Check if zip contains audio for this job
     // Can be named audio/<id>.audio or audio/<filename>
-    const potentialAudioFile = zip.file(`audio/${job.id}.audio`) || zip.file(`audio/${safeJobId}.audio`);
-    
+    const potentialAudioFile =
+      zip.file(`audio/${job.id}.audio`) || zip.file(`audio/${safeJobId}.audio`);
+
     if (potentialAudioFile) {
       try {
         const audioData = await potentialAudioFile.async("nodebuffer");
@@ -360,6 +365,6 @@ export async function restoreBackupFromBuffer({
     restoredJobsCount: restoredJobs.length,
     restoredAudioCount,
     mode,
-    warnings
+    warnings,
   };
 }

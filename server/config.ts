@@ -45,10 +45,10 @@ export const DEFAULT_MAX_UPLOAD_SIZE_MB = 100;
 export const getMaxUploadSizeMB = (env = process.env): number => {
   const raw = cleanEnvString(
     env.MAX_UPLOAD_SIZE_MB ||
-    env.MAX_FILE_SIZE_MB ||
-    env.MAX_UPLOAD_SIZE ||
-    env.MAX_UPLOAD_MB ||
-    env.MAX_FILE_MB
+      env.MAX_FILE_SIZE_MB ||
+      env.MAX_UPLOAD_SIZE ||
+      env.MAX_UPLOAD_MB ||
+      env.MAX_FILE_MB
   );
   if (!raw) return DEFAULT_MAX_UPLOAD_SIZE_MB;
 
@@ -64,7 +64,9 @@ export const getMaxUploadSizeBytes = (env = process.env): number => {
 };
 
 export const getBasicAuthCredentials = (env = process.env): BasicAuthCredentials => {
-  const rawEnableFlag = cleanEnvString(env.BASIC_AUTH_ENABLED || env.ENABLE_BASIC_AUTH).toLowerCase();
+  const rawEnableFlag = cleanEnvString(
+    env.BASIC_AUTH_ENABLED || env.ENABLE_BASIC_AUTH
+  ).toLowerCase();
   const rawDisableFlag = cleanEnvString(env.DISABLE_BASIC_AUTH).toLowerCase();
 
   // 1. Explicit disable flag
@@ -79,7 +81,7 @@ export const getBasicAuthCredentials = (env = process.env): BasicAuthCredentials
       enabled: false,
       user: "",
       pass: "",
-      reason: "BASIC_AUTH_ENABLED is not set to 'true' (defaults to FULLY DISABLED)"
+      reason: "BASIC_AUTH_ENABLED is not set to 'true' (defaults to FULLY DISABLED)",
     };
   }
 
@@ -92,7 +94,8 @@ export const getBasicAuthCredentials = (env = process.env): BasicAuthCredentials
       enabled: false,
       user: "",
       pass: "",
-      reason: "BASIC_AUTH_ENABLED is 'true', but BASIC_AUTH_USER or BASIC_AUTH_PASS is missing or empty"
+      reason:
+        "BASIC_AUTH_ENABLED is 'true', but BASIC_AUTH_USER or BASIC_AUTH_PASS is missing or empty",
     };
   }
 
@@ -110,7 +113,7 @@ export const getBasicAuthCredentials = (env = process.env): BasicAuthCredentials
     "${basic_auth_user}",
     "$basic_auth_pass",
     "${basic_auth_pass}",
-    "your_secure_password_here"
+    "your_secure_password_here",
   ];
 
   if (invalidTokens.includes(user.toLowerCase()) || invalidTokens.includes(pass.toLowerCase())) {
@@ -118,17 +121,14 @@ export const getBasicAuthCredentials = (env = process.env): BasicAuthCredentials
       enabled: false,
       user: "",
       pass: "",
-      reason: `Placeholder or invalid token detected ("${user}" / "${pass}")`
+      reason: `Placeholder or invalid token detected ("${user}" / "${pass}")`,
     };
   }
 
   return { enabled: true, user, pass, reason: "Explicitly enabled via BASIC_AUTH_ENABLED=true" };
 };
 
-export const formatDockerTag = (
-  tag = "latest",
-  rawSha = ""
-): string => {
+export const formatDockerTag = (tag = "latest", rawSha = ""): string => {
   if (!rawSha) return tag;
   const trimmed = rawSha.trim();
   if (trimmed.startsWith("sha256:")) {

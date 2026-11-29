@@ -1,13 +1,13 @@
-import fs from 'fs';
-import path from 'path';
-import zlib from 'zlib';
+import fs from "fs";
+import path from "path";
+import zlib from "zlib";
 
 function crc32(buf) {
   let table = [];
   for (let n = 0; n < 256; n++) {
     let c = n;
     for (let k = 0; k < 8; k++) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[n] = c >>> 0;
   }
@@ -38,7 +38,7 @@ function makePng(width, height, getPixel) {
   function chunk(type, data) {
     const len = Buffer.alloc(4);
     len.writeUInt32BE(data.length, 0);
-    const typeBuf = Buffer.from(type, 'ascii');
+    const typeBuf = Buffer.from(type, "ascii");
     const body = Buffer.concat([typeBuf, data]);
     const crc = Buffer.alloc(4);
     crc.writeUInt32BE(crc32(body), 0);
@@ -57,9 +57,9 @@ function makePng(width, height, getPixel) {
 
   return Buffer.concat([
     sig,
-    chunk('IHDR', ihdr),
-    chunk('IDAT', compressed),
-    chunk('IEND', Buffer.alloc(0))
+    chunk("IHDR", ihdr),
+    chunk("IDAT", compressed),
+    chunk("IEND", Buffer.alloc(0)),
   ]);
 }
 
@@ -91,7 +91,7 @@ function renderPwaIconPixel(x, y, size, isMaskable = false) {
   const bgB = Math.round(59 - normY * 17);
 
   // Badge parameters
-  const badgeScale = isMaskable ? 0.70 : 0.78;
+  const badgeScale = isMaskable ? 0.7 : 0.78;
   const badgeHalf = (size * badgeScale) / 2;
   const badgeRadius = badgeHalf * 0.45;
   const centerX = size / 2;
@@ -159,14 +159,14 @@ function renderPwaIconPixel(x, y, size, isMaskable = false) {
       Math.round(r * edgeAlpha + bgR * (1 - edgeAlpha)),
       Math.round(g * edgeAlpha + bgG * (1 - edgeAlpha)),
       Math.round(b * edgeAlpha + bgB * (1 - edgeAlpha)),
-      255
+      255,
     ];
   }
 }
 
-const publicDir = path.resolve('public');
+const publicDir = path.resolve("public");
 
-console.log('Generating PWA icons...');
+console.log("Generating PWA icons...");
 
 // 1. Scalable SVG
 const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
@@ -189,22 +189,22 @@ const svgContent = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512
   </g>
 </svg>
 `;
-fs.writeFileSync(path.join(publicDir, 'pwa-icon.svg'), svgContent, 'utf-8');
+fs.writeFileSync(path.join(publicDir, "pwa-icon.svg"), svgContent, "utf-8");
 
 // 2. 192x192 PNG
 const png192 = makePng(192, 192, (x, y, w, h) => renderPwaIconPixel(x, y, w, false));
-fs.writeFileSync(path.join(publicDir, 'pwa-192x192.png'), png192);
+fs.writeFileSync(path.join(publicDir, "pwa-192x192.png"), png192);
 
 // 3. 512x512 PNG
 const png512 = makePng(512, 512, (x, y, w, h) => renderPwaIconPixel(x, y, w, false));
-fs.writeFileSync(path.join(publicDir, 'pwa-512x512.png'), png512);
+fs.writeFileSync(path.join(publicDir, "pwa-512x512.png"), png512);
 
 // 4. 512x512 Maskable PNG
 const pngMaskable = makePng(512, 512, (x, y, w, h) => renderPwaIconPixel(x, y, w, true));
-fs.writeFileSync(path.join(publicDir, 'pwa-maskable-512x512.png'), pngMaskable);
+fs.writeFileSync(path.join(publicDir, "pwa-maskable-512x512.png"), pngMaskable);
 
 // 5. Apple Touch Icon (180x180)
 const pngApple = makePng(180, 180, (x, y, w, h) => renderPwaIconPixel(x, y, w, false));
-fs.writeFileSync(path.join(publicDir, 'apple-touch-icon.png'), pngApple);
+fs.writeFileSync(path.join(publicDir, "apple-touch-icon.png"), pngApple);
 
-console.log('All PWA icons generated successfully in public/');
+console.log("All PWA icons generated successfully in public/");

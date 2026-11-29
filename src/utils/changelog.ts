@@ -48,9 +48,9 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 
       currentRelease = {
         version: releaseMatch[1].trim(),
-        date: (releaseMatch[2] || '').trim(),
-        title: (releaseMatch[3] || '').trim(),
-        sections: []
+        date: (releaseMatch[2] || "").trim(),
+        title: (releaseMatch[3] || "").trim(),
+        sections: [],
       };
       currentSection = null;
       continue;
@@ -68,7 +68,7 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
       }
       currentSection = {
         heading: sectionMatch[1].trim(),
-        items: []
+        items: [],
       };
       continue;
     }
@@ -76,23 +76,23 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
     // Match bullet points like:
     // - **Title**: Description text
     // - Description text
-    if (trimmed.startsWith('- ') || trimmed.startsWith('* ')) {
+    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
       if (!currentSection) {
-        currentSection = { heading: 'Highlights', items: [] };
+        currentSection = { heading: "Highlights", items: [] };
       }
       const rawBody = trimmed.slice(2).trim();
       const boldLeadMatch = rawBody.match(/^\*\*([^*]+)\*\*\s*:?\s*(.*)$/);
       if (boldLeadMatch) {
         currentSection.items.push({
-          lead: boldLeadMatch[1].replace(/:$/, '').trim(),
+          lead: boldLeadMatch[1].replace(/:$/, "").trim(),
           detail: boldLeadMatch[2].trim(),
-          raw: rawBody
+          raw: rawBody,
         });
       } else {
         currentSection.items.push({
-          lead: '',
+          lead: "",
           detail: rawBody,
-          raw: rawBody
+          raw: rawBody,
         });
       }
     }

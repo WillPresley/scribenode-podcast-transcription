@@ -16,8 +16,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Cross-Project Model & Telemetry Alignment**: Synchronized UI diagnostics, frontier fallback notices, architecture pipeline diagrams, metadata descriptions, and server User-Agent headers (`server/rss.ts`, `server/remote.ts`) to dynamically use `getAppVersion()`.
 - **GitHub & Gitea Actions CI Modernization**: Switched `.github/workflows/deploy.yml` to native `git` checkout, native NVM Node.js 26 setup, and native `docker buildx create --use` CLI; streamlined `.gitea/workflows/ci.yml` for reliable `act_runner` execution across `main`/`master` without stalling external npm cache calls.
 
+- **Oxfmt Code Formatting & CI Parity**: Adopted `oxfmt` (`0.79.0`) with canonical Tailwind CSS v4 class sorting (`.oxfmtrc.json`), `npm run format` / `npm run format:check` scripts, and matching formatting gates in both GitHub Actions and Gitea Actions workflows.
+
 ### Fixed
-- **Homelab & Proxmox LXC CPU Compatibility (`SIGILL` Prevention)**: Pinned `rolldown` (`1.2.14`), Vite (`8.3.5`), and Vitest (`5.0.5`) with corresponding Dependabot constraints and a synced `package-lock.json` to prevent illegal instruction (`SIGILL` / exit code 132) crashes on `x86-64-v2` Intel Xeon E5-2660 v2 systems and Alpine/Proxmox LXC runners.
+- **Homelab & Proxmox LXC CPU Compatibility (`SIGILL` Prevention & Upstream Re-Adoption)**: Verified upstream Rolldown PR `#11617` (`rolldown@1.3.4`) at the machine-code level and upgraded cleanly to Vite `8.4.0`, Vitest `5.1.2`, and Rolldown `1.3.4` (removing the temporary Vite/Vitest/Rolldown Dependabot holds). Audited `oxfmt` binaries via `objdump` and pinned `oxfmt@0.79.0` (zero BMI2 instructions) with a targeted Dependabot hold on `0.80.0` (Oxc `#30164` `mimalloc` `rorx`/`bzhi` regression) to protect `x86-64-v2` Intel Xeon E5-2660 v2 and Alpine/Proxmox LXC runners.
 
 ---
 

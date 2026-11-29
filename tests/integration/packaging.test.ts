@@ -1,164 +1,180 @@
-import { describe, it, expect } from 'vitest';
-import fs from 'fs';
-import path from 'path';
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import path from "path";
 
-describe('Build, Packaging & Release Configuration Verification', () => {
+describe("Build, Packaging & Release Configuration Verification", () => {
   const rootDir = process.cwd();
 
-  it('validates package.json scripts and configuration', () => {
-    const pkgPath = path.join(rootDir, 'package.json');
+  it("validates package.json scripts and configuration", () => {
+    const pkgPath = path.join(rootDir, "package.json");
     expect(fs.existsSync(pkgPath)).toBe(true);
 
-    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf-8'));
-    expect(pkg.name).toBe('scribenode');
-    expect(pkg.engines?.node).toBe('>=24.0.0');
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf-8"));
+    expect(pkg.name).toBe("scribenode");
+    expect(pkg.engines?.node).toBe(">=24.0.0");
     expect(pkg.scripts.build).toBeDefined();
-    expect(pkg.scripts.start).toBe('node dist/server.cjs');
-    expect(pkg.scripts.lint).toBe('tsc --noEmit');
-    expect(pkg.scripts.test).toBe('vitest run');
-    expect(pkg.scripts['test:coverage']).toBe('vitest run --coverage');
+    expect(pkg.scripts.start).toBe("node dist/server.cjs");
+    expect(pkg.scripts.lint).toBe("tsc --noEmit");
+    expect(pkg.scripts.format).toBe("oxfmt");
+    expect(pkg.scripts["format:check"]).toBe("oxfmt --check");
+    expect(pkg.scripts.test).toBe("vitest run");
+    expect(pkg.scripts["test:coverage"]).toBe("vitest run --coverage");
     expect(pkg.dependencies.express).toBeDefined();
-    expect(pkg.dependencies['@google/genai']).toBeDefined();
-    expect(pkg.devDependencies['vite-plugin-pwa']).toBeDefined();
-    expect(pkg.overrides?.qs).toBe('^6.17.1');
+    expect(pkg.dependencies["@google/genai"]).toBeDefined();
+    expect(pkg.devDependencies["vite-plugin-pwa"]).toBeDefined();
+    expect(pkg.devDependencies.oxfmt).toBeDefined();
+    expect(pkg.overrides?.qs).toBe("^6.17.1");
     expect(pkg.overrides?.nanoid).toBeDefined();
-    expect(pkg.overrides?.['body-parser']).toBe('^2.4.0');
-    expect(pkg.overrides?.['fast-uri']).toBe('^4.2.3');
-    expect(pkg.overrides?.['serialize-javascript']).toBe('^7.1.4');
-    expect(pkg.overrides?.glob).toBe('^14.0.3');
-    expect(pkg.overrides?.minimatch).toBe('^11.0.4');
-    expect(pkg.overrides?.deepmerge).toBe('4.1.2');
+    expect(pkg.overrides?.["body-parser"]).toBe("^2.4.0");
+    expect(pkg.overrides?.["fast-uri"]).toBe("^4.2.3");
+    expect(pkg.overrides?.["serialize-javascript"]).toBe("^7.1.4");
+    expect(pkg.overrides?.glob).toBe("^14.0.3");
+    expect(pkg.overrides?.minimatch).toBe("^11.0.4");
+    expect(pkg.overrides?.deepmerge).toBe("4.1.2");
   });
 
-  it('validates Dockerfile configuration and port exposure', () => {
-    const dockerfilePath = path.join(rootDir, 'Dockerfile');
+  it("validates Dockerfile configuration and port exposure", () => {
+    const dockerfilePath = path.join(rootDir, "Dockerfile");
     expect(fs.existsSync(dockerfilePath)).toBe(true);
 
-    const dockerfile = fs.readFileSync(dockerfilePath, 'utf-8');
-    expect(dockerfile).toContain('FROM node:26-alpine');
-    expect(dockerfile).toContain('EXPOSE 3000');
-    expect(dockerfile).toContain('npm run build');
+    const dockerfile = fs.readFileSync(dockerfilePath, "utf-8");
+    expect(dockerfile).toContain("FROM node:26-alpine");
+    expect(dockerfile).toContain("EXPOSE 3000");
+    expect(dockerfile).toContain("npm run build");
     expect(dockerfile).toContain('CMD ["node", "dist/server.cjs"]');
   });
 
-  it('validates docker-compose.yml environment passthrough syntax and volume mounts', () => {
-    const composePath = path.join(rootDir, 'docker-compose.yml');
+  it("validates docker-compose.yml environment passthrough syntax and volume mounts", () => {
+    const composePath = path.join(rootDir, "docker-compose.yml");
     expect(fs.existsSync(composePath)).toBe(true);
 
-    const compose = fs.readFileSync(composePath, 'utf-8');
-    expect(compose).toContain('PORT=${PORT:-3000}');
-    expect(compose).toContain('uploads:/app/uploads');
+    const compose = fs.readFileSync(composePath, "utf-8");
+    expect(compose).toContain("PORT=${PORT:-3000}");
+    expect(compose).toContain("uploads:/app/uploads");
   });
 
-  it('validates GitHub Actions workflow includes lint, test, and build stages with native runner CLI', () => {
-    const workflowPath = path.join(rootDir, '.github/workflows/deploy.yml');
+  it("validates GitHub Actions workflow includes lint, test, and build stages with native runner CLI", () => {
+    const workflowPath = path.join(rootDir, ".github/workflows/deploy.yml");
     expect(fs.existsSync(workflowPath)).toBe(true);
 
-    const workflow = fs.readFileSync(workflowPath, 'utf-8');
-    expect(workflow).toContain('git config --global init.defaultBranch main');
-    expect(workflow).toContain('git config --global advice.detachedHead false');
-    expect(workflow).toContain('git init -b main');
+    const workflow = fs.readFileSync(workflowPath, "utf-8");
+    expect(workflow).toContain("git config --global init.defaultBranch main");
+    expect(workflow).toContain("git config --global advice.detachedHead false");
+    expect(workflow).toContain("git init -b main");
     expect(workflow).toContain('git fetch --depth 1 origin "${{ github.sha }}"');
-    expect(workflow).toContain('git checkout --quiet FETCH_HEAD');
-    expect(workflow).toContain('nvm install 26 --default');
-    expect(workflow).toContain('npm ci');
-    expect(workflow).toContain('npm run lint');
-    expect(workflow).toContain('npm test');
-    expect(workflow).toContain('npm run build');
-    expect(workflow).toContain('workflow_dispatch:');
-    expect(workflow).toContain('publish_container:');
-    expect(workflow).toContain('Authenticate to GitHub Container Registry');
-    expect(workflow).toContain('docker buildx create --use');
+    expect(workflow).toContain("git checkout --quiet FETCH_HEAD");
+    expect(workflow).toContain("nvm install 26 --default");
+    expect(workflow).toContain("npm ci");
+    expect(workflow).toContain("npm run format:check");
+    expect(workflow).toContain("npm run lint");
+    expect(workflow).toContain("npm test");
+    expect(workflow).toContain("npm run build");
+    expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("publish_container:");
+    expect(workflow).toContain("Authenticate to GitHub Container Registry");
+    expect(workflow).toContain("docker buildx create --use");
   });
 
-  it('validates Gitea Actions workflow includes lint, test, and build stages without GitHub-specific dependencies', () => {
-    const giteaWorkflowPath = path.join(rootDir, '.gitea/workflows/ci.yml');
+  it("validates Gitea Actions workflow includes format, lint, test, and build stages without GitHub-specific dependencies", () => {
+    const giteaWorkflowPath = path.join(rootDir, ".gitea/workflows/ci.yml");
     expect(fs.existsSync(giteaWorkflowPath)).toBe(true);
 
-    const workflow = fs.readFileSync(giteaWorkflowPath, 'utf-8');
-    expect(workflow).toContain('actions/checkout@v4');
-    expect(workflow).toContain('actions/setup-node@v4');
-    expect(workflow).toContain('npm ci --no-fund');
-    expect(workflow).toContain('npm run lint');
-    expect(workflow).toContain('npm test');
-    expect(workflow).toContain('npm run build');
-    expect(workflow).toContain('workflow_dispatch:');
+    const workflow = fs.readFileSync(giteaWorkflowPath, "utf-8");
+    expect(workflow).toContain("actions/checkout@v4");
+    expect(workflow).toContain("actions/setup-node@v4");
+    expect(workflow).toContain("npm ci --no-fund");
+    expect(workflow).toContain("npm run format:check");
+    expect(workflow).toContain("npm run lint");
+    expect(workflow).toContain("npm test");
+    expect(workflow).toContain("npm run build");
+    expect(workflow).toContain("workflow_dispatch:");
     // Ensure no GitHub-exclusive steps are included
-    expect(workflow).not.toContain('ghcr.io');
-    expect(workflow).not.toContain('publish-container');
-    expect(workflow).not.toContain('Dependabot');
+    expect(workflow).not.toContain("ghcr.io");
+    expect(workflow).not.toContain("publish-container");
+    expect(workflow).not.toContain("Dependabot");
   });
 
-  it('validates server.ts loads dotenv/config and configures Vite middleware with allowedHosts and 0.0.0.0 binding', () => {
-    const serverPath = path.join(rootDir, 'server.ts');
+  it("validates server.ts loads dotenv/config and configures Vite middleware with allowedHosts and 0.0.0.0 binding", () => {
+    const serverPath = path.join(rootDir, "server.ts");
     expect(fs.existsSync(serverPath)).toBe(true);
 
-    const serverContent = fs.readFileSync(serverPath, 'utf-8');
-    expect(serverContent).toContain('import "dotenv/config";');
-    expect(serverContent).toContain('host: "0.0.0.0"');
-    expect(serverContent).toContain('allowedHosts: true');
-    expect(serverContent).toContain('vite.transformIndexHtml');
+    const serverContent = fs.readFileSync(serverPath, "utf-8");
+    expect(serverContent).toMatch(/import\s+['"]dotenv\/config['"];?/);
+    expect(serverContent).toMatch(/host:\s*['"]0\.0\.0\.0['"]/);
+    expect(serverContent).toContain("allowedHosts: true");
+    expect(serverContent).toContain("vite.transformIndexHtml");
   });
 
-  it('validates metadata.json application settings and capabilities', () => {
-    const metaPath = path.join(rootDir, 'metadata.json');
+  it("validates metadata.json application settings and capabilities", () => {
+    const metaPath = path.join(rootDir, "metadata.json");
     expect(fs.existsSync(metaPath)).toBe(true);
 
-    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf-8'));
+    const meta = JSON.parse(fs.readFileSync(metaPath, "utf-8"));
     expect(meta.name).toBeDefined();
     expect(meta.name.length).toBeGreaterThan(0);
-    expect(meta.majorCapabilities).toContain('MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API');
+    expect(meta.majorCapabilities).toContain("MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API");
   });
 
-  it('validates .env.example contains core environment variables', () => {
-    const envExamplePath = path.join(rootDir, '.env.example');
+  it("validates .env.example contains core environment variables", () => {
+    const envExamplePath = path.join(rootDir, ".env.example");
     expect(fs.existsSync(envExamplePath)).toBe(true);
 
-    const envExample = fs.readFileSync(envExamplePath, 'utf-8');
-    expect(envExample).toContain('GEMINI_API_KEY');
-    expect(envExample).toContain('PORT');
+    const envExample = fs.readFileSync(envExamplePath, "utf-8");
+    expect(envExample).toContain("GEMINI_API_KEY");
+    expect(envExample).toContain("PORT");
   });
 
-  it('validates PWA icons, manifest configuration, and offline support assets', () => {
-    const publicDir = path.join(rootDir, 'public');
-    expect(fs.existsSync(path.join(publicDir, 'pwa-192x192.png'))).toBe(true);
-    expect(fs.existsSync(path.join(publicDir, 'pwa-512x512.png'))).toBe(true);
-    expect(fs.existsSync(path.join(publicDir, 'pwa-maskable-512x512.png'))).toBe(true);
-    expect(fs.existsSync(path.join(publicDir, 'apple-touch-icon.png'))).toBe(true);
-    expect(fs.existsSync(path.join(publicDir, 'pwa-icon.svg'))).toBe(true);
+  it("validates PWA icons, manifest configuration, and offline support assets", () => {
+    const publicDir = path.join(rootDir, "public");
+    expect(fs.existsSync(path.join(publicDir, "pwa-192x192.png"))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, "pwa-512x512.png"))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, "pwa-maskable-512x512.png"))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, "apple-touch-icon.png"))).toBe(true);
+    expect(fs.existsSync(path.join(publicDir, "pwa-icon.svg"))).toBe(true);
 
-    const viteConfig = fs.readFileSync(path.join(rootDir, 'vite.config.ts'), 'utf-8');
-    expect(viteConfig).toContain('VitePWA');
-    expect(viteConfig).toContain("display: 'standalone'");
+    const viteConfig = fs.readFileSync(path.join(rootDir, "vite.config.ts"), "utf-8");
+    expect(viteConfig).toContain("VitePWA");
+    expect(viteConfig).toMatch(/display:\s*['"]standalone['"]/);
 
-    const indexHtml = fs.readFileSync(path.join(rootDir, 'index.html'), 'utf-8');
+    const indexHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf-8");
     expect(indexHtml).toContain('name="theme-color"');
-    expect(indexHtml).toContain('apple-touch-icon');
+    expect(indexHtml).toContain("apple-touch-icon");
   });
 
-  it('validates .gitignore ignores temporary AI Studio artifacts and sensitive files', () => {
-    const gitignorePath = path.join(rootDir, '.gitignore');
+  it("validates .oxfmtrc.json Oxfmt configuration and Tailwind sorting setup", () => {
+    const oxfmtPath = path.join(rootDir, ".oxfmtrc.json");
+    expect(fs.existsSync(oxfmtPath)).toBe(true);
+
+    const oxfmtConfig = JSON.parse(fs.readFileSync(oxfmtPath, "utf-8"));
+    expect(oxfmtConfig.sortTailwindcss).toBeDefined();
+    expect(oxfmtConfig.sortPackageJson).toBe(false);
+    expect(oxfmtConfig.ignorePatterns).toContain("package-lock.json");
+    expect(oxfmtConfig.ignorePatterns).toContain("dist/**");
+  });
+
+  it("validates .gitignore ignores temporary AI Studio artifacts and sensitive files", () => {
+    const gitignorePath = path.join(rootDir, ".gitignore");
     expect(fs.existsSync(gitignorePath)).toBe(true);
 
-    const gitignore = fs.readFileSync(gitignorePath, 'utf-8');
-    expect(gitignore).toContain('.aistudio/');
-    expect(gitignore).toContain('public/assets/');
-    expect(gitignore).toContain('.env*');
-    expect(gitignore).toContain('node_modules/');
-    expect(gitignore).toContain('dist/');
-    expect(gitignore).toContain('bun.lock');
-    expect(gitignore).toContain('uploads/*');
-    expect(gitignore).toContain('!uploads/.gitkeep');
-    expect(fs.existsSync(path.join(rootDir, 'uploads/.gitkeep'))).toBe(true);
+    const gitignore = fs.readFileSync(gitignorePath, "utf-8");
+    expect(gitignore).toContain(".aistudio/");
+    expect(gitignore).toContain("public/assets/");
+    expect(gitignore).toContain(".env*");
+    expect(gitignore).toContain("node_modules/");
+    expect(gitignore).toContain("dist/");
+    expect(gitignore).toContain("bun.lock");
+    expect(gitignore).toContain("uploads/*");
+    expect(gitignore).toContain("!uploads/.gitkeep");
+    expect(fs.existsSync(path.join(rootDir, "uploads/.gitkeep"))).toBe(true);
   });
 
-  it('validates CHANGELOG.md exists and documents current release back to 1.0.0', () => {
-    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf-8'));
-    const changelogPath = path.join(rootDir, 'CHANGELOG.md');
+  it("validates CHANGELOG.md exists and documents current release back to 1.0.0", () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"));
+    const changelogPath = path.join(rootDir, "CHANGELOG.md");
     expect(fs.existsSync(changelogPath)).toBe(true);
 
-    const changelog = fs.readFileSync(changelogPath, 'utf-8');
+    const changelog = fs.readFileSync(changelogPath, "utf-8");
     expect(changelog).toContain(`[${pkg.version}]`);
-    expect(changelog).toContain('[1.0.0]');
+    expect(changelog).toContain("[1.0.0]");
   });
 });

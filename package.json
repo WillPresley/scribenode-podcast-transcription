@@ -12,6 +12,8 @@
     "start": "node dist/server.cjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage"
   },
@@ -36,15 +38,16 @@
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^6.2.1",
-    "@vitest/coverage-v8": "5.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
+    "oxfmt": "0.79.0",
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
-    "vite": "8.3.5",
+    "vite": "^8.4.0",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "5.0.5"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "@babel/plugin-transform-runtime": "^7.29.0",
@@ -58,8 +61,7 @@
     "proxy-addr": "^2.0.8",
     "qs": "^6.17.1",
     "serialize-javascript": "^7.1.4",
-    "source-map-js": "^1.2.2",
-    "rolldown": "1.2.14"
+    "source-map-js": "^1.2.2"
   },
   "allowScripts": {
     "@google/genai": true,

@@ -27,8 +27,12 @@ export const SAMPLE_MESSY_TRANSCRIPT = `[00:01] SPEAKER A: Um, so you know, we w
 [00:45] SPEAKER A: Exactly. No disfluencies and clean timestamps.`;
 
 export const SAMPLE_ANALYSIS_FIXTURE = {
-  summary: "### Executive Summary\nExplores generative audio pipeline architectures and latency optimization.",
-  key_takeaways: "1. Multi-stage workflows decouple speech alignment from heavy reasoning.\n2. Fallback models ensure high uptime.",
-  chapters: "- **[00:00] Introduction to Audio Pipelines**\n- **[01:10] Latency & Fallback Strategy**",
-  social_media: "🎙️ Just listened to a great breakdown of AI audio architecture with @sarahdrabner!"
+  summary:
+    "### Executive Summary\nExplores generative audio pipeline architectures and latency optimization.",
+  key_takeaways:
+    "1. Multi-stage workflows decouple speech alignment from heavy reasoning.\n2. Fallback models ensure high uptime.",
+  chapters:
+    "- **[00:00] Introduction to Audio Pipelines**\n- **[01:10] Latency & Fallback Strategy**",
+  social_media:
+    "🎙️ Just listened to a great breakdown of AI audio architecture with @sarahdrabner!",
 };

@@ -51,7 +51,13 @@ export function cleanXmlText(text?: string | null): string {
 export function normalizeDuration(rawDuration?: string | null): string {
   if (!rawDuration) return "--:--";
   const trimmed = rawDuration.trim();
-  if (!trimmed || trimmed === "--:--" || trimmed === "0" || trimmed === "00:00" || trimmed === "00:00:00") {
+  if (
+    !trimmed ||
+    trimmed === "--:--" ||
+    trimmed === "0" ||
+    trimmed === "00:00" ||
+    trimmed === "00:00:00"
+  ) {
     return "--:--";
   }
 
@@ -70,7 +76,7 @@ export function normalizeDuration(rawDuration?: string | null): string {
 
   // Handle standard HH:MM:SS or MM:SS formatting
   if (/^\d{1,2}:\d{2}(?::\d{2})?$/.test(trimmed)) {
-    const parts = trimmed.split(":").map(p => parseInt(p, 10));
+    const parts = trimmed.split(":").map((p) => parseInt(p, 10));
     if (parts.length === 3) {
       const [h, m, s] = parts;
       if (h === 0) {
@@ -129,8 +135,9 @@ export function parseRssFeed(xml: string): RssFeedInfo {
   const feedTitle = cleanXmlText(titleMatch ? titleMatch[1] : "Podcast Feed");
 
   // Channel Description
-  const descMatch = channelScope.match(/<description[\s\S]*?>([\s\S]*?)<\/description>/i) ||
-                    channelScope.match(/<itunes:summary[\s\S]*?>([\s\S]*?)<\/itunes:summary>/i);
+  const descMatch =
+    channelScope.match(/<description[\s\S]*?>([\s\S]*?)<\/description>/i) ||
+    channelScope.match(/<itunes:summary[\s\S]*?>([\s\S]*?)<\/itunes:summary>/i);
   const feedDescription = descMatch ? cleanXmlText(descMatch[1]) : "";
 
   // Channel Link
@@ -143,7 +150,9 @@ export function parseRssFeed(xml: string): RssFeedInfo {
   if (itunesImageMatch) {
     feedArtwork = itunesImageMatch[1].trim();
   } else {
-    const imageBlockMatch = channelScope.match(/<image[\s\S]*?<url>([\s\S]*?)<\/url>[\s\S]*?<\/image>/i);
+    const imageBlockMatch = channelScope.match(
+      /<image[\s\S]*?<url>([\s\S]*?)<\/url>[\s\S]*?<\/image>/i
+    );
     if (imageBlockMatch) {
       feedArtwork = cleanXmlText(imageBlockMatch[1]);
     }
@@ -186,26 +195,34 @@ export function parseRssFeed(xml: string): RssFeedInfo {
     const epTitle = cleanXmlText(epTitleMatch ? epTitleMatch[1] : `Episode ${episodeCounter}`);
 
     // Episode Description
-    const epDescMatch = itemContent.match(/<description[\s\S]*?>([\s\S]*?)<\/description>/i) ||
-                        itemContent.match(/<itunes:summary[\s\S]*?>([\s\S]*?)<\/itunes:summary>/i);
+    const epDescMatch =
+      itemContent.match(/<description[\s\S]*?>([\s\S]*?)<\/description>/i) ||
+      itemContent.match(/<itunes:summary[\s\S]*?>([\s\S]*?)<\/itunes:summary>/i);
     const epDescription = epDescMatch ? cleanXmlText(epDescMatch[1]).slice(0, 300) : "";
 
     // Publication Date
-    const pubDateMatch = itemContent.match(/<pubDate[\s\S]*?>([\s\S]*?)<\/pubDate>/i) ||
-                         itemContent.match(/<published[\s\S]*?>([\s\S]*?)<\/published>/i);
+    const pubDateMatch =
+      itemContent.match(/<pubDate[\s\S]*?>([\s\S]*?)<\/pubDate>/i) ||
+      itemContent.match(/<published[\s\S]*?>([\s\S]*?)<\/published>/i);
     const pubDate = pubDateMatch ? cleanXmlText(pubDateMatch[1]) : "";
 
     // Duration
     let rawDuration: string | undefined = undefined;
-    const itunesDurMatch = itemContent.match(/<itunes:duration[\s\S]*?>([\s\S]*?)<\/itunes:duration>/i);
+    const itunesDurMatch = itemContent.match(
+      /<itunes:duration[\s\S]*?>([\s\S]*?)<\/itunes:duration>/i
+    );
     if (itunesDurMatch) {
       rawDuration = cleanXmlText(itunesDurMatch[1]);
     } else {
-      const genericDurMatch = itemContent.match(/<(?:media:)?duration[\s\S]*?>([\s\S]*?)<\/(?:media:)?duration>/i);
+      const genericDurMatch = itemContent.match(
+        /<(?:media:)?duration[\s\S]*?>([\s\S]*?)<\/(?:media:)?duration>/i
+      );
       if (genericDurMatch) {
         rawDuration = cleanXmlText(genericDurMatch[1]);
       } else {
-        const attrDurMatch = itemContent.match(/(?:<media:content|<enclosure)[^>]*\sduration=["']([^"']+)["']/i);
+        const attrDurMatch = itemContent.match(
+          /(?:<media:content|<enclosure)[^>]*\sduration=["']([^"']+)["']/i
+        );
         if (attrDurMatch) {
           rawDuration = attrDurMatch[1].trim();
         }
@@ -218,8 +235,9 @@ export function parseRssFeed(xml: string): RssFeedInfo {
     const epArtwork = epArtMatch ? epArtMatch[1].trim() : feedArtwork;
 
     // GUID / ID
-    const guidMatch = itemContent.match(/<guid[\s\S]*?>([\s\S]*?)<\/guid>/i) ||
-                      itemContent.match(/<id[\s\S]*?>([\s\S]*?)<\/id>/i);
+    const guidMatch =
+      itemContent.match(/<guid[\s\S]*?>([\s\S]*?)<\/guid>/i) ||
+      itemContent.match(/<id[\s\S]*?>([\s\S]*?)<\/id>/i);
     const epId = guidMatch ? cleanXmlText(guidMatch[1]) : audioUrl;
 
     items.push({
@@ -230,7 +248,7 @@ export function parseRssFeed(xml: string): RssFeedInfo {
       duration,
       audioUrl,
       fileSize,
-      artworkUrl: epArtwork
+      artworkUrl: epArtwork,
     });
 
     episodeCounter++;
@@ -241,22 +259,25 @@ export function parseRssFeed(xml: string): RssFeedInfo {
     description: feedDescription,
     link: feedLink,
     artworkUrl: feedArtwork,
-    episodes: items
+    episodes: items,
   };
 }
 
 /**
  * Fetches and parses a remote podcast RSS feed.
  */
-export async function fetchRssFeed(feedUrl: string, timeoutMs: number = 10000): Promise<RssFeedInfo> {
+export async function fetchRssFeed(
+  feedUrl: string,
+  timeoutMs: number = 10000
+): Promise<RssFeedInfo> {
   const validatedUrl = await validateUrlForSsrf(feedUrl);
 
   const res = await safeFetch(validatedUrl, {
     timeoutMs,
     headers: {
       "User-Agent": `ScribeNode/${getAppVersion()} (+https://github.com/WillPresley/scribenode-podcast-transcription; podcast transcriber)`,
-      "Accept": "application/rss+xml, application/xml, text/xml, application/atom+xml, */*"
-    }
+      Accept: "application/rss+xml, application/xml, text/xml, application/atom+xml, */*",
+    },
   });
 
   if (!res.ok) {

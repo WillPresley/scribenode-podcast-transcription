@@ -32,24 +32,31 @@ async function startServer() {
 
     // Development fallback for index.html with Vite transformation and dynamic metadata (Express 5 compatible)
     app.use(async (req, res, next) => {
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
+      if (req.method !== "GET" && req.method !== "HEAD") {
         return next();
       }
       const url = req.originalUrl;
-      if (url.startsWith('/api') || url.startsWith('/health')) {
+      if (url.startsWith("/api") || url.startsWith("/health")) {
         return next();
       }
       try {
-        const indexPath = path.join(process.cwd(), 'index.html');
+        const indexPath = path.join(process.cwd(), "index.html");
         if (fs.existsSync(indexPath)) {
-          let template = fs.readFileSync(indexPath, 'utf-8');
-          const appTitle = process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine";
+          let template = fs.readFileSync(indexPath, "utf-8");
+          const appTitle =
+            process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine";
           const appShortName = getAppShortName();
           template = template.replace(/<title>.*?<\/title>/i, `<title>${appTitle}</title>`);
-          template = template.replace(/<meta name="apple-mobile-web-app-title" content=".*?" \/>/i, `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`);
-          template = template.replace(/<meta name="application-name" content=".*?" \/>/i, `<meta name="application-name" content="${appShortName}" />`);
+          template = template.replace(
+            /<meta name="apple-mobile-web-app-title" content=".*?" \/>/i,
+            `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`
+          );
+          template = template.replace(
+            /<meta name="application-name" content=".*?" \/>/i,
+            `<meta name="application-name" content="${appShortName}" />`
+          );
           const html = await vite.transformIndexHtml(url, template);
-          res.status(200).set({ 'Content-Type': 'text/html' }).end(html);
+          res.status(200).set({ "Content-Type": "text/html" }).end(html);
           return;
         }
         next();
@@ -59,7 +66,7 @@ async function startServer() {
       }
     });
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), "dist");
     app.use(expressStaticMiddleware(distPath));
   }
 
@@ -70,7 +77,7 @@ async function startServer() {
   app.listen(PORT, "0.0.0.0", () => {
     printStartupBanner({
       uploadsDir: storage.uploadsDir,
-      serverUrl: `http://0.0.0.0:${PORT}`
+      serverUrl: `http://0.0.0.0:${PORT}`,
     });
   });
 }
@@ -88,16 +95,23 @@ function expressStaticMiddleware(distPath: string) {
   });
   router.use(staticLimiter);
   router.use(express.static(distPath, { index: false }));
-  router.get('*all', staticLimiter, (req: any, res: any) => {
-    const indexPath = path.join(distPath, 'index.html');
+  router.get("*all", staticLimiter, (req: any, res: any) => {
+    const indexPath = path.join(distPath, "index.html");
     if (fs.existsSync(indexPath)) {
-      let html = fs.readFileSync(indexPath, 'utf-8');
-      const appTitle = process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine";
+      let html = fs.readFileSync(indexPath, "utf-8");
+      const appTitle =
+        process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine";
       const appShortName = getAppShortName();
       html = html.replace(/<title>.*?<\/title>/i, `<title>${appTitle}</title>`);
-      html = html.replace(/<meta name="apple-mobile-web-app-title" content=".*?" \/>/i, `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`);
-      html = html.replace(/<meta name="application-name" content=".*?" \/>/i, `<meta name="application-name" content="${appShortName}" />`);
-      res.setHeader('Content-Type', 'text/html');
+      html = html.replace(
+        /<meta name="apple-mobile-web-app-title" content=".*?" \/>/i,
+        `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`
+      );
+      html = html.replace(
+        /<meta name="application-name" content=".*?" \/>/i,
+        `<meta name="application-name" content="${appShortName}" />`
+      );
+      res.setHeader("Content-Type", "text/html");
       return res.send(html);
     }
     res.sendFile(indexPath);

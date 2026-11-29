@@ -7,7 +7,7 @@ import {
   validateUrlForSsrf,
   safeFetch,
   sanitizeAndResolveSafeUrl,
-  isValidDnsLabelSequence
+  isValidDnsLabelSequence,
 } from "../../server/ssrf";
 
 describe("SSRF Protection Suite", () => {
@@ -114,34 +114,54 @@ describe("SSRF Protection Suite", () => {
   describe("validateUrlForSsrf", () => {
     it("rejects non-http/https protocols", async () => {
       await expect(validateUrlForSsrf("file:///etc/passwd")).rejects.toThrow("Invalid protocol");
-      await expect(validateUrlForSsrf("ftp://example.com/audio.mp3")).rejects.toThrow("Invalid protocol");
+      await expect(validateUrlForSsrf("ftp://example.com/audio.mp3")).rejects.toThrow(
+        "Invalid protocol"
+      );
       await expect(validateUrlForSsrf("gopher://example.com")).rejects.toThrow("Invalid protocol");
       await expect(validateUrlForSsrf("javascript:alert(1)")).rejects.toThrow("Invalid protocol");
     });
 
     it("rejects restricted hostnames without DNS lookup", async () => {
       await expect(validateUrlForSsrf("http://localhost/feed.xml")).rejects.toThrow("blocked");
-      await expect(validateUrlForSsrf("http://169.254.169.254/latest/meta-data/")).rejects.toThrow("blocked");
+      await expect(validateUrlForSsrf("http://169.254.169.254/latest/meta-data/")).rejects.toThrow(
+        "blocked"
+      );
       await expect(validateUrlForSsrf("http://127.0.0.1:8080/")).rejects.toThrow("blocked");
-      await expect(validateUrlForSsrf("http://metadata.google.internal/computeMetadata/v1/")).rejects.toThrow("blocked");
-      await expect(validateUrlForSsrf("http://internal-service.local/api")).rejects.toThrow("blocked");
+      await expect(
+        validateUrlForSsrf("http://metadata.google.internal/computeMetadata/v1/")
+      ).rejects.toThrow("blocked");
+      await expect(validateUrlForSsrf("http://internal-service.local/api")).rejects.toThrow(
+        "blocked"
+      );
     });
 
     it("rejects dangerous or sensitive ports", async () => {
-      await expect(validateUrlForSsrf("http://example.com:22/feed.xml", { skipDns: true })).rejects.toThrow("Invalid port");
-      await expect(validateUrlForSsrf("http://example.com:2375/v1/containers", { skipDns: true })).rejects.toThrow("Invalid port");
-      await expect(validateUrlForSsrf("http://example.com:6379/", { skipDns: true })).rejects.toThrow("Invalid port");
-      await expect(validateUrlForSsrf("http://example.com:3306/", { skipDns: true })).rejects.toThrow("Invalid port");
+      await expect(
+        validateUrlForSsrf("http://example.com:22/feed.xml", { skipDns: true })
+      ).rejects.toThrow("Invalid port");
+      await expect(
+        validateUrlForSsrf("http://example.com:2375/v1/containers", { skipDns: true })
+      ).rejects.toThrow("Invalid port");
+      await expect(
+        validateUrlForSsrf("http://example.com:6379/", { skipDns: true })
+      ).rejects.toThrow("Invalid port");
+      await expect(
+        validateUrlForSsrf("http://example.com:3306/", { skipDns: true })
+      ).rejects.toThrow("Invalid port");
     });
 
     it("accepts standard web ports", async () => {
       const url80 = await validateUrlForSsrf("http://example.com:80/feed.xml", { skipDns: true });
       expect(url80.hostname).toBe("example.com");
 
-      const url443 = await validateUrlForSsrf("https://example.com:443/feed.xml", { skipDns: true });
+      const url443 = await validateUrlForSsrf("https://example.com:443/feed.xml", {
+        skipDns: true,
+      });
       expect(url443.hostname).toBe("example.com");
 
-      const url8080 = await validateUrlForSsrf("http://example.com:8080/feed.xml", { skipDns: true });
+      const url8080 = await validateUrlForSsrf("http://example.com:8080/feed.xml", {
+        skipDns: true,
+      });
       expect(url8080.port).toBe("8080");
     });
 
@@ -151,7 +171,9 @@ describe("SSRF Protection Suite", () => {
     });
 
     it("validates and normalizes legitimate public podcast URLs", async () => {
-      const parsed = await validateUrlForSsrf("https://example.com/podcast/rss.xml", { skipDns: true });
+      const parsed = await validateUrlForSsrf("https://example.com/podcast/rss.xml", {
+        skipDns: true,
+      });
       expect(parsed.hostname).toBe("example.com");
       expect(parsed.pathname).toBe("/podcast/rss.xml");
     });
@@ -168,8 +190,8 @@ describe("SSRF Protection Suite", () => {
       const mockFetch = vi.fn().mockResolvedValueOnce({
         status: 302,
         headers: new Headers({
-          location: "http://169.254.169.254/computeMetadata/v1/"
-        })
+          location: "http://169.254.169.254/computeMetadata/v1/",
+        }),
       });
       vi.stubGlobal("fetch", mockFetch);
 
@@ -187,8 +209,8 @@ describe("SSRF Protection Suite", () => {
       const mockFetch = vi.fn().mockResolvedValue({
         status: 302,
         headers: new Headers({
-          location: "https://example.com/loop"
-        })
+          location: "https://example.com/loop",
+        }),
       });
       vi.stubGlobal("fetch", mockFetch);
 
@@ -205,7 +227,7 @@ describe("SSRF Protection Suite", () => {
       await expect(
         safeFetch("https://untrusted-unknown-domain.xyz/audio.mp3", {
           skipDns: true,
-          allowedHosts: ["example.com"]
+          allowedHosts: ["example.com"],
         })
       ).rejects.toThrow("not in the allowed domains list");
     });
@@ -213,14 +235,14 @@ describe("SSRF Protection Suite", () => {
     it("permits allowed subdomains and custom allowed hosts", async () => {
       const mockFetch = vi.fn().mockResolvedValue({
         status: 200,
-        headers: new Headers({ "content-type": "audio/mpeg" })
+        headers: new Headers({ "content-type": "audio/mpeg" }),
       });
       vi.stubGlobal("fetch", mockFetch);
 
       try {
         const res = await safeFetch("https://media.custom-podcast.org/episode.mp3", {
           skipDns: true,
-          allowedHosts: ["custom-podcast.org"]
+          allowedHosts: ["custom-podcast.org"],
         });
         expect(res.status).toBe(200);
       } finally {
@@ -246,13 +268,17 @@ describe("SSRF Protection Suite", () => {
 
     it("rejects domains not present in the allowlist", () => {
       const parsed = new URL("https://untrusted-site.org/audio.mp3");
-      expect(() => sanitizeAndResolveSafeUrl(parsed, allowed)).toThrow("not in the allowed domains list");
+      expect(() => sanitizeAndResolveSafeUrl(parsed, allowed)).toThrow(
+        "not in the allowed domains list"
+      );
     });
 
     it("rejects path traversal attempts in URL pathname", async () => {
       // Direct raw URL validation
       await expect(
-        validateUrlForSsrf("https://buzzsprout.com/static/../internal/secret.json", { skipDns: true })
+        validateUrlForSsrf("https://buzzsprout.com/static/../internal/secret.json", {
+          skipDns: true,
+        })
       ).rejects.toThrow("Path traversal sequence");
 
       // Custom URL object with un-normalized traversal
@@ -262,7 +288,7 @@ describe("SSRF Protection Suite", () => {
         pathname: "/static/../secret.json",
         search: "",
         port: "",
-        href: "https://buzzsprout.com/static/../secret.json"
+        href: "https://buzzsprout.com/static/../secret.json",
       } as unknown as URL;
       expect(() => sanitizeAndResolveSafeUrl(fakeUrl, allowed)).toThrow("Path traversal sequence");
     });

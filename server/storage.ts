@@ -1,14 +1,14 @@
-import fs from 'fs';
-import path from 'path';
-import os from 'os';
-import { isDisableDefaultItems } from './config';
-import { resolveJobDurationSync } from './audioDuration';
+import fs from "fs";
+import path from "path";
+import os from "os";
+import { isDisableDefaultItems } from "./config";
+import { resolveJobDurationSync } from "./audioDuration";
 
 export interface TranscribeJob {
   id: string;
   filename: string;
   fileSize: number;
-  status: 'uploading' | 'processing_audio' | 'transcribing' | 'completed' | 'failed' | 'archived';
+  status: "uploading" | "processing_audio" | "transcribing" | "completed" | "failed" | "archived";
   progress: number;
   error?: string;
   transcript?: string;
@@ -26,7 +26,7 @@ export interface TranscribeJob {
   deep_synthesis_model?: string;
   glossary?: string;
   customVocabulary?: string[];
-  sourceType?: 'upload' | 'rss' | 'url';
+  sourceType?: "upload" | "rss" | "url";
   sourceUrl?: string;
   feedTitle?: string;
   episodeTitle?: string;
@@ -100,7 +100,7 @@ In this episode of the Product Mindset podcast, Sarah Drabner, VP of Product Eng
 1️⃣ High-fidelity transcribing (preserving speaker voice/identity)
 2️⃣ Targeted downstream generation (chapters, summaries, takeaways)
 
-Check out the clip and let us know your thoughts on sequential pipelines! 👇`
+Check out the clip and let us know your thoughts on sequential pipelines! 👇`,
   },
   {
     id: "sample-brief",
@@ -113,8 +113,8 @@ Check out the clip and let us know your thoughts on sequential pipelines! 👇`
     transcript: `[00:01] SPEAKER A: Let's quickly sync on the Q3 marketing campaigns. The podcast adoption rates are looking fantastic. Our automated workflow has processed over one thousand hours.
 
 [00:45] SPEAKER B: Yes, we need to focus on streamlining social asset creation. Creating snippets for LinkedIn and Twitter makes a huge difference in driving engagement back to the core episodes.`,
-    duration: "15:02"
-  }
+    duration: "15:02",
+  },
 ];
 
 export class JobsStorage {
@@ -254,7 +254,10 @@ export class JobsStorage {
     }
   }
 
-  public cleanOrphanedAndTempFiles(tmpDir = os.tmpdir()): { removedCount: number; bytesFreed: number } {
+  public cleanOrphanedAndTempFiles(tmpDir = os.tmpdir()): {
+    removedCount: number;
+    bytesFreed: number;
+  } {
     let removedCount = 0;
     let bytesFreed = 0;
 
@@ -270,7 +273,13 @@ export class JobsStorage {
 
         const files = fs.readdirSync(this.uploadsDir);
         for (const file of files) {
-          if (file === "jobs.json" || file === "backups" || file === ".gitkeep" || file.startsWith(".")) continue;
+          if (
+            file === "jobs.json" ||
+            file === "backups" ||
+            file === ".gitkeep" ||
+            file.startsWith(".")
+          )
+            continue;
           const fullPath = path.resolve(path.join(this.uploadsDir, file));
           if (!activeFilePaths.has(fullPath)) {
             try {
@@ -297,8 +306,13 @@ export class JobsStorage {
           const fullPath = path.join(tmpDir, file);
           try {
             const stats = fs.statSync(fullPath);
-            if (stats.isFile() && (now - stats.mtimeMs) > MAX_AGE_MS) {
-              if (/^[a-f0-9]{32}$/i.test(file) || file.startsWith("multer-") || file.endsWith(".audio") || file.endsWith(".tmp")) {
+            if (stats.isFile() && now - stats.mtimeMs > MAX_AGE_MS) {
+              if (
+                /^[a-f0-9]{32}$/i.test(file) ||
+                file.startsWith("multer-") ||
+                file.endsWith(".audio") ||
+                file.endsWith(".tmp")
+              ) {
                 bytesFreed += stats.size;
                 fs.unlinkSync(fullPath);
                 removedCount++;

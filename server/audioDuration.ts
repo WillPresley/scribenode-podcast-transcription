@@ -4,11 +4,11 @@
  * with resilient fallback to transcript/chapter timestamp inference.
  */
 
-import { execFile, execFileSync } from 'child_process';
-import util from 'util';
-import fs from 'fs';
-import path from 'path';
-import os from 'os';
+import { execFile, execFileSync } from "child_process";
+import util from "util";
+import fs from "fs";
+import path from "path";
+import os from "os";
 
 const execFileAsync = util.promisify(execFile);
 
@@ -17,7 +17,7 @@ const execFileAsync = util.promisify(execFile);
  * and ensure files are accessed only from allowed application and temporary directories.
  */
 export function getSafeAudioPath(filePath?: string | null): string | null {
-  if (!filePath || typeof filePath !== 'string' || filePath.includes('\0')) {
+  if (!filePath || typeof filePath !== "string" || filePath.includes("\0")) {
     return null;
   }
   const resolved = path.resolve(filePath);
@@ -27,8 +27,8 @@ export function getSafeAudioPath(filePath?: string | null): string | null {
   if (
     !resolved.startsWith(tempDir) &&
     !resolved.startsWith(cwdDir) &&
-    !resolved.startsWith('/tmp') &&
-    !resolved.startsWith('/app')
+    !resolved.startsWith("/tmp") &&
+    !resolved.startsWith("/app")
   ) {
     return null;
   }
@@ -46,9 +46,9 @@ export function formatDurationSeconds(seconds: number): string {
   const m = Math.floor((totalSec % 3600) / 60);
   const s = Math.floor(totalSec % 60);
   if (h > 0) {
-    return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
   }
-  return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+  return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
 }
 
 /**
@@ -65,7 +65,7 @@ export function parseDurationToSeconds(duration?: string | null): number {
     return n > 0 ? Math.floor(n) : 0;
   }
 
-  const parts = clean.split(":").map(p => parseInt(p, 10));
+  const parts = clean.split(":").map((p) => parseInt(p, 10));
   if (parts.some(isNaN)) return 0;
 
   if (parts.length === 3) {
@@ -87,12 +87,19 @@ export async function probeAudioDuration(filePath: string): Promise<number | nul
   try {
     if (!fs.existsSync(safePath)) return null;
 
-    const { stdout } = await execFileAsync('ffprobe', [
-      '-v', 'error',
-      '-show_entries', 'format=duration',
-      '-of', 'default=noprint_wrappers=1:nokey=1',
-      safePath
-    ], { timeout: 8000 });
+    const { stdout } = await execFileAsync(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        safePath,
+      ],
+      { timeout: 8000 }
+    );
 
     const dur = parseFloat(stdout.trim());
     if (!isNaN(dur) && dur > 0) {
@@ -114,12 +121,19 @@ export function probeAudioDurationSync(filePath: string): number | null {
   try {
     if (!fs.existsSync(safePath)) return null;
 
-    const stdout = execFileSync('ffprobe', [
-      '-v', 'error',
-      '-show_entries', 'format=duration',
-      '-of', 'default=noprint_wrappers=1:nokey=1',
-      safePath
-    ], { encoding: 'utf8', timeout: 5000 });
+    const stdout = execFileSync(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "default=noprint_wrappers=1:nokey=1",
+        safePath,
+      ],
+      { encoding: "utf8", timeout: 5000 }
+    );
 
     const dur = parseFloat(stdout.trim());
     if (!isNaN(dur) && dur > 0) {
@@ -135,7 +149,10 @@ export function probeAudioDurationSync(filePath: string): number | null {
  * Extracts the maximum timestamp from a transcript or chapter text.
  * Returns formatted duration string (e.g. "32:02") or null.
  */
-export function inferDurationFromTranscriptText(transcript?: string, chapters?: string): string | null {
+export function inferDurationFromTranscriptText(
+  transcript?: string,
+  chapters?: string
+): string | null {
   const text = `${transcript || ""}\n${chapters || ""}`;
   if (!text.trim()) return null;
 

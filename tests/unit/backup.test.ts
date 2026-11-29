@@ -12,7 +12,7 @@ import {
   listStoredBackups,
   deleteStoredBackup,
   restoreBackupFromBuffer,
-  getBackupsDirectory
+  getBackupsDirectory,
 } from "../../server/backup";
 
 describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
@@ -68,7 +68,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         createdAt: 1700000000000,
         transcript: "Hello world transcript",
         summary: "Executive summary here",
-        duration: "02:30"
+        duration: "02:30",
       };
       storage.set(testJob.id, testJob);
       storage.saveToDisk();
@@ -105,7 +105,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         progress: 100,
         createdAt: Date.now(),
         localFilePath: audioFile,
-        transcript: "Transcript with audio"
+        transcript: "Transcript with audio",
       };
       storage.set(testJob.id, testJob);
 
@@ -130,7 +130,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         fileSize: 100,
         status: "completed",
         progress: 100,
-        createdAt: Date.now()
+        createdAt: Date.now(),
       };
       storage.set(job.id, job);
 
@@ -159,7 +159,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         fileSize: 50,
         status: "completed",
         progress: 100,
-        createdAt: 1000
+        createdAt: 1000,
       };
       storage.set(existingJob.id, existingJob);
 
@@ -171,7 +171,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         status: "completed",
         progress: 100,
         createdAt: 2000,
-        transcript: "Imported transcript"
+        transcript: "Imported transcript",
       };
 
       const zip = new JSZip();
@@ -194,7 +194,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         fileSize: 10,
         status: "completed",
         progress: 100,
-        createdAt: 500
+        createdAt: 500,
       };
       storage.set(oldJob.id, oldJob);
 
@@ -204,7 +204,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         fileSize: 99,
         status: "completed",
         progress: 100,
-        createdAt: 900
+        createdAt: 900,
       };
 
       const zip = new JSZip();
@@ -225,7 +225,7 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
         fileSize: 100,
         status: "completed",
         progress: 100,
-        createdAt: 1000
+        createdAt: 1000,
       };
 
       const zip = new JSZip();
@@ -249,9 +249,9 @@ describe("Backup & Restore Engine (Homelab / Self-Host)", () => {
       zip.file("manifest.json", "{}");
       const zipBuffer = await zip.generateAsync({ type: "nodebuffer" });
 
-      await expect(
-        restoreBackupFromBuffer({ storage, zipBuffer, mode: "merge" })
-      ).rejects.toThrow(/missing 'jobs.json'/);
+      await expect(restoreBackupFromBuffer({ storage, zipBuffer, mode: "merge" })).rejects.toThrow(
+        /missing 'jobs.json'/
+      );
     });
   });
 });

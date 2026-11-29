@@ -1,10 +1,21 @@
-export type JobStatus = 'uploading' | 'processing_audio' | 'transcribing' | 'completed' | 'failed' | 'archived';
+export type JobStatus =
+  | "uploading"
+  | "processing_audio"
+  | "transcribing"
+  | "completed"
+  | "failed"
+  | "archived";
 
-export type PromptStyle = 'clean' | 'timestamped' | 'verbatim' | 'custom' | 'combined';
+export type PromptStyle = "clean" | "timestamped" | "verbatim" | "custom" | "combined";
 
-export type AnalysisMode = 'summary' | 'key_takeaways' | 'chapters' | 'social_media' | 'deep_synthesis';
+export type AnalysisMode =
+  | "summary"
+  | "key_takeaways"
+  | "chapters"
+  | "social_media"
+  | "deep_synthesis";
 
-export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeMode = "light" | "dark" | "system";
 
 export interface TranscribeJob {
   id: string;
@@ -28,7 +39,7 @@ export interface TranscribeJob {
   hasAudioFile?: boolean;
   glossary?: string;
   customVocabulary?: string[];
-  sourceType?: 'upload' | 'rss' | 'url';
+  sourceType?: "upload" | "rss" | "url";
   sourceUrl?: string;
   feedTitle?: string;
   episodeTitle?: string;
@@ -61,7 +72,17 @@ export interface AnalysisResults {
   deep_synthesis?: string;
 }
 
-export type ModelErrorCategory = 'high_demand' | 'rate_limit' | 'config_error' | 'auth_error' | 'timeout' | 'not_found' | 'duration_limit' | 'empty_response' | 'continuation' | 'general';
+export type ModelErrorCategory =
+  | "high_demand"
+  | "rate_limit"
+  | "config_error"
+  | "auth_error"
+  | "timeout"
+  | "not_found"
+  | "duration_limit"
+  | "empty_response"
+  | "continuation"
+  | "general";
 
 export interface ModelErrorDetails {
   rawError?: string;
@@ -83,7 +104,7 @@ export interface ModelStatusInfo {
   primaryModel: string;
   activeModel: string;
   fallbackModels: string[];
-  status: 'optimal' | 'fallback_active' | 'degraded';
+  status: "optimal" | "fallback_active" | "degraded";
   lastUsedModel?: string;
   lastFallbackReason?: string;
   lastTestedTimestamp?: number;
@@ -117,6 +138,6 @@ export interface RestoreResult {
   success: boolean;
   restoredJobsCount: number;
   restoredAudioCount: number;
-  mode: 'merge' | 'replace';
+  mode: "merge" | "replace";
   warnings: string[];
 }

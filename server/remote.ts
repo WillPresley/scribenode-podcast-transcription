@@ -30,7 +30,13 @@ export async function downloadRemoteAudio(params: {
   maxSizeBytes?: number;
   timeoutMs?: number;
 }): Promise<DownloadAudioResult> {
-  const { url, destPath, customFilename, maxSizeBytes = 250 * 1024 * 1024, timeoutMs = 60000 } = params;
+  const {
+    url,
+    destPath,
+    customFilename,
+    maxSizeBytes = 250 * 1024 * 1024,
+    timeoutMs = 60000,
+  } = params;
 
   const validatedUrl = await validateUrlForSsrf(url);
   const controller = new AbortController();
@@ -42,12 +48,14 @@ export async function downloadRemoteAudio(params: {
       timeoutMs,
       headers: {
         "User-Agent": `ScribeNode/${getAppVersion()} (+https://github.com/WillPresley/scribenode-podcast-transcription)`,
-        "Accept": "audio/*, */*"
-      }
+        Accept: "audio/*, */*",
+      },
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to download audio file: HTTP ${response.status} ${response.statusText}`);
+      throw new Error(
+        `Failed to download audio file: HTTP ${response.status} ${response.statusText}`
+      );
     }
 
     // Check Content-Length header if available
@@ -55,7 +63,9 @@ export async function downloadRemoteAudio(params: {
     if (contentLength) {
       const sizeNum = parseInt(contentLength, 10);
       if (sizeNum > maxSizeBytes) {
-        throw new Error(`Remote audio file size (${(sizeNum / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of ${(maxSizeBytes / (1024 * 1024)).toFixed(0)}MB.`);
+        throw new Error(
+          `Remote audio file size (${(sizeNum / (1024 * 1024)).toFixed(1)}MB) exceeds maximum limit of ${(maxSizeBytes / (1024 * 1024)).toFixed(0)}MB.`
+        );
       }
     }
 
@@ -110,8 +120,12 @@ export async function downloadRemoteAudio(params: {
       if (downloadedBytes > maxSizeBytes) {
         controller.abort();
         fileWriteStream.destroy();
-        try { fs.unlinkSync(destPath); } catch {}
-        throw new Error(`Downloaded audio exceeded maximum size limit of ${(maxSizeBytes / (1024 * 1024)).toFixed(0)}MB.`);
+        try {
+          fs.unlinkSync(destPath);
+        } catch {}
+        throw new Error(
+          `Downloaded audio exceeded maximum size limit of ${(maxSizeBytes / (1024 * 1024)).toFixed(0)}MB.`
+        );
       }
     });
 

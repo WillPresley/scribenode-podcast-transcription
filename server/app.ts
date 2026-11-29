@@ -15,7 +15,7 @@ import {
   getAppName,
   getAppShortName,
   getGeminiUserAgent,
-  getGoogleGenAIApiVersion
+  getGoogleGenAIApiVersion,
 } from "./config";
 import { JobsStorage, TranscribeJob, sampleJobsList } from "./storage";
 import {
@@ -36,7 +36,7 @@ import {
   getTranscriptionModelsForJob,
   queryAvailableGenAIModels,
   AvailableModelItem,
-  ThinkingLevel
+  ThinkingLevel,
 } from "./transcriptionEngine";
 import { fetchRssFeed } from "./rss";
 import { downloadRemoteAudio } from "./remote";
@@ -46,7 +46,7 @@ import {
   probeAudioDurationSync,
   formatDurationSeconds,
   resolveJobDuration,
-  resolveJobDurationSync
+  resolveJobDurationSync,
 } from "./audioDuration";
 import {
   createBackupArchive,
@@ -56,7 +56,7 @@ import {
   getBackupsDirectory,
   sanitizeBackupFilename,
   generateBackupFilename,
-  resolveSafeBackupPath
+  resolveSafeBackupPath,
 } from "./backup";
 import { ModelStatusInfo, ModelErrorDetails } from "../src/types";
 
@@ -79,23 +79,29 @@ export function createApp(options: CreateAppOptions = {}): Express {
     primaryModel: DEFAULT_TRANSCRIPTION_MODELS[0],
     activeModel: DEFAULT_TRANSCRIPTION_MODELS[0],
     fallbackModels: [...DEFAULT_TRANSCRIPTION_MODELS],
-    status: 'optimal',
+    status: "optimal",
     lastTestedTimestamp: Date.now(),
-    modelErrors: {}
+    modelErrors: {},
   };
 
-  const recordModelError = (model: string, rawError: any, friendlyError?: string, shortBadge?: string) => {
+  const recordModelError = (
+    model: string,
+    rawError: any,
+    friendlyError?: string,
+    shortBadge?: string
+  ) => {
     if (!modelStatus.modelErrors) {
       modelStatus.modelErrors = {};
     }
     const cat = categorizeModelError(rawError);
-    const rawStr = typeof rawError === "string" ? rawError : (rawError?.message || String(rawError || ""));
+    const rawStr =
+      typeof rawError === "string" ? rawError : rawError?.message || String(rawError || "");
     modelStatus.modelErrors[model] = {
       rawError: rawStr.slice(0, 200),
       friendlyMessage: friendlyError || cat.friendlyMessage,
       shortBadge: shortBadge || cat.shortBadge,
       category: cat.category,
-      timestamp: Date.now()
+      timestamp: Date.now(),
     };
   };
 
@@ -105,11 +111,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
     modelStatus.lastTestedTimestamp = Date.now();
     const primaryOrChosen = modelStatus.fallbackModels[0] || modelStatus.primaryModel;
     if (selectedModel !== primaryOrChosen) {
-      modelStatus.status = 'fallback_active';
-      modelStatus.lastFallbackReason = reason || `Automated failover active from ${formatModelDisplayName(primaryOrChosen)} to ${formatModelDisplayName(selectedModel)}`;
+      modelStatus.status = "fallback_active";
+      modelStatus.lastFallbackReason =
+        reason ||
+        `Automated failover active from ${formatModelDisplayName(primaryOrChosen)} to ${formatModelDisplayName(selectedModel)}`;
     } else {
-      modelStatus.status = 'optimal';
-      modelStatus.lastFallbackReason = modelStatus.isCustomSelection 
+      modelStatus.status = "optimal";
+      modelStatus.lastFallbackReason = modelStatus.isCustomSelection
         ? `Custom selection: ${formatModelDisplayName(selectedModel)} prioritized first with automatic fallback cascade.`
         : undefined;
       // If primary/chosen model succeeded, clear any recorded error on it
@@ -134,7 +142,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: "Too many requests from this IP, please try again after 15 minutes." }
+    message: { error: "Too many requests from this IP, please try again after 15 minutes." },
   });
 
   const uploadLimiter = rateLimit({
@@ -144,7 +152,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: "Upload rate limit exceeded. Please wait a few moments before uploading more files." }
+    message: {
+      error: "Upload rate limit exceeded. Please wait a few moments before uploading more files.",
+    },
   });
 
   const audioStreamLimiter = rateLimit({
@@ -154,7 +164,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: "Audio streaming rate limit exceeded. Please try again later." }
+    message: { error: "Audio streaming rate limit exceeded. Please try again later." },
   });
 
   const jobActionLimiter = rateLimit({
@@ -164,7 +174,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: "Job action rate limit exceeded. Please try again later." }
+    message: { error: "Job action rate limit exceeded. Please try again later." },
   });
 
   const retranscribeLimiter = rateLimit({
@@ -174,7 +184,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: "Retranscription rate limit exceeded. Please try again later." }
+    message: { error: "Retranscription rate limit exceeded. Please try again later." },
   });
 
   const maxUploadSizeMB = getMaxUploadSizeMB(env);
@@ -184,7 +194,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     dest: os.tmpdir(),
     limits: {
       fileSize: maxUploadSizeBytes,
-    }
+    },
   });
 
   const backupLimiter = rateLimit({
@@ -194,14 +204,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: "Backup action rate limit exceeded. Please try again later." }
+    message: { error: "Backup action rate limit exceeded. Please try again later." },
   });
 
   const backupUpload = multer({
     storage: multer.memoryStorage(),
     limits: {
       fileSize: maxUploadSizeBytes,
-    }
+    },
   });
 
   let aiInstance: GoogleGenAI | null = options.aiClient ?? null;
@@ -210,16 +220,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
     if (!aiInstance) {
       const apiKey = env.GEMINI_API_KEY;
       if (!apiKey) {
-        throw new Error("GEMINI_API_KEY is not configured on the server. Please check your API keys in Settings.");
+        throw new Error(
+          "GEMINI_API_KEY is not configured on the server. Please check your API keys in Settings."
+        );
       }
       aiInstance = new GoogleGenAI({
         apiKey: apiKey,
         apiVersion: getGoogleGenAIApiVersion(env),
         httpOptions: {
           headers: {
-            'User-Agent': getGeminiUserAgent(env),
-          }
-        }
+            "User-Agent": getGeminiUserAgent(env),
+          },
+        },
       });
     }
     return aiInstance;
@@ -235,7 +247,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
   }
 
   // Parse json and urlencoded payloads
-  app.use(express.json({ limit: '10mb' }));
+  app.use(express.json({ limit: "10mb" }));
 
   // Unauthenticated Health Probe Endpoint
   app.get(["/api/health", "/healthz", "/health"], (req, res) => {
@@ -251,15 +263,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
   if (authState.enabled) {
     app.use((req, res, next) => {
       const authHeader = req.headers.authorization;
-      if (authHeader && typeof authHeader === 'string') {
+      if (authHeader && typeof authHeader === "string") {
         const trimmed = authHeader.trim();
         // Safe prefix check without polynomial regular expression backtracking
-        if (trimmed.length < 4096 && trimmed.toLowerCase().startsWith('basic ')) {
+        if (trimmed.length < 4096 && trimmed.toLowerCase().startsWith("basic ")) {
           const base64Credentials = trimmed.slice(6).trim();
           if (base64Credentials) {
             try {
-              const credentials = Buffer.from(base64Credentials, 'base64').toString('utf-8');
-              const colonIndex = credentials.indexOf(':');
+              const credentials = Buffer.from(base64Credentials, "base64").toString("utf-8");
+              const colonIndex = credentials.indexOf(":");
               if (colonIndex !== -1) {
                 const reqUser = credentials.slice(0, colonIndex);
                 const reqPass = credentials.slice(colonIndex + 1);
@@ -271,8 +283,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
           }
         }
       }
-      res.setHeader('WWW-Authenticate', 'Basic realm="Private Audio Transcriber App"');
-      return res.status(401).send('Unauthorized: Password required.');
+      res.setHeader("WWW-Authenticate", 'Basic realm="Private Audio Transcriber App"');
+      return res.status(401).send("Unauthorized: Password required.");
     });
   }
 
@@ -289,7 +301,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       disableDefaultItems: isDisableDefaultItems(env),
       hasGeminiKey: Boolean(cleanEnvString(env.GEMINI_API_KEY)),
       modelStatus,
-      maxUploadSizeMB
+      maxUploadSizeMB,
     });
   });
 
@@ -307,7 +319,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
     const appShortName = getAppShortName(env);
 
     const manifest = {
-      description: "High-fidelity audio transcription, speaker diarization, and multimodal speech intelligence engine powered by Gemini.",
+      description:
+        "High-fidelity audio transcription, speaker diarization, and multimodal speech intelligence engine powered by Gemini.",
       theme_color: "#0f172a",
       background_color: "#0f172a",
       display: "standalone",
@@ -319,29 +332,29 @@ export function createApp(options: CreateAppOptions = {}): Express {
         {
           src: "/pwa-192x192.png",
           sizes: "192x192",
-          type: "image/png"
+          type: "image/png",
         },
         {
           src: "/pwa-512x512.png",
           sizes: "512x512",
-          type: "image/png"
+          type: "image/png",
         },
         {
           src: "/pwa-maskable-512x512.png",
           sizes: "512x512",
           type: "image/png",
-          purpose: "maskable"
+          purpose: "maskable",
         },
         {
           src: "/pwa-icon.svg",
           sizes: "512x512",
           type: "image/svg+xml",
-          purpose: "any"
-        }
+          purpose: "any",
+        },
       ],
       ...manifestBase,
       name: appName,
-      short_name: appShortName
+      short_name: appShortName,
     };
 
     res.setHeader("Content-Type", "application/manifest+json");
@@ -353,17 +366,17 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const client = tryGetAIClient();
       if (!client) {
         return res.json({
-          models: ALLOWED_SELECTABLE_MODELS.map(m => ({
+          models: ALLOWED_SELECTABLE_MODELS.map((m) => ({
             name: m,
             rawName: `models/${m}`,
             displayName: formatModelDisplayName(m),
             supportedActions: ["generateContent"],
             isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(m),
-            isFrontier: FRONTIER_MODELS.includes(m)
+            isFrontier: FRONTIER_MODELS.includes(m),
           })),
           configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
           timestamp: Date.now(),
-          source: "fallback_static"
+          source: "fallback_static",
         });
       }
 
@@ -372,28 +385,28 @@ export function createApp(options: CreateAppOptions = {}): Express {
       modelStatus.liveModelsVerifiedAt = result.timestamp;
       return res.json({
         ...result,
-        source: "live_genai_api"
+        source: "live_genai_api",
       });
     } catch (err: any) {
       console.warn("Error querying available GenAI models:", err);
       return res.json({
-        models: ALLOWED_SELECTABLE_MODELS.map(m => ({
+        models: ALLOWED_SELECTABLE_MODELS.map((m) => ({
           name: m,
           rawName: `models/${m}`,
           displayName: formatModelDisplayName(m),
           supportedActions: ["generateContent"],
           isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(m),
-          isFrontier: FRONTIER_MODELS.includes(m)
+          isFrontier: FRONTIER_MODELS.includes(m),
         })),
         configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
         timestamp: Date.now(),
-        source: "error_fallback"
+        source: "error_fallback",
       });
     }
   });
 
   app.get("/api/model-status", async (req, res) => {
-    const shouldRefreshLive = req.query.refresh === 'true' || req.query.verify === 'true';
+    const shouldRefreshLive = req.query.refresh === "true" || req.query.verify === "true";
     if (shouldRefreshLive && !modelStatus.availableLiveModels) {
       try {
         const client = tryGetAIClient();
@@ -415,7 +428,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     if (reset) {
       modelStatus.activeModel = DEFAULT_TRANSCRIPTION_MODELS[0];
       modelStatus.fallbackModels = [...DEFAULT_TRANSCRIPTION_MODELS];
-      modelStatus.status = 'optimal';
+      modelStatus.status = "optimal";
       modelStatus.lastFallbackReason = undefined;
       modelStatus.isCustomSelection = false;
       modelStatus.isFrontierSelection = false;
@@ -426,7 +439,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const targetModel = normalizeModelId(model.trim());
       if (!ALLOWED_SELECTABLE_MODELS.includes(targetModel)) {
         return res.status(400).json({
-          error: `Unknown model: "${targetModel}". Allowed models: ${ALLOWED_SELECTABLE_MODELS.join(", ")}`
+          error: `Unknown model: "${targetModel}". Allowed models: ${ALLOWED_SELECTABLE_MODELS.join(", ")}`,
         });
       }
 
@@ -434,13 +447,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
       modelStatus.activeModel = targetModel;
       modelStatus.fallbackModels = [
         targetModel,
-        ...DEFAULT_TRANSCRIPTION_MODELS.filter(m => m !== targetModel)
+        ...DEFAULT_TRANSCRIPTION_MODELS.filter((m) => m !== targetModel),
       ];
 
       const isDefault = targetModel === DEFAULT_TRANSCRIPTION_MODELS[0];
       modelStatus.isCustomSelection = !isDefault;
       modelStatus.isFrontierSelection = isFrontier;
-      modelStatus.status = 'optimal';
+      modelStatus.status = "optimal";
       modelStatus.lastFallbackReason = isDefault
         ? undefined
         : isFrontier
@@ -450,7 +463,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
       return res.json({ success: true, modelStatus });
     }
 
-    return res.status(400).json({ error: "Please provide a valid 'model' string or 'reset: true'." });
+    return res
+      .status(400)
+      .json({ error: "Please provide a valid 'model' string or 'reset: true'." });
   });
 
   const safeTempDir = path.resolve(os.tmpdir()) + path.sep;
@@ -461,7 +476,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
       return null;
     }
     const baseName = path.basename(filePath);
-    if (!baseName || baseName === "." || baseName === ".." || baseName.includes("/") || baseName.includes("\\")) {
+    if (
+      !baseName ||
+      baseName === "." ||
+      baseName === ".." ||
+      baseName.includes("/") ||
+      baseName.includes("\\")
+    ) {
       return null;
     }
     const inUploads = filePath.startsWith(safeUploadsDir);
@@ -496,7 +517,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
   ) {
     const safeTempPath = getSafeAudioPath(tempFilePath);
     if (!safeTempPath) {
-      console.error("[Job %s] Security error: tempFilePath outside allowed directories:", jobId, tempFilePath);
+      console.error(
+        "[Job %s] Security error: tempFilePath outside allowed directories:",
+        jobId,
+        tempFilePath
+      );
       return;
     }
 
@@ -507,15 +532,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
     }
 
     try {
-      job.status = 'processing_audio';
+      job.status = "processing_audio";
       job.progress = 20;
       storage.set(jobId, job);
 
       const uploadResult = await getAIClient().files.upload({
         file: safeTempPath,
         config: {
-          mimeType: mimeType || 'audio/mp3',
-        }
+          mimeType: mimeType || "audio/mp3",
+        },
       });
 
       const remoteFileName = uploadResult.name;
@@ -531,8 +556,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
       let file = await getAIClient().files.get({ name: remoteFileName });
       let attempts = 0;
       const maxAttempts = 150;
-      
-      while (file.state === 'PROCESSING' && attempts < maxAttempts) {
+
+      while (file.state === "PROCESSING" && attempts < maxAttempts) {
         await new Promise((resolve) => setTimeout(resolve, 2000));
         file = await getAIClient().files.get({ name: remoteFileName });
         attempts++;
@@ -540,29 +565,41 @@ export function createApp(options: CreateAppOptions = {}): Express {
         storage.set(jobId, job);
       }
 
-      if (file.state === 'FAILED') {
+      if (file.state === "FAILED") {
         throw new Error("Gemini file processing failed.");
       }
-      
-      if (file.state !== 'ACTIVE') {
+
+      if (file.state !== "ACTIVE") {
         throw new Error("File processing timed out or entered an unexpected state.");
       }
 
-      job.status = 'transcribing';
+      job.status = "transcribing";
       job.progress = 75;
       storage.set(jobId, job);
 
-      const transcriptionModelsToTry = modelStatus.fallbackModels && modelStatus.fallbackModels.length > 0
-        ? modelStatus.fallbackModels
-        : getTranscriptionModelsForJob(job.duration);
+      const transcriptionModelsToTry =
+        modelStatus.fallbackModels && modelStatus.fallbackModels.length > 0
+          ? modelStatus.fallbackModels
+          : getTranscriptionModelsForJob(job.duration);
 
-      const audioTitle = job.filename ? job.filename.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ') : undefined;
-
-      const vocabList = customVocabulary
-        ? (Array.isArray(customVocabulary) ? customVocabulary : customVocabulary.split(/[,;\n]+/).map(s => s.trim()).filter(Boolean))
+      const audioTitle = job.filename
+        ? job.filename.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " ")
         : undefined;
 
-      const { response, model, text: generatedTranscript } = await generateContentWithFallback({
+      const vocabList = customVocabulary
+        ? Array.isArray(customVocabulary)
+          ? customVocabulary
+          : customVocabulary
+              .split(/[,;\n]+/)
+              .map((s) => s.trim())
+              .filter(Boolean)
+        : undefined;
+
+      const {
+        response,
+        model,
+        text: generatedTranscript,
+      } = await generateContentWithFallback({
         aiClient: getAIClient(),
         modelsToTry: transcriptionModelsToTry,
         promptStyle,
@@ -580,17 +617,23 @@ export function createApp(options: CreateAppOptions = {}): Express {
           recordModelError(failedModel, rawError, friendlyError, shortBadge);
         },
         onFallbackTransition: (fromModel, toModel, reason, friendlyReason) => {
-          console.warn(`[Failover] Transcription model failover: ${fromModel} -> ${toModel}. Reason: ${friendlyReason || reason}`);
-          updateModelStatus(toModel, friendlyReason || `Failover from ${fromModel}: ${reason.slice(0, 80)}`);
-        }
+          console.warn(
+            `[Failover] Transcription model failover: ${fromModel} -> ${toModel}. Reason: ${friendlyReason || reason}`
+          );
+          updateModelStatus(
+            toModel,
+            friendlyReason || `Failover from ${fromModel}: ${reason.slice(0, 80)}`
+          );
+        },
       });
 
-      const transcript = generatedTranscript || extractResponseText(response, promptStyle, audioTitle);
+      const transcript =
+        generatedTranscript || extractResponseText(response, promptStyle, audioTitle);
       if (!transcript || !transcript.trim()) {
         throw new Error("Received empty response from transcription model.");
       }
 
-      job.status = 'completed';
+      job.status = "completed";
       job.progress = 100;
       job.transcript = transcript;
       job.modelUsed = model;
@@ -611,18 +654,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
       try {
         await getAIClient().files.delete({ name: remoteFileName });
       } catch {}
-
     } catch (err: any) {
       console.error("[Job %s] Error:", jobId, err);
-      job.status = 'failed';
+      job.status = "failed";
       job.error = formatGeminiErrorMessage(err);
       storage.set(jobId, job);
       storage.saveToDisk();
 
       const categorized = categorizeModelError(err);
       if (categorized.category === "high_demand") {
-        modelStatus.status = 'degraded';
-        modelStatus.lastFallbackReason = "All AI models are currently experiencing high demand. Please try again later.";
+        modelStatus.status = "degraded";
+        modelStatus.lastFallbackReason =
+          "All AI models are currently experiencing high demand. Please try again later.";
       }
 
       safeUnlinkPath(safeTempPath);
@@ -652,8 +695,21 @@ export function createApp(options: CreateAppOptions = {}): Express {
         return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
       }
 
-      const { url, audioUrl, filename, promptStyle, customPrompt, duration, glossary, feedTitle, episodeTitle } = req.body;
-      const targetUrl = (typeof url === "string" && url.trim()) || (typeof audioUrl === "string" && audioUrl.trim()) || "";
+      const {
+        url,
+        audioUrl,
+        filename,
+        promptStyle,
+        customPrompt,
+        duration,
+        glossary,
+        feedTitle,
+        episodeTitle,
+      } = req.body;
+      const targetUrl =
+        (typeof url === "string" && url.trim()) ||
+        (typeof audioUrl === "string" && audioUrl.trim()) ||
+        "";
       if (!targetUrl) {
         return res.status(400).json({ error: "Please provide a valid audio or episode URL." });
       }
@@ -667,24 +723,28 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const jobId = Math.random().toString(36).substring(2, 15);
       const localFilePath = path.join(storage.uploadsDir, `${jobId}.audio`);
 
-      const displayName = episodeTitle || filename || (targetUrl.split("/").pop()?.split("?")[0]) || "remote-podcast-audio.mp3";
+      const displayName =
+        episodeTitle ||
+        filename ||
+        targetUrl.split("/").pop()?.split("?")[0] ||
+        "remote-podcast-audio.mp3";
 
       const job: TranscribeJob = {
         id: jobId,
         filename: displayName,
         fileSize: 0,
-        status: 'uploading',
+        status: "uploading",
         progress: 5,
         createdAt: Date.now(),
         localFilePath,
-        mimeType: 'audio/mpeg',
+        mimeType: "audio/mpeg",
         modelUsed: modelStatus.activeModel || DEFAULT_TRANSCRIPTION_MODELS[0],
         duration: duration || "--:--",
         glossary: glossary || undefined,
-        sourceType: feedTitle ? 'rss' : 'url',
+        sourceType: feedTitle ? "rss" : "url",
         sourceUrl: targetUrl,
         feedTitle: feedTitle || undefined,
-        episodeTitle: episodeTitle || undefined
+        episodeTitle: episodeTitle || undefined,
       };
 
       storage.set(jobId, job);
@@ -699,7 +759,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
             url: targetUrl,
             destPath: localFilePath,
             customFilename: displayName,
-            maxSizeBytes: maxUploadSizeBytes
+            maxSizeBytes: maxUploadSizeBytes,
           });
 
           const currentJob = storage.get(jobId);
@@ -722,7 +782,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
             jobId,
             tempProcessPath,
             downloadResult.mimeType,
-            promptStyle || 'combined',
+            promptStyle || "combined",
             customPrompt,
             glossary
           );
@@ -730,112 +790,128 @@ export function createApp(options: CreateAppOptions = {}): Express {
           console.error("[Remote Audio Download Error for Job %s]:", jobId, dlErr);
           const currentJob = storage.get(jobId);
           if (currentJob) {
-            currentJob.status = 'failed';
+            currentJob.status = "failed";
             currentJob.error = dlErr.message || "Failed to download remote audio file.";
             storage.set(jobId, currentJob);
             storage.saveToDisk();
           }
         }
       })();
-
     } catch (err: any) {
       console.error("[Transcribe Remote Error]:", err);
-      res.status(500).json({ error: err.message || "Failed to initiate remote audio transcription." });
+      res
+        .status(500)
+        .json({ error: err.message || "Failed to initiate remote audio transcription." });
     }
   });
 
-  app.post("/api/transcribe", uploadLimiter, (req, res, next) => {
-    upload.single("file")(req, res, (err: any) => {
-      if (err) {
-        if (err.code === "LIMIT_FILE_SIZE" || err.message?.includes("File too large")) {
+  app.post(
+    "/api/transcribe",
+    uploadLimiter,
+    (req, res, next) => {
+      upload.single("file")(req, res, (err: any) => {
+        if (err) {
+          if (err.code === "LIMIT_FILE_SIZE" || err.message?.includes("File too large")) {
+            return res.status(413).json({
+              error: `File exceeds maximum allowed upload size of ${maxUploadSizeMB}MB. Configure MAX_UPLOAD_SIZE_MB in your environment to increase this limit.`,
+              code: "LIMIT_FILE_SIZE",
+              maxUploadSizeMB,
+            });
+          }
+          return res.status(400).json({
+            error: err.message || "Failed to process audio file upload.",
+          });
+        }
+        next();
+      });
+    },
+    async (req, res) => {
+      const rawUploadedPath = req.file?.path;
+      const safeUploadPath = getSafeAudioPath(rawUploadedPath);
+
+      try {
+        if (!env.GEMINI_API_KEY) {
+          if (safeUploadPath) {
+            safeUnlinkPath(safeUploadPath);
+          }
+          return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
+        }
+
+        if (!req.file || !safeUploadPath || !safeUploadPath.startsWith(safeTempDir)) {
+          if (safeUploadPath) {
+            safeUnlinkPath(safeUploadPath);
+          }
+          return res.status(400).json({ error: "Please upload an audio file." });
+        }
+
+        if (req.file.size > maxUploadSizeBytes) {
+          safeUnlinkPath(safeUploadPath);
           return res.status(413).json({
             error: `File exceeds maximum allowed upload size of ${maxUploadSizeMB}MB. Configure MAX_UPLOAD_SIZE_MB in your environment to increase this limit.`,
             code: "LIMIT_FILE_SIZE",
-            maxUploadSizeMB
+            maxUploadSizeMB,
           });
         }
-        return res.status(400).json({
-          error: err.message || "Failed to process audio file upload."
-        });
-      }
-      next();
-    });
-  }, async (req, res) => {
-    const rawUploadedPath = req.file?.path;
-    const safeUploadPath = getSafeAudioPath(rawUploadedPath);
 
-    try {
-      if (!env.GEMINI_API_KEY) {
-        if (safeUploadPath) {
-          safeUnlinkPath(safeUploadPath);
-        }
-        return res.status(500).json({ error: "GEMINI_API_KEY is not configured on the server." });
-      }
+        const { promptStyle, customPrompt, duration, glossary } = req.body;
+        const jobId = Math.random().toString(36).substring(2, 15);
 
-      if (!req.file || !safeUploadPath || !safeUploadPath.startsWith(safeTempDir)) {
-        if (safeUploadPath) {
-          safeUnlinkPath(safeUploadPath);
-        }
-        return res.status(400).json({ error: "Please upload an audio file." });
-      }
-
-      if (req.file.size > maxUploadSizeBytes) {
-        safeUnlinkPath(safeUploadPath);
-        return res.status(413).json({
-          error: `File exceeds maximum allowed upload size of ${maxUploadSizeMB}MB. Configure MAX_UPLOAD_SIZE_MB in your environment to increase this limit.`,
-          code: "LIMIT_FILE_SIZE",
-          maxUploadSizeMB
-        });
-      }
-
-      const { promptStyle, customPrompt, duration, glossary } = req.body;
-      const jobId = Math.random().toString(36).substring(2, 15);
-      
-      const localFilePath = path.join(storage.uploadsDir, `${jobId}.audio`);
-      try {
-        fs.copyFileSync(safeUploadPath, localFilePath);
-      } catch (err) {
-        console.error("[API] Failed to copy file to persistent uploads directory:", err);
-      }
-
-      let resolvedDuration = (typeof duration === "string" && duration.trim() && duration !== "--:--") ? duration.trim() : "--:--";
-      if (resolvedDuration === "--:--") {
+        const localFilePath = path.join(storage.uploadsDir, `${jobId}.audio`);
         try {
-          const probed = probeAudioDurationSync(safeUploadPath);
-          if (probed && probed > 0) {
-            resolvedDuration = formatDurationSeconds(probed);
-          }
-        } catch {}
-      }
+          fs.copyFileSync(safeUploadPath, localFilePath);
+        } catch (err) {
+          console.error("[API] Failed to copy file to persistent uploads directory:", err);
+        }
 
-      const job: TranscribeJob = {
-        id: jobId,
-        filename: req.file.originalname,
-        fileSize: req.file.size,
-        status: 'uploading',
-        progress: 10,
-        createdAt: Date.now(),
-        localFilePath,
-        mimeType: req.file.mimetype,
-        modelUsed: modelStatus.activeModel || DEFAULT_TRANSCRIPTION_MODELS[0],
-        duration: resolvedDuration,
-        glossary: glossary || undefined,
-        sourceType: 'upload'
-      };
-      
-      storage.set(jobId, job);
-      storage.saveToDisk();
-      
-      processTranscriptionJob(jobId, safeUploadPath, req.file.mimetype, promptStyle, customPrompt, glossary);
-      
-      res.json({ jobId });
-    } catch (err: any) {
-      if (safeUploadPath) {
-        safeUnlinkPath(safeUploadPath);
+        let resolvedDuration =
+          typeof duration === "string" && duration.trim() && duration !== "--:--"
+            ? duration.trim()
+            : "--:--";
+        if (resolvedDuration === "--:--") {
+          try {
+            const probed = probeAudioDurationSync(safeUploadPath);
+            if (probed && probed > 0) {
+              resolvedDuration = formatDurationSeconds(probed);
+            }
+          } catch {}
+        }
+
+        const job: TranscribeJob = {
+          id: jobId,
+          filename: req.file.originalname,
+          fileSize: req.file.size,
+          status: "uploading",
+          progress: 10,
+          createdAt: Date.now(),
+          localFilePath,
+          mimeType: req.file.mimetype,
+          modelUsed: modelStatus.activeModel || DEFAULT_TRANSCRIPTION_MODELS[0],
+          duration: resolvedDuration,
+          glossary: glossary || undefined,
+          sourceType: "upload",
+        };
+
+        storage.set(jobId, job);
+        storage.saveToDisk();
+
+        processTranscriptionJob(
+          jobId,
+          safeUploadPath,
+          req.file.mimetype,
+          promptStyle,
+          customPrompt,
+          glossary
+        );
+
+        res.json({ jobId });
+      } catch (err: any) {
+        if (safeUploadPath) {
+          safeUnlinkPath(safeUploadPath);
+        }
+        res.status(500).json({ error: err.message || "Failed to start transcription job" });
       }
-      res.status(500).json({ error: err.message || "Failed to start transcription job" });
     }
-  });
+  );
 
   const enrichJobWithAudioStatus = (job: TranscribeJob): TranscribeJob => {
     const hasAudio = Boolean(job.localFilePath && fs.existsSync(job.localFilePath));
@@ -852,7 +928,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
   };
 
   app.get("/api/jobs", (req, res) => {
-    const allJobs = storage.values()
+    const allJobs = storage
+      .values()
       .map(enrichJobWithAudioStatus)
       .sort((a, b) => b.createdAt - a.createdAt);
     res.json(allJobs);
@@ -873,7 +950,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
       return res.status(404).json({ error: "Job not found" });
     }
 
-    if (!job.localFilePath || !fs.existsSync(job.localFilePath) || !storage.isPathWithinUploads(job.localFilePath)) {
+    if (
+      !job.localFilePath ||
+      !fs.existsSync(job.localFilePath) ||
+      !storage.isPathWithinUploads(job.localFilePath)
+    ) {
       return res.status(404).json({ error: "Audio file not available on disk" });
     }
 
@@ -933,7 +1014,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
-    
+
     if (job.localFilePath && storage.isPathWithinUploads(job.localFilePath)) {
       try {
         if (fs.existsSync(job.localFilePath)) {
@@ -941,7 +1022,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         }
       } catch {}
     }
-    
+
     storage.delete(jobId);
     storage.saveToDisk();
     storage.cleanOrphanedAndTempFiles();
@@ -962,15 +1043,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
       // Handle sample jobs mock simulation
       if (parentJobId.startsWith("sample-")) {
         let simulatedTranscript = parentJob.transcript || "";
-        
+
         if (promptStyle === "clean") {
           simulatedTranscript = simulatedTranscript
             .replace(/\[\d{2}:\d{2}\] SPEAKER [A-Z]:\s*/g, "")
             .replace(/\[\d{2}:\d{2}:\d{2}\] SPEAKER [A-Z]:\s*/g, "")
             .replace(/SPEAKER [A-Z]:\s*/g, "");
         } else if (promptStyle === "timestamped") {
-          simulatedTranscript = simulatedTranscript
-            .replace(/SPEAKER [A-Z]:\s*/g, "");
+          simulatedTranscript = simulatedTranscript.replace(/SPEAKER [A-Z]:\s*/g, "");
         } else if (promptStyle === "verbatim") {
           simulatedTranscript = simulatedTranscript
             .replace(/Welcome/g, "Um, welcome")
@@ -984,9 +1064,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
         const newJob: TranscribeJob = {
           id: jobId,
-          filename: `${promptStyle === 'custom' ? 'Custom' : promptStyle.charAt(0).toUpperCase() + promptStyle.slice(1)} - ${parentJob.filename}`,
+          filename: `${promptStyle === "custom" ? "Custom" : promptStyle.charAt(0).toUpperCase() + promptStyle.slice(1)} - ${parentJob.filename}`,
           fileSize: parentJob.fileSize,
-          status: 'completed',
+          status: "completed",
           progress: 100,
           createdAt: Date.now(),
           transcript: simulatedTranscript,
@@ -999,8 +1079,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }
 
       // Handle real job re-transcription
-      if (!parentJob.localFilePath || !fs.existsSync(parentJob.localFilePath) || !storage.isPathWithinUploads(parentJob.localFilePath)) {
-        return res.status(400).json({ error: "The audio file for this job is no longer available. Please upload the file again." });
+      if (
+        !parentJob.localFilePath ||
+        !fs.existsSync(parentJob.localFilePath) ||
+        !storage.isPathWithinUploads(parentJob.localFilePath)
+      ) {
+        return res.status(400).json({
+          error:
+            "The audio file for this job is no longer available. Please upload the file again.",
+        });
       }
 
       const newFilePath = path.join(storage.uploadsDir, `${jobId}.audio`);
@@ -1012,9 +1099,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
       const job: TranscribeJob = {
         id: jobId,
-        filename: `${promptStyle === 'custom' ? 'Custom' : promptStyle.charAt(0).toUpperCase() + promptStyle.slice(1)} - ${parentJob.filename}`,
+        filename: `${promptStyle === "custom" ? "Custom" : promptStyle.charAt(0).toUpperCase() + promptStyle.slice(1)} - ${parentJob.filename}`,
         fileSize: parentJob.fileSize,
-        status: 'uploading',
+        status: "uploading",
         progress: 15,
         createdAt: Date.now(),
         localFilePath: newFilePath,
@@ -1024,9 +1111,14 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
       storage.set(jobId, job);
       storage.saveToDisk();
-      processTranscriptionJob(jobId, newFilePath, job.mimeType || 'audio/mp3', promptStyle, customPrompt);
+      processTranscriptionJob(
+        jobId,
+        newFilePath,
+        job.mimeType || "audio/mp3",
+        promptStyle,
+        customPrompt
+      );
       res.json({ jobId });
-
     } catch (err: any) {
       res.status(500).json({ error: err.message || "Failed to start re-transcription" });
     }
@@ -1038,10 +1130,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
     if (!job) {
       return res.status(404).json({ error: "Job not found" });
     }
-    if (job.status === 'archived') {
-      job.status = 'completed';
-    } else if (job.status === 'completed') {
-      job.status = 'archived';
+    if (job.status === "archived") {
+      job.status = "completed";
+    } else if (job.status === "completed") {
+      job.status = "archived";
     } else {
       return res.status(400).json({ error: "Only completed jobs can be archived or unarchived." });
     }
@@ -1128,12 +1220,13 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.post("/api/backups/create", backupLimiter, async (req, res) => {
     try {
       const includeAudio = req.body?.includeAudio !== false && req.body?.includeAudio !== "false";
-      const customFilename = typeof req.body?.customFilename === "string" ? req.body.customFilename.trim() : undefined;
-      
+      const customFilename =
+        typeof req.body?.customFilename === "string" ? req.body.customFilename.trim() : undefined;
+
       const result = await createBackupArchive({
         storage,
         includeAudio,
-        customFilename
+        customFilename,
       });
 
       res.json({
@@ -1142,8 +1235,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
           filename: result.filename,
           sizeBytes: result.sizeBytes,
           createdAt: Date.now(),
-          manifest: result.manifest
-        }
+          manifest: result.manifest,
+        },
       });
     } catch (err: any) {
       console.error("[Backup] Failed to create backup:", err);
@@ -1154,7 +1247,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // GET /api/backups/:filename/download - download backup zip file
   app.get("/api/backups/:filename/download", backupLimiter, (req, res) => {
     try {
-      const rawFilename = Array.isArray(req.params.filename) ? req.params.filename[0] : req.params.filename;
+      const rawFilename = Array.isArray(req.params.filename)
+        ? req.params.filename[0]
+        : req.params.filename;
       const filePath = resolveSafeBackupPath(storage, String(rawFilename || ""));
 
       if (!fs.existsSync(filePath)) {
@@ -1174,7 +1269,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // DELETE /api/backups/:filename - delete a stored backup
   app.delete("/api/backups/:filename", backupLimiter, (req, res) => {
     try {
-      const rawFilename = Array.isArray(req.params.filename) ? req.params.filename[0] : req.params.filename;
+      const rawFilename = Array.isArray(req.params.filename)
+        ? req.params.filename[0]
+        : req.params.filename;
       const deleted = deleteStoredBackup(storage, String(rawFilename || ""));
       if (!deleted) {
         return res.status(404).json({ error: "Backup file not found" });
@@ -1188,7 +1285,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
   // POST /api/backups/:filename/restore - restore from a stored backup
   app.post("/api/backups/:filename/restore", backupLimiter, async (req, res) => {
     try {
-      const rawFilename = Array.isArray(req.params.filename) ? req.params.filename[0] : req.params.filename;
+      const rawFilename = Array.isArray(req.params.filename)
+        ? req.params.filename[0]
+        : req.params.filename;
       let filePath: string;
       try {
         filePath = resolveSafeBackupPath(storage, String(rawFilename || ""));
@@ -1206,7 +1305,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const result = await restoreBackupFromBuffer({
         storage,
         zipBuffer,
-        mode
+        mode,
       });
 
       res.json({ success: true, result });
@@ -1217,93 +1316,113 @@ export function createApp(options: CreateAppOptions = {}): Express {
   });
 
   // POST /api/backups/upload-restore - upload a backup zip and restore it
-  app.post("/api/backups/upload-restore", backupLimiter, (req, res, next) => {
-    backupUpload.single("backup")(req, res, (err: any) => {
-      if (err) {
-        if (err.code === "LIMIT_FILE_SIZE") {
-          return res.status(413).json({ error: `File exceeds maximum allowed upload size of ${maxUploadSizeMB}MB.` });
-        }
-        return res.status(400).json({ error: err.message || "Failed to upload backup file." });
-      }
-      next();
-    });
-  }, async (req, res) => {
-    try {
-      if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
-        return res.status(400).json({ error: "Please upload a valid .zip backup file." });
-      }
-
-      const mode = req.body?.mode === "replace" ? "replace" : "merge";
-      const zipBuffer = req.file.buffer;
-
-      const result = await restoreBackupFromBuffer({
-        storage,
-        zipBuffer,
-        mode
-      });
-
-      // Optionally save a copy to stored backups directory with server-generated safe timestamped name
-      if (req.body?.saveToBackups !== "false" && req.body?.saveToBackups !== false) {
-        try {
-          const backupsDir = getBackupsDirectory(storage);
-          const safeServerName = generateBackupFilename("scribenode-restored-backup");
-          const destPath = path.join(backupsDir, safeServerName);
-          if (!fs.existsSync(destPath)) {
-            fs.writeFileSync(destPath, zipBuffer);
+  app.post(
+    "/api/backups/upload-restore",
+    backupLimiter,
+    (req, res, next) => {
+      backupUpload.single("backup")(req, res, (err: any) => {
+        if (err) {
+          if (err.code === "LIMIT_FILE_SIZE") {
+            return res
+              .status(413)
+              .json({ error: `File exceeds maximum allowed upload size of ${maxUploadSizeMB}MB.` });
           }
-        } catch (saveErr) {
-          console.warn("[Backup] Could not save uploaded backup copy to persistent storage:", saveErr);
+          return res.status(400).json({ error: err.message || "Failed to upload backup file." });
         }
-      }
+        next();
+      });
+    },
+    async (req, res) => {
+      try {
+        if (!req.file || !req.file.buffer || req.file.buffer.length === 0) {
+          return res.status(400).json({ error: "Please upload a valid .zip backup file." });
+        }
 
-      res.json({ success: true, result });
-    } catch (err: any) {
-      console.error("[Backup] Upload-Restore error:", err);
-      res.status(500).json({ error: err.message || "Failed to restore uploaded backup" });
+        const mode = req.body?.mode === "replace" ? "replace" : "merge";
+        const zipBuffer = req.file.buffer;
+
+        const result = await restoreBackupFromBuffer({
+          storage,
+          zipBuffer,
+          mode,
+        });
+
+        // Optionally save a copy to stored backups directory with server-generated safe timestamped name
+        if (req.body?.saveToBackups !== "false" && req.body?.saveToBackups !== false) {
+          try {
+            const backupsDir = getBackupsDirectory(storage);
+            const safeServerName = generateBackupFilename("scribenode-restored-backup");
+            const destPath = path.join(backupsDir, safeServerName);
+            if (!fs.existsSync(destPath)) {
+              fs.writeFileSync(destPath, zipBuffer);
+            }
+          } catch (saveErr) {
+            console.warn(
+              "[Backup] Could not save uploaded backup copy to persistent storage:",
+              saveErr
+            );
+          }
+        }
+
+        res.json({ success: true, result });
+      } catch (err: any) {
+        console.error("[Backup] Upload-Restore error:", err);
+        res.status(500).json({ error: err.message || "Failed to restore uploaded backup" });
+      }
     }
-  });
+  );
 
   app.post("/api/jobs/:id/analyze", async (req, res) => {
     try {
       const job = storage.get(req.params.id);
-      if (!job || (job.status !== 'completed' && job.status !== 'archived') || !job.transcript) {
+      if (!job || (job.status !== "completed" && job.status !== "archived") || !job.transcript) {
         return res.status(404).json({ error: "Completed job not found" });
       }
 
       const { mode } = req.body;
       let prompt = "";
-      
-      if (mode === 'summary') {
-        prompt = "Generate a concise executive summary and overview of the following podcast transcript. Use clear sections, bullet points, and highlight the main topic discussed.";
-      } else if (mode === 'key_takeaways') {
-        prompt = "Extract the top 5-10 actionable key takeaways, lessons, or insights from the following podcast transcript. Make them concise and highly valuable.";
-      } else if (mode === 'chapters') {
-        prompt = "Analyze the following transcript and break it down into logical sequential chapters/topics with timestamps (e.g., [12:34] Introduction, [15:45] Main Discussion Point, etc.) and a 1-sentence description for each chapter.";
-      } else if (mode === 'social_media') {
-        prompt = "Based on this podcast transcript, generate a set of short, highly concise, objective, and non-personal listener sharing drafts for Facebook, Threads, Mastodon, or Bluesky. Write them from the perspective of an appreciative listener sharing an interesting episode they enjoyed with their followers. Focus on summarizing the core topic or an interesting takeaway. Do not make it look like self-promotion or host-written copy. Keep it short, engaging, and readable.";
-      } else if (mode === 'deep_synthesis') {
-        prompt = "Conduct an exhaustive, high-level frontier synthesis of this podcast transcript. Identify core theses, subtle subtexts, underlying assumptions, counter-arguments, non-obvious intersections between topics, and practical strategic implications. Structure with analytical depth, rigorous synthesis, and clear thematic hierarchy.";
+
+      if (mode === "summary") {
+        prompt =
+          "Generate a concise executive summary and overview of the following podcast transcript. Use clear sections, bullet points, and highlight the main topic discussed.";
+      } else if (mode === "key_takeaways") {
+        prompt =
+          "Extract the top 5-10 actionable key takeaways, lessons, or insights from the following podcast transcript. Make them concise and highly valuable.";
+      } else if (mode === "chapters") {
+        prompt =
+          "Analyze the following transcript and break it down into logical sequential chapters/topics with timestamps (e.g., [12:34] Introduction, [15:45] Main Discussion Point, etc.) and a 1-sentence description for each chapter.";
+      } else if (mode === "social_media") {
+        prompt =
+          "Based on this podcast transcript, generate a set of short, highly concise, objective, and non-personal listener sharing drafts for Facebook, Threads, Mastodon, or Bluesky. Write them from the perspective of an appreciative listener sharing an interesting episode they enjoyed with their followers. Focus on summarizing the core topic or an interesting takeaway. Do not make it look like self-promotion or host-written copy. Keep it short, engaging, and readable.";
+      } else if (mode === "deep_synthesis") {
+        prompt =
+          "Conduct an exhaustive, high-level frontier synthesis of this podcast transcript. Identify core theses, subtle subtexts, underlying assumptions, counter-arguments, non-obvious intersections between topics, and practical strategic implications. Structure with analytical depth, rigorous synthesis, and clear thematic hierarchy.";
       } else {
         return res.status(400).json({ error: "Invalid analysis mode" });
       }
 
-      const modelsToTry = mode === 'deep_synthesis'
-        ? [...FRONTIER_MODELS, ...DEFAULT_ANALYSIS_MODELS]
-        : DEFAULT_ANALYSIS_MODELS;
+      const modelsToTry =
+        mode === "deep_synthesis"
+          ? [...FRONTIER_MODELS, ...DEFAULT_ANALYSIS_MODELS]
+          : DEFAULT_ANALYSIS_MODELS;
 
-      const { response, model, text: generatedAnalysis } = await generateContentWithFallback({
+      const {
+        response,
+        model,
+        text: generatedAnalysis,
+      } = await generateContentWithFallback({
         aiClient: getAIClient(),
         modelsToTry,
         maxRetries: 1,
         initialDelayMs: 300,
         timeoutMs: 30000,
-        contents: [
-          { text: `Podcast Transcript:\n\n${job.transcript}` },
-          { text: prompt }
-        ],
+        contents: [{ text: `Podcast Transcript:\n\n${job.transcript}` }, { text: prompt }],
         config: {
-          systemInstruction: "You are a professional content marketing and podcast assistant. Your goal is to analyze transcripts and generate high-quality, engaging promotional material, clear documentation, and listener sharing drafts.",
-          ...(mode === 'deep_synthesis' ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } } : {})
+          systemInstruction:
+            "You are a professional content marketing and podcast assistant. Your goal is to analyze transcripts and generate high-quality, engaging promotional material, clear documentation, and listener sharing drafts.",
+          ...(mode === "deep_synthesis"
+            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } }
+            : {}),
         },
         onModelSelected: (selectedModel) => {
           updateModelStatus(selectedModel);
@@ -1312,22 +1431,27 @@ export function createApp(options: CreateAppOptions = {}): Express {
           recordModelError(failedModel, rawError, friendlyError, shortBadge);
         },
         onFallbackTransition: (fromModel, toModel, reason, friendlyReason) => {
-          console.warn(`[Failover] Analysis model failover: ${fromModel} -> ${toModel}. Reason: ${friendlyReason || reason}`);
-          updateModelStatus(toModel, friendlyReason || `Failover from ${fromModel}: ${reason.slice(0, 80)}`);
-        }
+          console.warn(
+            `[Failover] Analysis model failover: ${fromModel} -> ${toModel}. Reason: ${friendlyReason || reason}`
+          );
+          updateModelStatus(
+            toModel,
+            friendlyReason || `Failover from ${fromModel}: ${reason.slice(0, 80)}`
+          );
+        },
       });
 
       const text = generatedAnalysis || extractResponseText(response);
-      
-      if (mode === 'summary') job.summary = text;
-      else if (mode === 'key_takeaways') job.key_takeaways = text;
-      else if (mode === 'chapters') job.chapters = text;
-      else if (mode === 'social_media') job.social_media = text;
-      else if (mode === 'deep_synthesis') {
+
+      if (mode === "summary") job.summary = text;
+      else if (mode === "key_takeaways") job.key_takeaways = text;
+      else if (mode === "chapters") job.chapters = text;
+      else if (mode === "social_media") job.social_media = text;
+      else if (mode === "deep_synthesis") {
         job.deep_synthesis = text;
         job.deep_synthesis_model = model;
       }
-      
+
       storage.set(job.id, job);
       storage.saveToDisk();
 
@@ -1341,18 +1465,18 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   // Error handling middleware
   app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    if (err.code === 'LIMIT_FILE_SIZE') {
+    if (err.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
         error: `File exceeds maximum allowed upload size of ${maxUploadSizeMB}MB. Configure MAX_UPLOAD_SIZE_MB in your environment to increase this limit.`,
-        code: 'LIMIT_FILE_SIZE',
-        maxUploadSizeMB
+        code: "LIMIT_FILE_SIZE",
+        maxUploadSizeMB,
       });
     }
     console.error("[EXPRESS ERROR]", err);
     res.status(err.status || 500).json({
       error: err.message || "An unexpected server error occurred during request processing.",
       code: err.code || null,
-      name: err.name || null
+      name: err.name || null,
     });
   });
 

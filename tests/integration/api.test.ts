@@ -1,18 +1,18 @@
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import request from 'supertest';
-import fs from 'fs';
-import path from 'path';
-import os from 'os';
-import { createApp } from '../../server/app';
-import { JobsStorage } from '../../server/storage';
-import { TranscribeJob } from '../../src/types';
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import request from "supertest";
+import fs from "fs";
+import path from "path";
+import os from "os";
+import { createApp } from "../../server/app";
+import { JobsStorage } from "../../server/storage";
+import { TranscribeJob } from "../../src/types";
 
-describe('API Integration & Route Endpoints', () => {
+describe("API Integration & Route Endpoints", () => {
   let tempDir: string;
   let storage: JobsStorage;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scribenode-api-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "scribenode-api-test-"));
     storage = new JobsStorage(tempDir);
   });
 
@@ -24,891 +24,904 @@ describe('API Integration & Route Endpoints', () => {
     } catch {}
   });
 
-  describe('Health Probes', () => {
-    it('returns status ok on /api/health', async () => {
+  describe("Health Probes", () => {
+    it("returns status ok on /api/health", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/health');
+      const res = await request(app).get("/api/health");
       expect(res.status).toBe(200);
-      expect(res.body.status).toBe('ok');
+      expect(res.body.status).toBe("ok");
       expect(res.body.timestamp).toBeDefined();
     });
 
-    it('returns status ok on /healthz and /health', async () => {
+    it("returns status ok on /healthz and /health", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res1 = await request(app).get('/healthz');
+      const res1 = await request(app).get("/healthz");
       expect(res1.status).toBe(200);
 
-      const res2 = await request(app).get('/health');
+      const res2 = await request(app).get("/health");
       expect(res2.status).toBe(200);
     });
   });
 
-  describe('Configuration & Security Headers', () => {
-    it('returns configuration object on /api/config', async () => {
+  describe("Configuration & Security Headers", () => {
+    it("returns configuration object on /api/config", async () => {
       const app = createApp({
         storage,
         env: {
-          APP_TITLE: 'Custom Transcriber Engine',
-          GEMINI_API_KEY: 'test-key-123'
+          APP_TITLE: "Custom Transcriber Engine",
+          GEMINI_API_KEY: "test-key-123",
         } as any,
-        skipVite: true
+        skipVite: true,
       });
 
-      const res = await request(app).get('/api/config');
+      const res = await request(app).get("/api/config");
       expect(res.status).toBe(200);
-      expect(res.body.appTitle).toBe('Custom Transcriber Engine');
+      expect(res.body.appTitle).toBe("Custom Transcriber Engine");
       expect(res.body.basicAuthEnabled).toBe(false);
       expect(res.body.disableDefaultItems).toBe(false);
       expect(res.body.hasGeminiKey).toBe(true);
       expect(res.body.maxUploadSizeMB).toBe(100);
       expect(res.body.modelStatus).toBeDefined();
-      expect(res.body.modelStatus.primaryModel).toBe('gemini-4-hydrogen');
-      expect(res.body.modelStatus.activeModel).toBe('gemini-4-hydrogen');
+      expect(res.body.modelStatus.primaryModel).toBe("gemini-4-hydrogen");
+      expect(res.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
     });
 
-    it('returns custom MAX_UPLOAD_SIZE_MB in /api/config when configured', async () => {
+    it("returns custom MAX_UPLOAD_SIZE_MB in /api/config when configured", async () => {
       const app = createApp({
         storage,
         env: {
-          MAX_UPLOAD_SIZE_MB: '250',
-          GEMINI_API_KEY: 'test-key-123'
+          MAX_UPLOAD_SIZE_MB: "250",
+          GEMINI_API_KEY: "test-key-123",
         } as any,
-        skipVite: true
+        skipVite: true,
       });
 
-      const res = await request(app).get('/api/config');
+      const res = await request(app).get("/api/config");
       expect(res.status).toBe(200);
       expect(res.body.maxUploadSizeMB).toBe(250);
     });
 
-    it('returns active model orchestration status on /api/model-status', async () => {
+    it("returns active model orchestration status on /api/model-status", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/model-status');
+      const res = await request(app).get("/api/model-status");
       expect(res.status).toBe(200);
-      expect(res.body.primaryModel).toBe('gemini-4-hydrogen');
-      expect(res.body.activeModel).toBe('gemini-4-hydrogen');
-      expect(res.body.status).toBe('optimal');
-      expect(res.body.fallbackModels).toContain('gemini-4-hydrogen');
-      expect(res.body.fallbackModels).toContain('gemini-3.8-flash');
-      expect(res.body.fallbackModels).toContain('gemini-3.7-flash');
-      expect(res.body.fallbackModels).toContain('gemini-3.6-flash');
-      expect(res.body.fallbackModels).toContain('gemini-3.5-flash');
-      expect(res.body.fallbackModels).not.toContain('gemini-2.5-flash-lite');
-      expect(res.body.fallbackModels).not.toContain('gemini-2.5-flash');
-      expect(res.body.fallbackModels).toContain('gemini-flash-lite-latest');
+      expect(res.body.primaryModel).toBe("gemini-4-hydrogen");
+      expect(res.body.activeModel).toBe("gemini-4-hydrogen");
+      expect(res.body.status).toBe("optimal");
+      expect(res.body.fallbackModels).toContain("gemini-4-hydrogen");
+      expect(res.body.fallbackModels).toContain("gemini-3.8-flash");
+      expect(res.body.fallbackModels).toContain("gemini-3.7-flash");
+      expect(res.body.fallbackModels).toContain("gemini-3.6-flash");
+      expect(res.body.fallbackModels).toContain("gemini-3.5-flash");
+      expect(res.body.fallbackModels).not.toContain("gemini-2.5-flash-lite");
+      expect(res.body.fallbackModels).not.toContain("gemini-2.5-flash");
+      expect(res.body.fallbackModels).toContain("gemini-flash-lite-latest");
     });
 
-    it('returns available models and cascade verification via GET /api/models/available', async () => {
+    it("returns available models and cascade verification via GET /api/models/available", async () => {
       const mockAiClient: any = {
         models: {
           list: async () => [
-            { name: 'models/gemini-3.8-flash', displayName: 'Gemini 3.8 Flash', supportedActions: ['generateContent'] },
-            { name: 'models/gemini-4-hydrogen', displayName: 'Gemini 4 Hydrogen', supportedActions: ['generateContent'] },
-            { name: 'models/gemini-3.6-flash', displayName: 'Gemini 3.6 Flash', supportedActions: ['generateContent'] }
-          ]
-        }
+            {
+              name: "models/gemini-3.8-flash",
+              displayName: "Gemini 3.8 Flash",
+              supportedActions: ["generateContent"],
+            },
+            {
+              name: "models/gemini-4-hydrogen",
+              displayName: "Gemini 4 Hydrogen",
+              supportedActions: ["generateContent"],
+            },
+            {
+              name: "models/gemini-3.6-flash",
+              displayName: "Gemini 3.6 Flash",
+              supportedActions: ["generateContent"],
+            },
+          ],
+        },
       };
       const app = createApp({ storage, aiClient: mockAiClient, skipVite: true });
-      const res = await request(app).get('/api/models/available');
+      const res = await request(app).get("/api/models/available");
       expect(res.status).toBe(200);
       expect(res.body.models).toBeInstanceOf(Array);
       expect(res.body.configuredCascade).toBeInstanceOf(Array);
-      expect(res.body.source).toBe('live_genai_api');
-      expect(res.body.models[0].name).toBe('gemini-4-hydrogen');
-      expect(res.body.models[1].name).toBe('gemini-3.8-flash');
+      expect(res.body.source).toBe("live_genai_api");
+      expect(res.body.models[0].name).toBe("gemini-4-hydrogen");
+      expect(res.body.models[1].name).toBe("gemini-3.8-flash");
     });
 
-    it('allows manually selecting a model and re-ordering fallbacks via POST /api/model-status', async () => {
+    it("allows manually selecting a model and re-ordering fallbacks via POST /api/model-status", async () => {
       const app = createApp({ storage, skipVite: true });
-      
+
       const selectRes = await request(app)
-        .post('/api/model-status')
-        .send({ model: 'gemini-3.7-flash' });
+        .post("/api/model-status")
+        .send({ model: "gemini-3.7-flash" });
       expect(selectRes.status).toBe(200);
       expect(selectRes.body.success).toBe(true);
-      expect(selectRes.body.modelStatus.activeModel).toBe('gemini-3.7-flash');
-      expect(selectRes.body.modelStatus.fallbackModels[0]).toBe('gemini-3.7-flash');
+      expect(selectRes.body.modelStatus.activeModel).toBe("gemini-3.7-flash");
+      expect(selectRes.body.modelStatus.fallbackModels[0]).toBe("gemini-3.7-flash");
       expect(selectRes.body.modelStatus.isCustomSelection).toBe(true);
-      expect(selectRes.body.modelStatus.lastFallbackReason).toContain('Custom selection');
+      expect(selectRes.body.modelStatus.lastFallbackReason).toContain("Custom selection");
 
       // Verify GET returns updated status
-      const getRes = await request(app).get('/api/model-status');
-      expect(getRes.body.activeModel).toBe('gemini-3.7-flash');
+      const getRes = await request(app).get("/api/model-status");
+      expect(getRes.body.activeModel).toBe("gemini-3.7-flash");
       expect(getRes.body.isCustomSelection).toBe(true);
 
       // Reset back to default
-      const resetRes = await request(app)
-        .post('/api/model-status')
-        .send({ reset: true });
+      const resetRes = await request(app).post("/api/model-status").send({ reset: true });
       expect(resetRes.status).toBe(200);
-      expect(resetRes.body.modelStatus.activeModel).toBe('gemini-4-hydrogen');
-      expect(resetRes.body.modelStatus.fallbackModels[0]).toBe('gemini-4-hydrogen');
+      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
+      expect(resetRes.body.modelStatus.fallbackModels[0]).toBe("gemini-4-hydrogen");
       expect(resetRes.body.modelStatus.isCustomSelection).toBe(false);
       expect(resetRes.body.modelStatus.lastFallbackReason).toBeUndefined();
     });
 
-    it('allows selecting frontier model gemini-4-argon with isFrontierSelection=true via POST /api/model-status', async () => {
+    it("allows selecting frontier model gemini-4-argon with isFrontierSelection=true via POST /api/model-status", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const selectRes = await request(app)
-        .post('/api/model-status')
-        .send({ model: 'gemini-4-argon' });
+        .post("/api/model-status")
+        .send({ model: "gemini-4-argon" });
       expect(selectRes.status).toBe(200);
       expect(selectRes.body.success).toBe(true);
-      expect(selectRes.body.modelStatus.activeModel).toBe('gemini-4-argon');
+      expect(selectRes.body.modelStatus.activeModel).toBe("gemini-4-argon");
       expect(selectRes.body.modelStatus.isFrontierSelection).toBe(true);
-      expect(selectRes.body.modelStatus.lastFallbackReason).toContain('Frontier model prioritized');
+      expect(selectRes.body.modelStatus.lastFallbackReason).toContain("Frontier model prioritized");
 
       // Reset back to default
-      const resetRes = await request(app)
-        .post('/api/model-status')
-        .send({ reset: true });
+      const resetRes = await request(app).post("/api/model-status").send({ reset: true });
       expect(resetRes.status).toBe(200);
-      expect(resetRes.body.modelStatus.activeModel).toBe('gemini-4-hydrogen');
+      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
       expect(resetRes.body.modelStatus.isFrontierSelection).toBe(false);
     });
 
-    it('automatically migrates deprecated gemini-2.5-flash to gemini-3.5-flash-lite on POST /api/model-status', async () => {
+    it("automatically migrates deprecated gemini-2.5-flash to gemini-3.5-flash-lite on POST /api/model-status", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const selectRes = await request(app)
-        .post('/api/model-status')
-        .send({ model: 'gemini-2.5-flash' });
+        .post("/api/model-status")
+        .send({ model: "gemini-2.5-flash" });
       expect(selectRes.status).toBe(200);
       expect(selectRes.body.success).toBe(true);
-      expect(selectRes.body.modelStatus.activeModel).toBe('gemini-3.5-flash-lite');
-      expect(selectRes.body.modelStatus.fallbackModels[0]).toBe('gemini-3.5-flash-lite');
+      expect(selectRes.body.modelStatus.activeModel).toBe("gemini-3.5-flash-lite");
+      expect(selectRes.body.modelStatus.fallbackModels[0]).toBe("gemini-3.5-flash-lite");
       expect(selectRes.body.modelStatus.isCustomSelection).toBe(true);
     });
 
-    it('rejects unknown model selection on POST /api/model-status with 400', async () => {
+    it("rejects unknown model selection on POST /api/model-status with 400", async () => {
       const app = createApp({ storage, skipVite: true });
       const res = await request(app)
-        .post('/api/model-status')
-        .send({ model: 'invalid-model-name' });
+        .post("/api/model-status")
+        .send({ model: "invalid-model-name" });
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Unknown model');
+      expect(res.body.error).toContain("Unknown model");
     });
 
-    it('enforces Basic Auth when BASIC_AUTH_ENABLED=true and credentials match', async () => {
+    it("enforces Basic Auth when BASIC_AUTH_ENABLED=true and credentials match", async () => {
       const app = createApp({
         storage,
         env: {
-          BASIC_AUTH_ENABLED: 'true',
-          BASIC_AUTH_USER: 'testuser',
-          BASIC_AUTH_PASS: 'testpass123'
+          BASIC_AUTH_ENABLED: "true",
+          BASIC_AUTH_USER: "testuser",
+          BASIC_AUTH_PASS: "testpass123",
         } as any,
-        skipVite: true
+        skipVite: true,
       });
 
       // Health endpoint remains unauthenticated
-      const healthRes = await request(app).get('/api/health');
+      const healthRes = await request(app).get("/api/health");
       expect(healthRes.status).toBe(200);
 
       // Protected endpoint without credentials returns 401
-      const unauthRes = await request(app).get('/api/jobs');
+      const unauthRes = await request(app).get("/api/jobs");
       expect(unauthRes.status).toBe(401);
 
       // Protected endpoint with wrong credentials returns 401
-      const wrongAuthRes = await request(app)
-        .get('/api/jobs')
-        .auth('testuser', 'wrongpass');
+      const wrongAuthRes = await request(app).get("/api/jobs").auth("testuser", "wrongpass");
       expect(wrongAuthRes.status).toBe(401);
 
       // Protected endpoint with valid credentials returns 200
-      const validAuthRes = await request(app)
-        .get('/api/jobs')
-        .auth('testuser', 'testpass123');
+      const validAuthRes = await request(app).get("/api/jobs").auth("testuser", "testpass123");
       expect(validAuthRes.status).toBe(200);
 
       // Malformed or oversized Authorization header safely returns 401 without hanging
       const malformedRes = await request(app)
-        .get('/api/jobs')
-        .set('Authorization', 'Basic ' + ' '.repeat(5000));
+        .get("/api/jobs")
+        .set("Authorization", "Basic " + " ".repeat(5000));
       expect(malformedRes.status).toBe(401);
     });
 
-    it('handles Basic Auth password containing colons correctly', async () => {
+    it("handles Basic Auth password containing colons correctly", async () => {
       const app = createApp({
         storage,
         env: {
-          BASIC_AUTH_ENABLED: 'true',
-          BASIC_AUTH_USER: 'admin',
-          BASIC_AUTH_PASS: 'complex:pass:word!123'
+          BASIC_AUTH_ENABLED: "true",
+          BASIC_AUTH_USER: "admin",
+          BASIC_AUTH_PASS: "complex:pass:word!123",
         } as any,
-        skipVite: true
+        skipVite: true,
       });
 
-      const res = await request(app)
-        .get('/api/jobs')
-        .auth('admin', 'complex:pass:word!123');
+      const res = await request(app).get("/api/jobs").auth("admin", "complex:pass:word!123");
       expect(res.status).toBe(200);
     });
   });
 
-  describe('Jobs CRUD Operations', () => {
-    it('lists all initialized jobs on GET /api/jobs', async () => {
+  describe("Jobs CRUD Operations", () => {
+    it("lists all initialized jobs on GET /api/jobs", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/jobs');
+      const res = await request(app).get("/api/jobs");
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body)).toBe(true);
       expect(res.body.length).toBeGreaterThan(0);
     });
 
-    it('retrieves specific job on GET /api/jobs/:id', async () => {
+    it("retrieves specific job on GET /api/jobs/:id", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/jobs/sample-sarah');
+      const res = await request(app).get("/api/jobs/sample-sarah");
       expect(res.status).toBe(200);
-      expect(res.body.id).toBe('sample-sarah');
-      expect(res.body.transcript).toContain('Sarah Drabner');
+      expect(res.body.id).toBe("sample-sarah");
+      expect(res.body.transcript).toContain("Sarah Drabner");
     });
 
-    it('returns 404 for nonexistent job ID on GET /api/jobs/:id', async () => {
+    it("returns 404 for nonexistent job ID on GET /api/jobs/:id", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/jobs/nonexistent-job-id');
+      const res = await request(app).get("/api/jobs/nonexistent-job-id");
       expect(res.status).toBe(404);
-      expect(res.body.error).toBe('Job not found');
+      expect(res.body.error).toBe("Job not found");
     });
 
-    it('streams audio file with 200 OK when no range header is passed', async () => {
-      const testFilePath = path.join(storage.uploadsDir, 'streamable.mp3');
-      fs.writeFileSync(testFilePath, 'fake audio file content for streaming');
+    it("streams audio file with 200 OK when no range header is passed", async () => {
+      const testFilePath = path.join(storage.uploadsDir, "streamable.mp3");
+      fs.writeFileSync(testFilePath, "fake audio file content for streaming");
 
       const streamJob: TranscribeJob = {
-        id: 'job-audio-stream',
-        filename: 'streamable.mp3',
+        id: "job-audio-stream",
+        filename: "streamable.mp3",
         fileSize: 36,
-        status: 'completed',
+        status: "completed",
         progress: 100,
         createdAt: Date.now(),
         localFilePath: testFilePath,
-        mimeType: 'audio/mpeg',
-        transcript: 'Some test transcript'
+        mimeType: "audio/mpeg",
+        transcript: "Some test transcript",
       };
       storage.set(streamJob.id, streamJob);
 
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app)
-        .get('/api/jobs/job-audio-stream/audio')
-        .buffer(true);
+      const res = await request(app).get("/api/jobs/job-audio-stream/audio").buffer(true);
       expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toBe('audio/mpeg');
-      expect(res.headers['accept-ranges']).toBe('bytes');
-      expect(res.body.toString()).toBe('fake audio file content for streaming');
+      expect(res.headers["content-type"]).toBe("audio/mpeg");
+      expect(res.headers["accept-ranges"]).toBe("bytes");
+      expect(res.body.toString()).toBe("fake audio file content for streaming");
     });
 
-    it('handles Range requests with 206 Partial Content for audio seeking', async () => {
-      const testFilePath = path.join(storage.uploadsDir, 'range-seek.mp3');
-      fs.writeFileSync(testFilePath, '0123456789ABCDEF');
+    it("handles Range requests with 206 Partial Content for audio seeking", async () => {
+      const testFilePath = path.join(storage.uploadsDir, "range-seek.mp3");
+      fs.writeFileSync(testFilePath, "0123456789ABCDEF");
 
       const rangeJob: TranscribeJob = {
-        id: 'job-range-seek',
-        filename: 'range-seek.mp3',
+        id: "job-range-seek",
+        filename: "range-seek.mp3",
         fileSize: 16,
-        status: 'completed',
+        status: "completed",
         progress: 100,
         createdAt: Date.now(),
         localFilePath: testFilePath,
-        mimeType: 'audio/mpeg',
-        transcript: 'Some test transcript'
+        mimeType: "audio/mpeg",
+        transcript: "Some test transcript",
       };
       storage.set(rangeJob.id, rangeJob);
 
       const app = createApp({ storage, skipVite: true });
       const res = await request(app)
-        .get('/api/jobs/job-range-seek/audio')
-        .set('Range', 'bytes=0-9')
+        .get("/api/jobs/job-range-seek/audio")
+        .set("Range", "bytes=0-9")
         .buffer(true);
 
       expect(res.status).toBe(206);
-      expect(res.headers['content-range']).toBe('bytes 0-9/16');
-      expect(res.headers['content-length']).toBe('10');
-      expect(res.body.toString()).toBe('0123456789');
+      expect(res.headers["content-range"]).toBe("bytes 0-9/16");
+      expect(res.headers["content-length"]).toBe("10");
+      expect(res.body.toString()).toBe("0123456789");
     });
 
-    it('returns 404 when audio file does not exist on disk', async () => {
+    it("returns 404 when audio file does not exist on disk", async () => {
       const missingJob: TranscribeJob = {
-        id: 'job-missing-audio',
-        filename: 'ghost.mp3',
+        id: "job-missing-audio",
+        filename: "ghost.mp3",
         fileSize: 100,
-        status: 'completed',
+        status: "completed",
         progress: 100,
         createdAt: Date.now(),
-        localFilePath: '/tmp/nonexistent-file-path-123.mp3',
-        transcript: 'Some test transcript'
+        localFilePath: "/tmp/nonexistent-file-path-123.mp3",
+        transcript: "Some test transcript",
       };
       storage.set(missingJob.id, missingJob);
 
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/jobs/job-missing-audio/audio');
+      const res = await request(app).get("/api/jobs/job-missing-audio/audio");
       expect(res.status).toBe(404);
-      expect(res.body.error).toBe('Audio file not available on disk');
+      expect(res.body.error).toBe("Audio file not available on disk");
     });
 
-    it('deletes job and cleans associated local file on DELETE /api/jobs/:id', async () => {
-      const testFilePath = path.join(storage.uploadsDir, 'custom-job.audio');
-      fs.writeFileSync(testFilePath, 'dummy audio data');
+    it("deletes job and cleans associated local file on DELETE /api/jobs/:id", async () => {
+      const testFilePath = path.join(storage.uploadsDir, "custom-job.audio");
+      fs.writeFileSync(testFilePath, "dummy audio data");
 
       const customJob: TranscribeJob = {
-        id: 'job-to-delete',
-        filename: 'audio.mp3',
+        id: "job-to-delete",
+        filename: "audio.mp3",
         fileSize: 100,
-        status: 'completed',
+        status: "completed",
         progress: 100,
         createdAt: Date.now(),
         localFilePath: testFilePath,
-        transcript: 'text'
+        transcript: "text",
       };
       storage.set(customJob.id, customJob);
       storage.saveToDisk();
 
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).delete('/api/jobs/job-to-delete');
+      const res = await request(app).delete("/api/jobs/job-to-delete");
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
 
-      const checkRes = await request(app).get('/api/jobs/job-to-delete');
+      const checkRes = await request(app).get("/api/jobs/job-to-delete");
       expect(checkRes.status).toBe(404);
       expect(fs.existsSync(testFilePath)).toBe(false);
     });
   });
 
-  describe('Job Archiving & Retranscription', () => {
-    it('toggles archive status on POST /api/jobs/:id/archive', async () => {
+  describe("Job Archiving & Retranscription", () => {
+    it("toggles archive status on POST /api/jobs/:id/archive", async () => {
       const app = createApp({ storage, skipVite: true });
-      
+
       // sample-sarah is 'completed' -> should transition to 'archived'
-      const res1 = await request(app).post('/api/jobs/sample-sarah/archive');
+      const res1 = await request(app).post("/api/jobs/sample-sarah/archive");
       expect(res1.status).toBe(200);
-      expect(res1.body.status).toBe('archived');
+      expect(res1.body.status).toBe("archived");
 
       // POST again -> should transition back to 'completed'
-      const res2 = await request(app).post('/api/jobs/sample-sarah/archive');
+      const res2 = await request(app).post("/api/jobs/sample-sarah/archive");
       expect(res2.status).toBe(200);
-      expect(res2.body.status).toBe('completed');
+      expect(res2.body.status).toBe("completed");
     });
 
-    it('rejects archiving for non-completed jobs with 400', async () => {
+    it("rejects archiving for non-completed jobs with 400", async () => {
       const pendingJob: TranscribeJob = {
-        id: 'pending-job',
-        filename: 'pending.mp3',
+        id: "pending-job",
+        filename: "pending.mp3",
         fileSize: 100,
-        status: 'transcribing',
+        status: "transcribing",
         progress: 50,
-        createdAt: Date.now()
+        createdAt: Date.now(),
       };
       storage.set(pendingJob.id, pendingJob);
 
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).post('/api/jobs/pending-job/archive');
+      const res = await request(app).post("/api/jobs/pending-job/archive");
       expect(res.status).toBe(400);
     });
 
-    it('simulates retranscription for sample job with verbatim and custom prompts', async () => {
+    it("simulates retranscription for sample job with verbatim and custom prompts", async () => {
       const app = createApp({ storage, skipVite: true });
-      
+
       const resVerbatim = await request(app)
-        .post('/api/jobs/sample-sarah/retranscribe')
-        .send({ promptStyle: 'verbatim' });
+        .post("/api/jobs/sample-sarah/retranscribe")
+        .send({ promptStyle: "verbatim" });
       expect(resVerbatim.status).toBe(200);
 
       const resCustom = await request(app)
-        .post('/api/jobs/sample-sarah/retranscribe')
-        .send({ promptStyle: 'custom', customPrompt: 'Focus on technical keywords' });
+        .post("/api/jobs/sample-sarah/retranscribe")
+        .send({ promptStyle: "custom", customPrompt: "Focus on technical keywords" });
       expect(resCustom.status).toBe(200);
 
       const customJob = storage.get(resCustom.body.jobId);
-      expect(customJob?.transcript).toContain('Focus on technical keywords');
+      expect(customJob?.transcript).toContain("Focus on technical keywords");
     });
 
-    it('returns 400 when retranscribing a non-sample job whose audio file is missing', async () => {
+    it("returns 400 when retranscribing a non-sample job whose audio file is missing", async () => {
       const lostJob: TranscribeJob = {
-        id: 'real-lost-job',
-        filename: 'lost.mp3',
+        id: "real-lost-job",
+        filename: "lost.mp3",
         fileSize: 100,
-        status: 'completed',
+        status: "completed",
         progress: 100,
         createdAt: Date.now(),
-        localFilePath: '/path/does/not/exist.audio',
-        transcript: 'some text'
+        localFilePath: "/path/does/not/exist.audio",
+        transcript: "some text",
       };
       storage.set(lostJob.id, lostJob);
 
       const app = createApp({ storage, skipVite: true });
       const res = await request(app)
-        .post('/api/jobs/real-lost-job/retranscribe')
-        .send({ promptStyle: 'clean' });
+        .post("/api/jobs/real-lost-job/retranscribe")
+        .send({ promptStyle: "clean" });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('audio file for this job is no longer available');
+      expect(res.body.error).toContain("audio file for this job is no longer available");
     });
   });
 
-  describe('Downstream Analysis Generation', () => {
-    it('generates summary, key takeaways, chapters, and social media analysis using gemini-4-hydrogen', async () => {
+  describe("Downstream Analysis Generation", () => {
+    it("generates summary, key takeaways, chapters, and social media analysis using gemini-4-hydrogen", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model, contents }) => {
-        return { text: `Generated analysis from model ${model} for query: ${JSON.stringify(contents)}` };
+        return {
+          text: `Generated analysis from model ${model} for query: ${JSON.stringify(contents)}`,
+        };
       });
       const mockAiClient: any = {
         models: {
-          generateContent: mockGenerateContent
-        }
+          generateContent: mockGenerateContent,
+        },
       };
 
       const app = createApp({ storage, aiClient: mockAiClient, skipVite: true });
 
-      for (const mode of ['summary', 'key_takeaways', 'chapters', 'social_media', 'deep_synthesis'] as const) {
-        const res = await request(app)
-          .post('/api/jobs/sample-sarah/analyze')
-          .send({ mode });
+      for (const mode of [
+        "summary",
+        "key_takeaways",
+        "chapters",
+        "social_media",
+        "deep_synthesis",
+      ] as const) {
+        const res = await request(app).post("/api/jobs/sample-sarah/analyze").send({ mode });
 
         expect(res.status).toBe(200);
-        expect(res.body.result).toContain('Generated analysis');
-        if (mode === 'deep_synthesis') {
-          expect(res.body.modelUsed).toBe('gemini-4-argon');
+        expect(res.body.result).toContain("Generated analysis");
+        if (mode === "deep_synthesis") {
+          expect(res.body.modelUsed).toBe("gemini-4-argon");
         } else {
-          expect(res.body.modelUsed).toBe('gemini-4-hydrogen');
+          expect(res.body.modelUsed).toBe("gemini-4-hydrogen");
         }
       }
 
       // Check that standard analysis used gemini-4-hydrogen and deep_synthesis used gemini-4-argon (with XHIGH safely clamped to HIGH)
-      expect(mockGenerateContent.mock.calls[0][0].model).toBe('gemini-4-hydrogen');
-      expect(mockGenerateContent.mock.calls[4][0].model).toBe('gemini-4-argon');
-      expect(mockGenerateContent.mock.calls[4][0].config?.thinkingConfig).toEqual({ thinkingLevel: 'HIGH' });
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[4][0].model).toBe("gemini-4-argon");
+      expect(mockGenerateContent.mock.calls[4][0].config?.thinkingConfig).toEqual({
+        thinkingLevel: "HIGH",
+      });
 
-      const updatedJob = storage.get('sample-sarah');
+      const updatedJob = storage.get("sample-sarah");
       expect(updatedJob?.summary).toBeDefined();
       expect(updatedJob?.key_takeaways).toBeDefined();
       expect(updatedJob?.chapters).toBeDefined();
       expect(updatedJob?.social_media).toBeDefined();
       expect(updatedJob?.deep_synthesis).toBeDefined();
-      expect(updatedJob?.deep_synthesis_model).toBe('gemini-4-argon');
+      expect(updatedJob?.deep_synthesis_model).toBe("gemini-4-argon");
     });
 
-    it('preserves ThinkingLevel.XHIGH when deep_synthesis fails over from gemini-4-argon to gemini-4-hydrogen', async () => {
+    it("preserves ThinkingLevel.XHIGH when deep_synthesis fails over from gemini-4-argon to gemini-4-hydrogen", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model }) => {
-        if (model === 'gemini-4-argon') {
-          throw new Error('403 PERMISSION_DENIED: Paid tier key required for gemini-4-argon');
+        if (model === "gemini-4-argon") {
+          throw new Error("403 PERMISSION_DENIED: Paid tier key required for gemini-4-argon");
         }
         return { text: `Deep synthesis from ${model}` };
       });
       const mockAiClient: any = {
         models: {
-          generateContent: mockGenerateContent
-        }
+          generateContent: mockGenerateContent,
+        },
       };
 
       const app = createApp({ storage, aiClient: mockAiClient, skipVite: true });
       const res = await request(app)
-        .post('/api/jobs/sample-sarah/analyze')
-        .send({ mode: 'deep_synthesis' });
+        .post("/api/jobs/sample-sarah/analyze")
+        .send({ mode: "deep_synthesis" });
 
       expect(res.status).toBe(200);
-      expect(res.body.modelUsed).toBe('gemini-4-hydrogen');
-      expect(mockGenerateContent.mock.calls[0][0].config?.thinkingConfig).toEqual({ thinkingLevel: 'HIGH' });
-      expect(mockGenerateContent.mock.calls[1][0].config?.thinkingConfig).toEqual({ thinkingLevel: 'XHIGH' });
+      expect(res.body.modelUsed).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[0][0].config?.thinkingConfig).toEqual({
+        thinkingLevel: "HIGH",
+      });
+      expect(mockGenerateContent.mock.calls[1][0].config?.thinkingConfig).toEqual({
+        thinkingLevel: "XHIGH",
+      });
     });
 
-    it('rejects invalid analysis mode with 400', async () => {
+    it("rejects invalid analysis mode with 400", async () => {
       const app = createApp({ storage, skipVite: true });
       const res = await request(app)
-        .post('/api/jobs/sample-sarah/analyze')
-        .send({ mode: 'invalid_mode_name' });
+        .post("/api/jobs/sample-sarah/analyze")
+        .send({ mode: "invalid_mode_name" });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('Invalid analysis mode');
+      expect(res.body.error).toBe("Invalid analysis mode");
     });
 
-    it('successfully falls over to secondary analysis models (gemini-3.8-flash) during 503 high demand', async () => {
+    it("successfully falls over to secondary analysis models (gemini-3.8-flash) during 503 high demand", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model }) => {
-        if (model === 'gemini-4-hydrogen') {
-          throw new Error('503 Service Unavailable: This model is currently experiencing high demand.');
+        if (model === "gemini-4-hydrogen") {
+          throw new Error(
+            "503 Service Unavailable: This model is currently experiencing high demand."
+          );
         }
         return { text: `Generated summary from fallback model ${model}` };
       });
       const mockAiClient: any = {
         models: {
-          generateContent: mockGenerateContent
-        }
+          generateContent: mockGenerateContent,
+        },
       };
 
       const app = createApp({ storage, aiClient: mockAiClient, skipVite: true });
 
       const res = await request(app)
-        .post('/api/jobs/sample-sarah/analyze')
-        .send({ mode: 'summary' });
+        .post("/api/jobs/sample-sarah/analyze")
+        .send({ mode: "summary" });
 
       expect(res.status).toBe(200);
-      expect(res.body.result).toContain('Generated summary from fallback model gemini-3.8-flash');
-      expect(res.body.modelUsed).toBe('gemini-3.8-flash');
+      expect(res.body.result).toContain("Generated summary from fallback model gemini-3.8-flash");
+      expect(res.body.modelUsed).toBe("gemini-3.8-flash");
       expect(res.body.job).toBeDefined();
 
-      const updatedJob = storage.get('sample-sarah');
-      expect(updatedJob?.summary).toContain('gemini-3.8-flash');
+      const updatedJob = storage.get("sample-sarah");
+      expect(updatedJob?.summary).toContain("gemini-3.8-flash");
     });
   });
 
-  describe('Transcription Upload Input Validation', () => {
-    it('returns 500 if GEMINI_API_KEY is not configured', async () => {
+  describe("Transcription Upload Input Validation", () => {
+    it("returns 500 if GEMINI_API_KEY is not configured", async () => {
       const app = createApp({ storage, env: {} as any, skipVite: true });
-      const res = await request(app).post('/api/transcribe');
+      const res = await request(app).post("/api/transcribe");
       expect(res.status).toBe(500);
-      expect(res.body.error).toContain('GEMINI_API_KEY is not configured');
+      expect(res.body.error).toContain("GEMINI_API_KEY is not configured");
     });
 
-    it('returns 400 if no audio file is uploaded when API key is present', async () => {
+    it("returns 400 if no audio file is uploaded when API key is present", async () => {
       const app = createApp({
         storage,
-        env: { GEMINI_API_KEY: 'test-api-key' } as any,
-        skipVite: true
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
       });
-      const res = await request(app).post('/api/transcribe');
+      const res = await request(app).post("/api/transcribe");
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Please upload an audio file');
+      expect(res.body.error).toContain("Please upload an audio file");
     });
 
-    it('rejects uploads exceeding MAX_UPLOAD_SIZE_MB with 413 Payload Too Large', async () => {
+    it("rejects uploads exceeding MAX_UPLOAD_SIZE_MB with 413 Payload Too Large", async () => {
       // Configure app with 1MB max limit for testing
       const app = createApp({
         storage,
         env: {
-          GEMINI_API_KEY: 'test-api-key',
-          MAX_UPLOAD_SIZE_MB: '1'
+          GEMINI_API_KEY: "test-api-key",
+          MAX_UPLOAD_SIZE_MB: "1",
         } as any,
-        skipVite: true
+        skipVite: true,
       });
 
       // Create a 1.5MB buffer
-      const largeBuffer = Buffer.alloc(1.5 * 1024 * 1024, 'a');
+      const largeBuffer = Buffer.alloc(1.5 * 1024 * 1024, "a");
 
       const res = await request(app)
-        .post('/api/transcribe')
-        .attach('file', largeBuffer, 'huge_recording.mp3');
+        .post("/api/transcribe")
+        .attach("file", largeBuffer, "huge_recording.mp3");
 
       expect(res.status).toBe(413);
-      expect(res.body.error).toContain('exceeds maximum allowed upload size of 1MB');
-      expect(res.body.code).toBe('LIMIT_FILE_SIZE');
+      expect(res.body.error).toContain("exceeds maximum allowed upload size of 1MB");
+      expect(res.body.code).toBe("LIMIT_FILE_SIZE");
     });
   });
 
-  describe('Transcript Editing & Speaker Renaming (v1.5.0)', () => {
-    it('updates transcript via PATCH /api/jobs/:id/transcript and resets dependent insights', async () => {
+  describe("Transcript Editing & Speaker Renaming (v1.5.0)", () => {
+    it("updates transcript via PATCH /api/jobs/:id/transcript and resets dependent insights", async () => {
       const app = createApp({ storage, skipVite: true });
 
-      const res = await request(app)
-        .patch('/api/jobs/sample-sarah/transcript')
-        .send({ transcript: '# Updated Sarah Drabner Interview\n\n[00:00] **Sarah Drabner**: Hello world edited.' });
+      const res = await request(app).patch("/api/jobs/sample-sarah/transcript").send({
+        transcript:
+          "# Updated Sarah Drabner Interview\n\n[00:00] **Sarah Drabner**: Hello world edited.",
+      });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.job.transcript).toContain('Hello world edited.');
+      expect(res.body.job.transcript).toContain("Hello world edited.");
 
-      const saved = storage.get('sample-sarah');
-      expect(saved?.transcript).toContain('Hello world edited.');
+      const saved = storage.get("sample-sarah");
+      expect(saved?.transcript).toContain("Hello world edited.");
       expect(saved?.summary).toBeUndefined(); // reset
     });
 
-    it('returns 400 when updating transcript with invalid or empty payload', async () => {
+    it("returns 400 when updating transcript with invalid or empty payload", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const res = await request(app)
-        .patch('/api/jobs/sample-sarah/transcript')
-        .send({ transcript: '   ' });
+        .patch("/api/jobs/sample-sarah/transcript")
+        .send({ transcript: "   " });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Transcript content is required');
+      expect(res.body.error).toContain("Transcript content is required");
     });
 
-    it('renames speaker across transcript via POST /api/jobs/:id/rename-speaker', async () => {
+    it("renames speaker across transcript via POST /api/jobs/:id/rename-speaker", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const res = await request(app)
-        .post('/api/jobs/sample-sarah/rename-speaker')
-        .send({ oldName: 'Sarah Drabner', newName: 'Dr. Sarah Drabner' });
+        .post("/api/jobs/sample-sarah/rename-speaker")
+        .send({ oldName: "Sarah Drabner", newName: "Dr. Sarah Drabner" });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.job.transcript).toContain('Dr. Sarah Drabner');
-      expect(res.body.job.transcript).not.toContain('**Sarah Drabner**:');
+      expect(res.body.job.transcript).toContain("Dr. Sarah Drabner");
+      expect(res.body.job.transcript).not.toContain("**Sarah Drabner**:");
 
-      const saved = storage.get('sample-sarah');
-      expect(saved?.transcript).toContain('Dr. Sarah Drabner');
+      const saved = storage.get("sample-sarah");
+      expect(saved?.transcript).toContain("Dr. Sarah Drabner");
     });
 
-    it('returns 400 when oldName or newName is missing on rename-speaker', async () => {
+    it("returns 400 when oldName or newName is missing on rename-speaker", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const res = await request(app)
-        .post('/api/jobs/sample-sarah/rename-speaker')
-        .send({ oldName: 'Sarah Drabner' });
+        .post("/api/jobs/sample-sarah/rename-speaker")
+        .send({ oldName: "Sarah Drabner" });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Both oldName and newName are required');
+      expect(res.body.error).toContain("Both oldName and newName are required");
     });
 
-    it('updates job duration via PATCH /api/jobs/:id/duration', async () => {
+    it("updates job duration via PATCH /api/jobs/:id/duration", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const res = await request(app)
-        .patch('/api/jobs/sample-sarah/duration')
-        .send({ duration: '48:15' });
+        .patch("/api/jobs/sample-sarah/duration")
+        .send({ duration: "48:15" });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
-      expect(res.body.job.duration).toBe('48:15');
+      expect(res.body.job.duration).toBe("48:15");
 
-      const saved = storage.get('sample-sarah');
-      expect(saved?.duration).toBe('48:15');
+      const saved = storage.get("sample-sarah");
+      expect(saved?.duration).toBe("48:15");
     });
 
-    it('returns 404 when job does not exist on PATCH /api/jobs/:id/duration', async () => {
+    it("returns 404 when job does not exist on PATCH /api/jobs/:id/duration", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const res = await request(app)
-        .patch('/api/jobs/non-existent-job/duration')
-        .send({ duration: '10:00' });
+        .patch("/api/jobs/non-existent-job/duration")
+        .send({ duration: "10:00" });
 
       expect(res.status).toBe(404);
-      expect(res.body.error).toBe('Job not found');
+      expect(res.body.error).toBe("Job not found");
     });
 
-    it('returns 400 when duration payload is invalid or empty on PATCH /api/jobs/:id/duration', async () => {
+    it("returns 400 when duration payload is invalid or empty on PATCH /api/jobs/:id/duration", async () => {
       const app = createApp({ storage, skipVite: true });
 
       const res = await request(app)
-        .patch('/api/jobs/sample-sarah/duration')
-        .send({ duration: '   ' });
+        .patch("/api/jobs/sample-sarah/duration")
+        .send({ duration: "   " });
 
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Valid duration string is required');
+      expect(res.body.error).toContain("Valid duration string is required");
     });
 
-    it('resolves duration dynamically on GET /api/jobs for jobs with missing duration but valid transcript timestamps', async () => {
+    it("resolves duration dynamically on GET /api/jobs for jobs with missing duration but valid transcript timestamps", async () => {
       const rawJob: TranscribeJob = {
-        id: 'job-without-duration',
-        filename: 'test.mp3',
+        id: "job-without-duration",
+        filename: "test.mp3",
         fileSize: 1024,
-        status: 'completed',
+        status: "completed",
         progress: 100,
         createdAt: Date.now(),
-        duration: '--:--',
-        transcript: '[00:00] Start\n[14:30] End'
+        duration: "--:--",
+        transcript: "[00:00] Start\n[14:30] End",
       };
       storage.set(rawJob.id, rawJob);
 
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/jobs');
+      const res = await request(app).get("/api/jobs");
       expect(res.status).toBe(200);
-      const found = res.body.find((j: any) => j.id === 'job-without-duration');
+      const found = res.body.find((j: any) => j.id === "job-without-duration");
       expect(found).toBeDefined();
-      expect(found.duration).toBe('14:30');
+      expect(found.duration).toBe("14:30");
     });
   });
 
-  describe('RSS Feed Preview & Remote Ingestion (v1.5.0)', () => {
-    it('returns 400 when feedUrl is missing on POST /api/rss/preview', async () => {
+  describe("RSS Feed Preview & Remote Ingestion (v1.5.0)", () => {
+    it("returns 400 when feedUrl is missing on POST /api/rss/preview", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).post('/api/rss/preview').send({});
+      const res = await request(app).post("/api/rss/preview").send({});
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Please provide a valid podcast RSS feed URL');
+      expect(res.body.error).toContain("Please provide a valid podcast RSS feed URL");
     });
 
-    it('returns 400 when url is missing on /api/transcribe-remote', async () => {
+    it("returns 400 when url is missing on /api/transcribe-remote", async () => {
       const app = createApp({
         storage,
-        env: { GEMINI_API_KEY: 'test-api-key' } as any,
-        skipVite: true
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
       });
-      const res = await request(app).post('/api/transcribe-remote').send({});
+      const res = await request(app).post("/api/transcribe-remote").send({});
       expect(res.status).toBe(400);
-      expect(res.body.error).toContain('Please provide a valid audio or episode URL');
+      expect(res.body.error).toContain("Please provide a valid audio or episode URL");
     });
 
-    it('accepts audioUrl or url with custom episodeTitle and glossary', async () => {
+    it("accepts audioUrl or url with custom episodeTitle and glossary", async () => {
       const app = createApp({
         storage,
-        env: { GEMINI_API_KEY: 'test-api-key' } as any,
-        skipVite: true
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
       });
-      const res = await request(app).post('/api/transcribe-remote').send({
-        audioUrl: 'https://example.com/podcast/HS134.mp3',
-        episodeTitle: 'HS134: Dodging the AI Iceberg: Midcourse Corrections',
-        glossary: 'Johna Till Johnson, John Burke, Nemertes'
+      const res = await request(app).post("/api/transcribe-remote").send({
+        audioUrl: "https://example.com/podcast/HS134.mp3",
+        episodeTitle: "HS134: Dodging the AI Iceberg: Midcourse Corrections",
+        glossary: "Johna Till Johnson, John Burke, Nemertes",
       });
       expect(res.status).toBe(200);
       expect(res.body.jobId).toBeDefined();
 
       const created = storage.get(res.body.jobId);
-      expect(created?.filename).toBe('HS134: Dodging the AI Iceberg: Midcourse Corrections');
-      expect(created?.glossary).toBe('Johna Till Johnson, John Burke, Nemertes');
-      expect(created?.sourceUrl).toBe('https://example.com/podcast/HS134.mp3');
+      expect(created?.filename).toBe("HS134: Dodging the AI Iceberg: Midcourse Corrections");
+      expect(created?.glossary).toBe("Johna Till Johnson, John Burke, Nemertes");
+      expect(created?.sourceUrl).toBe("https://example.com/podcast/HS134.mp3");
     });
 
-    it('returns 500 on /api/transcribe-remote if GEMINI_API_KEY is missing', async () => {
+    it("returns 500 on /api/transcribe-remote if GEMINI_API_KEY is missing", async () => {
       const app = createApp({ storage, env: {} as any, skipVite: true });
       const res = await request(app)
-        .post('/api/transcribe-remote')
-        .send({ url: 'https://example.com/audio.mp3' });
+        .post("/api/transcribe-remote")
+        .send({ url: "https://example.com/audio.mp3" });
       expect(res.status).toBe(500);
-      expect(res.body.error).toContain('GEMINI_API_KEY is not configured');
+      expect(res.body.error).toContain("GEMINI_API_KEY is not configured");
     });
 
-    it('rejects SSRF attempts on /api/rss/preview', async () => {
+    it("rejects SSRF attempts on /api/rss/preview", async () => {
       const app = createApp({ storage, skipVite: true });
-      const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
       try {
         // Localhost attempt
         const resLocal = await request(app)
-          .post('/api/rss/preview')
-          .send({ feedUrl: 'http://localhost/secret' });
+          .post("/api/rss/preview")
+          .send({ feedUrl: "http://localhost/secret" });
         expect(resLocal.status).toBe(400);
-        expect(resLocal.body.error).toContain('blocked');
+        expect(resLocal.body.error).toContain("blocked");
 
         // Cloud metadata attempt
         const resMeta = await request(app)
-          .post('/api/rss/preview')
-          .send({ feedUrl: 'http://169.254.169.254/latest/meta-data/' });
+          .post("/api/rss/preview")
+          .send({ feedUrl: "http://169.254.169.254/latest/meta-data/" });
         expect(resMeta.status).toBe(400);
-        expect(resMeta.body.error).toContain('blocked');
+        expect(resMeta.body.error).toContain("blocked");
       } finally {
         errSpy.mockRestore();
       }
     });
 
-    it('rejects SSRF attempts on /api/transcribe-remote', async () => {
+    it("rejects SSRF attempts on /api/transcribe-remote", async () => {
       const app = createApp({
         storage,
-        env: { GEMINI_API_KEY: 'test-api-key' } as any,
-        skipVite: true
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
       });
 
       // Internal IPv4 attempt
       const resPrivate = await request(app)
-        .post('/api/transcribe-remote')
-        .send({ url: 'http://192.168.1.1/audio.mp3' });
+        .post("/api/transcribe-remote")
+        .send({ url: "http://192.168.1.1/audio.mp3" });
       expect(resPrivate.status).toBe(400);
-      expect(resPrivate.body.error).toContain('blocked');
+      expect(resPrivate.body.error).toContain("blocked");
 
       // Prohibited protocol attempt
       const resFile = await request(app)
-        .post('/api/transcribe-remote')
-        .send({ url: 'file:///etc/passwd' });
+        .post("/api/transcribe-remote")
+        .send({ url: "file:///etc/passwd" });
       expect(resFile.status).toBe(400);
-      expect(resFile.body.error).toContain('Invalid protocol');
+      expect(resFile.body.error).toContain("Invalid protocol");
     });
   });
 
-  describe('Rate Limiting Protection (DoS & Resource Defense)', () => {
-    it('enforces rate limits and returns 429 when request threshold is exceeded', async () => {
+  describe("Rate Limiting Protection (DoS & Resource Defense)", () => {
+    it("enforces rate limits and returns 429 when request threshold is exceeded", async () => {
       const rateLimitedApp = createApp({
         storage,
         rateLimitMax: 3,
-        skipVite: true
+        skipVite: true,
       });
 
       // Requests 1 to 3 should succeed
-      const r1 = await request(rateLimitedApp).get('/api/config');
+      const r1 = await request(rateLimitedApp).get("/api/config");
       expect(r1.status).toBe(200);
 
-      const r2 = await request(rateLimitedApp).get('/api/config');
+      const r2 = await request(rateLimitedApp).get("/api/config");
       expect(r2.status).toBe(200);
 
-      const r3 = await request(rateLimitedApp).get('/api/config');
+      const r3 = await request(rateLimitedApp).get("/api/config");
       expect(r3.status).toBe(200);
 
       // Request 4 should be throttled
-      const r4 = await request(rateLimitedApp).get('/api/config');
+      const r4 = await request(rateLimitedApp).get("/api/config");
       expect(r4.status).toBe(429);
-      expect(r4.body.error).toContain('Too many requests');
+      expect(r4.body.error).toContain("Too many requests");
     });
 
-    it('keeps health check endpoint exempt from general API rate limiting', async () => {
+    it("keeps health check endpoint exempt from general API rate limiting", async () => {
       const rateLimitedApp = createApp({
         storage,
         rateLimitMax: 1,
-        skipVite: true
+        skipVite: true,
       });
 
       // Send 3 requests to health probe
-      const h1 = await request(rateLimitedApp).get('/api/health');
+      const h1 = await request(rateLimitedApp).get("/api/health");
       expect(h1.status).toBe(200);
 
-      const h2 = await request(rateLimitedApp).get('/api/health');
+      const h2 = await request(rateLimitedApp).get("/api/health");
       expect(h2.status).toBe(200);
 
-      const h3 = await request(rateLimitedApp).get('/api/health');
+      const h3 = await request(rateLimitedApp).get("/api/health");
       expect(h3.status).toBe(200);
     });
   });
 
-  describe('PWA Dynamic Manifest Route', () => {
-    it('serves default manifest when no custom APP_NAME or APP_TITLE is set', async () => {
+  describe("PWA Dynamic Manifest Route", () => {
+    it("serves default manifest when no custom APP_NAME or APP_TITLE is set", async () => {
       const app = createApp({ storage, skipVite: true, env: {} });
 
-      const res = await request(app).get('/manifest.webmanifest');
+      const res = await request(app).get("/manifest.webmanifest");
       expect(res.status).toBe(200);
-      expect(res.headers['content-type']).toContain('application/manifest+json');
-      expect(res.body.name).toBe('ScribeNode — AI Speech & Transcript Engine');
-      expect(res.body.short_name).toBe('ScribeNode');
-      expect(res.body.display).toBe('standalone');
+      expect(res.headers["content-type"]).toContain("application/manifest+json");
+      expect(res.body.name).toBe("ScribeNode — AI Speech & Transcript Engine");
+      expect(res.body.short_name).toBe("ScribeNode");
+      expect(res.body.display).toBe("standalone");
       expect(res.body.icons).toBeDefined();
       expect(res.body.icons.length).toBeGreaterThanOrEqual(3);
     });
 
-    it('dynamically adapts manifest name and short_name from APP_NAME environment variable', async () => {
+    it("dynamically adapts manifest name and short_name from APP_NAME environment variable", async () => {
       const app = createApp({
         storage,
         skipVite: true,
-        env: { APP_NAME: 'Homelab Studio — Transcription Hub' }
+        env: { APP_NAME: "Homelab Studio — Transcription Hub" },
       });
 
-      const res = await request(app).get('/manifest.webmanifest');
+      const res = await request(app).get("/manifest.webmanifest");
       expect(res.status).toBe(200);
-      expect(res.body.name).toBe('Homelab Studio — Transcription Hub');
-      expect(res.body.short_name).toBe('Homelab Studio');
+      expect(res.body.name).toBe("Homelab Studio — Transcription Hub");
+      expect(res.body.short_name).toBe("Homelab Studio");
     });
 
-    it('honors APP_TITLE when APP_NAME is unset', async () => {
+    it("honors APP_TITLE when APP_NAME is unset", async () => {
       const app = createApp({
         storage,
         skipVite: true,
-        env: { APP_TITLE: 'Custom Pod Engine' }
+        env: { APP_TITLE: "Custom Pod Engine" },
       });
 
-      const res = await request(app).get('/manifest.webmanifest');
+      const res = await request(app).get("/manifest.webmanifest");
       expect(res.status).toBe(200);
-      expect(res.body.name).toBe('Custom Pod Engine');
-      expect(res.body.short_name).toBe('Custom Pod Engine');
+      expect(res.body.name).toBe("Custom Pod Engine");
+      expect(res.body.short_name).toBe("Custom Pod Engine");
     });
 
-    it('returns appName and appShortName on GET /api/config', async () => {
+    it("returns appName and appShortName on GET /api/config", async () => {
       const app = createApp({
         storage,
         skipVite: true,
-        env: { APP_NAME: 'Docker Audio Scribe', APP_SHORT_NAME: 'AudioScribe' }
+        env: { APP_NAME: "Docker Audio Scribe", APP_SHORT_NAME: "AudioScribe" },
       });
 
-      const res = await request(app).get('/api/config');
+      const res = await request(app).get("/api/config");
       expect(res.status).toBe(200);
-      expect(res.body.appName).toBe('Docker Audio Scribe');
-      expect(res.body.appShortName).toBe('AudioScribe');
+      expect(res.body.appName).toBe("Docker Audio Scribe");
+      expect(res.body.appShortName).toBe("AudioScribe");
     });
   });
 
-  describe('Backup & Restore System (Homelab / Self-Host Snapshot API)', () => {
-    it('lists stored backups via GET /api/backups', async () => {
+  describe("Backup & Restore System (Homelab / Self-Host Snapshot API)", () => {
+    it("lists stored backups via GET /api/backups", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app).get('/api/backups');
+      const res = await request(app).get("/api/backups");
       expect(res.status).toBe(200);
       expect(Array.isArray(res.body.backups)).toBe(true);
     });
 
-    it('creates a new backup archive via POST /api/backups/create and verifies file on disk', async () => {
+    it("creates a new backup archive via POST /api/backups/create and verifies file on disk", async () => {
       const app = createApp({ storage, skipVite: true });
-      const res = await request(app)
-        .post('/api/backups/create')
-        .send({ includeAudio: false });
+      const res = await request(app).post("/api/backups/create").send({ includeAudio: false });
 
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
@@ -916,14 +929,16 @@ describe('API Integration & Route Endpoints', () => {
       expect(res.body.backup.manifest.jobCount).toBeGreaterThan(0);
 
       // Verify it shows up in GET /api/backups
-      const listRes = await request(app).get('/api/backups');
-      expect(listRes.body.backups.some((b: any) => b.filename === res.body.backup.filename)).toBe(true);
+      const listRes = await request(app).get("/api/backups");
+      expect(listRes.body.backups.some((b: any) => b.filename === res.body.backup.filename)).toBe(
+        true
+      );
     });
 
-    it('downloads the created backup via GET /api/backups/:filename/download', async () => {
+    it("downloads the created backup via GET /api/backups/:filename/download", async () => {
       const app = createApp({ storage, skipVite: true });
       const createRes = await request(app)
-        .post('/api/backups/create')
+        .post("/api/backups/create")
         .send({ includeAudio: false });
 
       const filename = createRes.body.backup.filename;
@@ -932,20 +947,20 @@ describe('API Integration & Route Endpoints', () => {
         .buffer(true)
         .parse((res, callback) => {
           const data: Buffer[] = [];
-          res.on('data', (chunk) => data.push(chunk));
-          res.on('end', () => callback(null, Buffer.concat(data)));
+          res.on("data", (chunk) => data.push(chunk));
+          res.on("end", () => callback(null, Buffer.concat(data)));
         });
 
       expect(downloadRes.status).toBe(200);
-      expect(downloadRes.headers['content-type']).toBe('application/zip');
-      expect(downloadRes.headers['content-disposition']).toContain(filename);
+      expect(downloadRes.headers["content-type"]).toBe("application/zip");
+      expect(downloadRes.headers["content-disposition"]).toContain(filename);
       expect(downloadRes.body.length).toBeGreaterThan(0);
     });
 
-    it('restores state from stored backup via POST /api/backups/:filename/restore', async () => {
+    it("restores state from stored backup via POST /api/backups/:filename/restore", async () => {
       const app = createApp({ storage, skipVite: true });
       const createRes = await request(app)
-        .post('/api/backups/create')
+        .post("/api/backups/create")
         .send({ includeAudio: false });
 
       const filename = createRes.body.backup.filename;
@@ -957,17 +972,17 @@ describe('API Integration & Route Endpoints', () => {
       // Restore
       const restoreRes = await request(app)
         .post(`/api/backups/${filename}/restore`)
-        .send({ mode: 'replace' });
+        .send({ mode: "replace" });
 
       expect(restoreRes.status).toBe(200);
       expect(restoreRes.body.success).toBe(true);
       expect(storage.values().length).toBeGreaterThan(0);
     });
 
-    it('deletes stored backup via DELETE /api/backups/:filename', async () => {
+    it("deletes stored backup via DELETE /api/backups/:filename", async () => {
       const app = createApp({ storage, skipVite: true });
       const createRes = await request(app)
-        .post('/api/backups/create')
+        .post("/api/backups/create")
         .send({ includeAudio: false });
 
       const filename = createRes.body.backup.filename;
@@ -980,10 +995,10 @@ describe('API Integration & Route Endpoints', () => {
       expect(delRes2.status).toBe(404);
     });
 
-    it('uploads and restores backup via POST /api/backups/upload-restore using memory buffer', async () => {
+    it("uploads and restores backup via POST /api/backups/upload-restore using memory buffer", async () => {
       const app = createApp({ storage, skipVite: true });
       const createRes = await request(app)
-        .post('/api/backups/create')
+        .post("/api/backups/create")
         .send({ includeAudio: false });
 
       const filename = createRes.body.backup.filename;
@@ -992,8 +1007,8 @@ describe('API Integration & Route Endpoints', () => {
         .buffer(true)
         .parse((res, callback) => {
           const data: Buffer[] = [];
-          res.on('data', (chunk) => data.push(chunk));
-          res.on('end', () => callback(null, Buffer.concat(data)));
+          res.on("data", (chunk) => data.push(chunk));
+          res.on("end", () => callback(null, Buffer.concat(data)));
         });
 
       // Clear storage
@@ -1002,9 +1017,9 @@ describe('API Integration & Route Endpoints', () => {
 
       // Upload and restore
       const uploadRes = await request(app)
-        .post('/api/backups/upload-restore')
-        .attach('backup', downloadRes.body, 'uploaded-backup.zip')
-        .field('mode', 'replace');
+        .post("/api/backups/upload-restore")
+        .attach("backup", downloadRes.body, "uploaded-backup.zip")
+        .field("mode", "replace");
 
       expect(uploadRes.status).toBe(200);
       expect(uploadRes.body.success).toBe(true);
@@ -1012,9 +1027,9 @@ describe('API Integration & Route Endpoints', () => {
       expect(storage.values().length).toBeGreaterThan(0);
     });
 
-    it('rejects directory traversal in download, restore, and delete', async () => {
+    it("rejects directory traversal in download, restore, and delete", async () => {
       const app = createApp({ storage, skipVite: true });
-      const badRes = await request(app).get('/api/backups/..%2F..%2Fetc%2Fpasswd/download');
+      const badRes = await request(app).get("/api/backups/..%2F..%2Fetc%2Fpasswd/download");
       expect(badRes.status).toBe(404);
     });
   });

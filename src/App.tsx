@@ -45,9 +45,17 @@ import {
   Check,
   Globe,
   Edit3,
-  Users
+  Users,
 } from "lucide-react";
-import { JobStatus, PromptStyle, AnalysisMode, TranscribeJob, AnalysisResults, ModelStatusInfo, RssEpisode } from "./types";
+import {
+  JobStatus,
+  PromptStyle,
+  AnalysisMode,
+  TranscribeJob,
+  AnalysisResults,
+  ModelStatusInfo,
+  RssEpisode,
+} from "./types";
 import {
   inferPodcastTitle,
   inferSpeakers,
@@ -64,7 +72,7 @@ import {
   findActiveSegmentIndex,
   parseTimestampSeconds,
   TranscriptSegment,
-  EXCLUDED_SPEAKER_KEYWORDS
+  EXCLUDED_SPEAKER_KEYWORDS,
 } from "./utils/transcript";
 import { formatDuration } from "./utils/audio";
 import { AudioPlayer } from "./components/AudioPlayer";
@@ -78,25 +86,27 @@ import { BackupRestoreModal } from "./components/BackupRestoreModal";
 import { AboutReleaseNotesModal, AboutModalTab } from "./components/AboutReleaseNotesModal";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { type ThemeMode } from "./types";
-import {
-  getStoredTheme,
-  setStoredTheme,
-  applyTheme,
-  watchSystemTheme
-} from "./utils/theme";
+import { getStoredTheme, setStoredTheme, applyTheme, watchSystemTheme } from "./utils/theme";
 import { HEADER_CONTROL_TOKENS } from "./utils/uiTokens";
 
-const ScribeNodeLogo = ({ 
-  className = "w-9 h-9", 
+const ScribeNodeLogo = ({
+  className = "w-9 h-9",
   innerPadding = "p-1.5",
-  rounded = "rounded-xl"
-}: { 
+  rounded = "rounded-xl",
+}: {
   className?: string;
   innerPadding?: string;
   rounded?: string;
 }) => (
-  <div className={`flex items-center justify-center ${rounded} bg-blue-600 shrink-0 shadow-xs ${innerPadding} ${className}`}>
-    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-full h-full overflow-visible">
+  <div
+    className={`flex items-center justify-center ${rounded} shrink-0 bg-blue-600 shadow-xs ${innerPadding} ${className}`}
+  >
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className="h-full w-full overflow-visible"
+    >
       <path
         d="M2.5 10.5V13.5M7.25 5.5V18.5M12 1.75V22.25M16.75 4.5V19.5M21.5 9.5V14.5"
         stroke="white"
@@ -118,17 +128,12 @@ const DEFAULT_FLAGSHIP_MODELS: string[] = [
   "gemini-3.1-flash-lite",
   "gemini-3.7-flash",
   "gemini-3.5-flash",
-  "gemini-3.5-flash-lite"
+  "gemini-3.5-flash-lite",
 ];
 
-const FRONTIER_MODELS: string[] = [
-  "gemini-4-argon"
-];
+const FRONTIER_MODELS: string[] = ["gemini-4-argon"];
 
-const ALL_TRANSCRIPTION_MODELS: string[] = [
-  ...DEFAULT_FLAGSHIP_MODELS,
-  ...FRONTIER_MODELS
-];
+const ALL_TRANSCRIPTION_MODELS: string[] = [...DEFAULT_FLAGSHIP_MODELS, ...FRONTIER_MODELS];
 
 const SAMPLE_JOBS: Record<string, TranscribeJob> = {
   "sample-sarah": {
@@ -145,7 +150,7 @@ const SAMPLE_JOBS: Record<string, TranscribeJob> = {
 
 [01:15] SPEAKER A: Absolutely. We've seen teams struggle with latency and cost. How do you balance transcription quality with rapid content generation?
 
-[01:45] SPEAKER B: The key is multi-stage workflows. First, use a highly capable reasoning model like Gemini 3.7 Flash for direct audio-to-text alignment, which maintains speaker identity and captures verbal nuances. Once you have that high-fidelity transcript, you feed it into downstream summarization and chaptering pipelines. That keeps things highly cost-efficient and incredibly fast.`
+[01:45] SPEAKER B: The key is multi-stage workflows. First, use a highly capable reasoning model like Gemini 3.7 Flash for direct audio-to-text alignment, which maintains speaker identity and captures verbal nuances. Once you have that high-fidelity transcript, you feed it into downstream summarization and chaptering pipelines. That keeps things highly cost-efficient and incredibly fast.`,
   },
   "sample-brief": {
     id: "sample-brief",
@@ -157,8 +162,8 @@ const SAMPLE_JOBS: Record<string, TranscribeJob> = {
     modelUsed: "gemini-3.7-flash",
     transcript: `[00:01] SPEAKER A: Let's quickly sync on the Q3 marketing campaigns. The podcast adoption rates are looking fantastic. Our automated workflow has processed over one thousand hours.
 
-[00:45] SPEAKER B: Yes, we need to focus on streamlining social asset creation. Creating snippets for LinkedIn and Twitter makes a huge difference in driving engagement back to the core episodes.`
-  }
+[00:45] SPEAKER B: Yes, we need to focus on streamlining social asset creation. Creating snippets for LinkedIn and Twitter makes a huge difference in driving engagement back to the core episodes.`,
+  },
 };
 
 async function getAudioDuration(file: File): Promise<number> {
@@ -167,7 +172,7 @@ async function getAudioDuration(file: File): Promise<number> {
     const dur = await new Promise<number>((resolve) => {
       const url = URL.createObjectURL(file);
       const audio = new Audio(url);
-      
+
       const cleanUp = () => {
         try {
           audio.pause();
@@ -221,7 +226,7 @@ async function getAudioDuration(file: File): Promise<number> {
 
 async function transcodeAudioToWav(
   file: File,
-  profile: 'high' | 'standard' | 'compact' | 'auto' = 'auto',
+  profile: "high" | "standard" | "compact" | "auto" = "auto",
   onProgress?: (msg: string) => void
 ): Promise<File> {
   if (onProgress) onProgress("Reading original file...");
@@ -249,13 +254,13 @@ async function transcodeAudioToWav(
   let targetBitDepth: 8 | 16 = 16;
   const duration = originalBuffer.duration;
 
-  if (profile === 'high') {
+  if (profile === "high") {
     targetSampleRate = 16000;
     targetBitDepth = 16;
-  } else if (profile === 'standard') {
+  } else if (profile === "standard") {
     targetSampleRate = 12000;
     targetBitDepth = 16;
-  } else if (profile === 'compact') {
+  } else if (profile === "compact") {
     targetSampleRate = 8000;
     targetBitDepth = 8;
   } else {
@@ -280,7 +285,8 @@ async function transcodeAudioToWav(
   const rateStr = `${(targetSampleRate / 1000).toFixed(1)}kHz`;
   if (onProgress) onProgress(`Resampling to ${rateStr} Mono...`);
 
-  const OfflineContextClass = window.OfflineAudioContext || (window as any).webkitOfflineAudioContext;
+  const OfflineContextClass =
+    window.OfflineAudioContext || (window as any).webkitOfflineAudioContext;
   if (!OfflineContextClass) {
     throw new Error("Offline Audio Context is not supported in this browser.");
   }
@@ -301,9 +307,9 @@ async function transcodeAudioToWav(
   if (onProgress) onProgress(`Encoding to voice-optimized ${depthStr} WAV...`);
   const wavBlob = bufferToWav(renderedBuffer, targetBitDepth);
 
-  const originalBaseName = file.name.substring(0, file.name.lastIndexOf('.')) || file.name;
+  const originalBaseName = file.name.substring(0, file.name.lastIndexOf(".")) || file.name;
   return new File([wavBlob], `${originalBaseName}_optimized.wav`, {
-    type: "audio/wav"
+    type: "audio/wav",
   });
 }
 
@@ -315,10 +321,10 @@ function bufferToWav(buffer: AudioBuffer, bitDepth: 8 | 16 = 16): Blob {
   const resultBuffer = new ArrayBuffer(44 + dataSize);
   const view = new DataView(resultBuffer);
 
-  writeString(view, 0, 'RIFF');
+  writeString(view, 0, "RIFF");
   view.setUint32(4, 36 + dataSize, true);
-  writeString(view, 8, 'WAVE');
-  writeString(view, 12, 'fmt ');
+  writeString(view, 8, "WAVE");
+  writeString(view, 12, "fmt ");
   view.setUint32(16, 16, true);
   view.setUint16(20, 1, true); // PCM = 1
   view.setUint16(22, 1, true); // Mono
@@ -326,14 +332,14 @@ function bufferToWav(buffer: AudioBuffer, bitDepth: 8 | 16 = 16): Blob {
   view.setUint32(28, sampleRate * bytesPerSample, true);
   view.setUint16(32, bytesPerSample, true);
   view.setUint16(34, bitDepth, true);
-  writeString(view, 36, 'data');
+  writeString(view, 36, "data");
   view.setUint32(40, dataSize, true);
 
   let offset = 44;
   if (bitDepth === 16) {
     for (let i = 0; i < samples.length; i++, offset += 2) {
       let s = Math.max(-1, Math.min(1, samples[i]));
-      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
     }
   } else {
     // 8-bit PCM is unsigned: values are 0-255 with 128 as silence/midpoint
@@ -344,7 +350,7 @@ function bufferToWav(buffer: AudioBuffer, bitDepth: 8 | 16 = 16): Blob {
     }
   }
 
-  return new Blob([view], { type: 'audio/wav' });
+  return new Blob([view], { type: "audio/wav" });
 }
 
 function writeString(view: DataView, offset: number, string: string) {
@@ -361,9 +367,9 @@ export default function App() {
   const [customPrompt, setCustomPrompt] = useState<string>("");
   const [isPending, setIsPending] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
-  
+
   // Audio Ingestion Source & Domain Vocabulary
-  const [inputSource, setInputSource] = useState<'upload' | 'rss' | 'url'>('upload');
+  const [inputSource, setInputSource] = useState<"upload" | "rss" | "url">("upload");
   const [glossary, setGlossary] = useState<string>("");
   const [directAudioUrl, setDirectAudioUrl] = useState<string>("");
   const [directEpisodeTitle, setDirectEpisodeTitle] = useState<string>("");
@@ -378,16 +384,22 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [activeMatchIndex, setActiveMatchIndex] = useState<number>(0);
   const [optimizeAudio, setOptimizeAudio] = useState<boolean>(true);
-  const [audioOptimizationProfile, setAudioOptimizationProfile] = useState<'high' | 'standard' | 'compact' | 'auto'>('auto');
+  const [audioOptimizationProfile, setAudioOptimizationProfile] = useState<
+    "high" | "standard" | "compact" | "auto"
+  >("auto");
   const [optimizationStatus, setOptimizationStatus] = useState<string>("");
 
   // Mobile responsive views & drawer states
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const [mobileWorkspaceTab, setMobileWorkspaceTab] = useState<'transcript' | 'insights'>('transcript');
-  const [mobileDashboardTab, setMobileDashboardTab] = useState<'queue' | 'preview'>('queue');
+  const [mobileWorkspaceTab, setMobileWorkspaceTab] = useState<"transcript" | "insights">(
+    "transcript"
+  );
+  const [mobileDashboardTab, setMobileDashboardTab] = useState<"queue" | "preview">("queue");
 
   const [showAboutModal, setShowAboutModal] = useState<boolean>(false);
-  const [aboutModalTab, setAboutModalTab] = useState<'overview' | 'api_setup' | 'release_notes'>('overview');
+  const [aboutModalTab, setAboutModalTab] = useState<"overview" | "api_setup" | "release_notes">(
+    "overview"
+  );
   const [showBackupModal, setShowBackupModal] = useState<boolean>(false);
   const [copiedSnippet, setCopiedSnippet] = useState<string | null>(null);
 
@@ -396,9 +408,9 @@ export default function App() {
 
   useEffect(() => {
     applyTheme(themeMode);
-    if (themeMode === 'system') {
+    if (themeMode === "system") {
       const unwatch = watchSystemTheme(() => {
-        applyTheme('system');
+        applyTheme("system");
       });
       return unwatch;
     }
@@ -415,17 +427,17 @@ export default function App() {
   };
 
   const openApiSetupGuide = () => {
-    setAboutModalTab('api_setup');
+    setAboutModalTab("api_setup");
     setShowAboutModal(true);
   };
 
   const openReleaseNotes = () => {
-    setAboutModalTab('release_notes');
+    setAboutModalTab("release_notes");
     setShowAboutModal(true);
   };
 
   const openOverview = () => {
-    setAboutModalTab('overview');
+    setAboutModalTab("overview");
     setShowAboutModal(true);
   };
 
@@ -436,10 +448,19 @@ export default function App() {
   };
   const [selectedPreviewId, setSelectedPreviewId] = useState<string | null>(null);
 
-  const latestCompletedJob = jobsList.find(j => (j.status === 'completed' || j.status === 'archived') && j.transcript);
-  const activeCount = jobsList.filter(j => j.status === "uploading" || j.status === "processing_audio" || j.status === "transcribing").length;
-  const completedCount = jobsList.filter(j => j.status === "completed" || j.status === "archived").length;
-  const previewJob = (selectedPreviewId ? jobsList.find(j => j.id === selectedPreviewId) : null) || latestCompletedJob;
+  const latestCompletedJob = jobsList.find(
+    (j) => (j.status === "completed" || j.status === "archived") && j.transcript
+  );
+  const activeCount = jobsList.filter(
+    (j) =>
+      j.status === "uploading" || j.status === "processing_audio" || j.status === "transcribing"
+  ).length;
+  const completedCount = jobsList.filter(
+    (j) => j.status === "completed" || j.status === "archived"
+  ).length;
+  const previewJob =
+    (selectedPreviewId ? jobsList.find((j) => j.id === selectedPreviewId) : null) ||
+    latestCompletedJob;
   const parsedLines = previewJob ? getPreviewLines(previewJob.transcript || "") : [];
   const [deletingJobId, setDeletingJobId] = useState<string | null>(null);
   const [maxUploadSizeMB, setMaxUploadSizeMB] = useState<number>(100);
@@ -451,7 +472,7 @@ export default function App() {
   const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
   const [followTranscript, setFollowTranscript] = useState<boolean>(true);
   const [seekTargetTime, setSeekTargetTime] = useState<number | null>(null);
-  
+
   // Model Orchestration & Failover status
   const [modelStatus, setModelStatus] = useState<ModelStatusInfo>({
     primaryModel: "gemini-4-hydrogen",
@@ -465,9 +486,9 @@ export default function App() {
       "gemini-3.1-flash-lite",
       "gemini-3.7-flash",
       "gemini-3.5-flash",
-      "gemini-3.5-flash-lite"
+      "gemini-3.5-flash-lite",
     ],
-    status: "optimal"
+    status: "optimal",
   });
   const [showModelPopover, setShowModelPopover] = useState<boolean>(false);
   const modelPopoverRef = useRef<HTMLDivElement>(null);
@@ -479,14 +500,14 @@ export default function App() {
     key_takeaways: false,
     chapters: false,
     social_media: false,
-    deep_synthesis: false
+    deep_synthesis: false,
   });
   const [analysisErrors, setAnalysisErrors] = useState<Record<AnalysisMode, string | null>>({
     summary: null,
     key_takeaways: null,
     chapters: null,
     social_media: null,
-    deep_synthesis: null
+    deep_synthesis: null,
   });
   const [activeAnalysisTab, setActiveAnalysisTab] = useState<AnalysisMode>("summary");
 
@@ -521,10 +542,7 @@ export default function App() {
   const handleSelectModel = async (modelId: string) => {
     const isFrontier = FRONTIER_MODELS.includes(modelId);
     const isCustom = modelId !== modelStatus.primaryModel;
-    const reordered = [
-      modelId,
-      ...DEFAULT_FLAGSHIP_MODELS.filter((m) => m !== modelId)
-    ];
+    const reordered = [modelId, ...DEFAULT_FLAGSHIP_MODELS.filter((m) => m !== modelId)];
 
     setModelStatus((prev) => ({
       ...prev,
@@ -532,19 +550,19 @@ export default function App() {
       fallbackModels: reordered,
       isCustomSelection: isCustom,
       isFrontierSelection: isFrontier,
-      status: 'optimal',
+      status: "optimal",
       lastFallbackReason: isCustom
         ? isFrontier
           ? `Frontier model prioritized (${formatModelDisplayName(modelId)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`
           : `Custom selection: ${formatModelDisplayName(modelId)} prioritized first with automatic fallback cascade.`
-        : undefined
+        : undefined,
     }));
 
     try {
       const res = await fetch("/api/model-status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ model: modelId })
+        body: JSON.stringify({ model: modelId }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -564,15 +582,15 @@ export default function App() {
       fallbackModels: [...DEFAULT_FLAGSHIP_MODELS],
       isCustomSelection: false,
       isFrontierSelection: false,
-      status: 'optimal',
-      lastFallbackReason: undefined
+      status: "optimal",
+      lastFallbackReason: undefined,
     }));
 
     try {
       const res = await fetch("/api/model-status", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reset: true })
+        body: JSON.stringify({ reset: true }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -645,10 +663,10 @@ export default function App() {
       try {
         const res = await fetch(`/api/jobs/${jobId}`);
         if (!res.ok) throw new Error("Failed to fetch job status");
-        
+
         const data: TranscribeJob = await res.json();
         setJob(data);
-        
+
         // Refresh the jobs list and model status to reflect the current job status and active model
         fetchJobsList();
         fetchModelStatus();
@@ -689,14 +707,18 @@ export default function App() {
     e.preventDefault();
     e.stopPropagation();
     setDragActive(false);
-    
+
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       const droppedFile = e.dataTransfer.files[0];
       const validExtensions = [".mp3", ".wav", ".m4a", ".ogg", ".aac", ".flac", ".opus", ".webm"];
-      const hasValidExt = validExtensions.some(ext => droppedFile.name.toLowerCase().endsWith(ext));
+      const hasValidExt = validExtensions.some((ext) =>
+        droppedFile.name.toLowerCase().endsWith(ext)
+      );
       if (droppedFile.type.startsWith("audio/") || hasValidExt) {
         if (droppedFile.size > maxUploadSizeMB * 1024 * 1024) {
-          setErrorMessage(`Selected file (${(droppedFile.size / (1024 * 1024)).toFixed(1)}MB) exceeds the maximum allowed upload size of ${maxUploadSizeMB}MB.`);
+          setErrorMessage(
+            `Selected file (${(droppedFile.size / (1024 * 1024)).toFixed(1)}MB) exceeds the maximum allowed upload size of ${maxUploadSizeMB}MB.`
+          );
           return;
         }
         setFile(droppedFile);
@@ -711,7 +733,9 @@ export default function App() {
     if (e.target.files && e.target.files[0]) {
       const selectedFile = e.target.files[0];
       if (selectedFile.size > maxUploadSizeMB * 1024 * 1024) {
-        setErrorMessage(`Selected file (${(selectedFile.size / (1024 * 1024)).toFixed(1)}MB) exceeds the maximum allowed upload size of ${maxUploadSizeMB}MB.`);
+        setErrorMessage(
+          `Selected file (${(selectedFile.size / (1024 * 1024)).toFixed(1)}MB) exceeds the maximum allowed upload size of ${maxUploadSizeMB}MB.`
+        );
         return;
       }
       setFile(selectedFile);
@@ -733,7 +757,7 @@ export default function App() {
 
     try {
       let fileToSend = file;
-      
+
       // Determine audio duration
       let durationStr = "--:--";
       try {
@@ -751,7 +775,10 @@ export default function App() {
             setOptimizationStatus(status);
           });
         } catch (transcodeErr: any) {
-          console.warn("Client-side audio optimization failed, falling back to original upload:", transcodeErr);
+          console.warn(
+            "Client-side audio optimization failed, falling back to original upload:",
+            transcodeErr
+          );
           // If transcode fails (e.g. Safari block or memory), gracefully fall back to original file upload
         }
       }
@@ -796,7 +823,7 @@ export default function App() {
       }
 
       const data = await response.json();
-      
+
       // Initialize local job state as uploading
       setJob({
         id: data.jobId,
@@ -835,7 +862,7 @@ export default function App() {
           promptStyle,
           customPrompt: promptStyle === "custom" ? customPrompt : undefined,
           glossary: glossary.trim() || undefined,
-        })
+        }),
       });
 
       if (!response.ok) {
@@ -893,7 +920,7 @@ export default function App() {
           promptStyle,
           customPrompt: promptStyle === "custom" ? customPrompt : undefined,
           glossary: glossary.trim() || undefined,
-        })
+        }),
       });
 
       if (!response.ok) {
@@ -908,7 +935,10 @@ export default function App() {
       }
 
       const data = await response.json();
-      const derivedName = directEpisodeTitle.trim() || directAudioUrl.split("/").pop()?.split("?")[0] || "Remote Audio";
+      const derivedName =
+        directEpisodeTitle.trim() ||
+        directAudioUrl.split("/").pop()?.split("?")[0] ||
+        "Remote Audio";
       setJob({
         id: data.jobId,
         filename: derivedName,
@@ -936,7 +966,7 @@ export default function App() {
     const res = await fetch(`/api/jobs/${job.id}/transcript`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ transcript: newText })
+      body: JSON.stringify({ transcript: newText }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -953,7 +983,7 @@ export default function App() {
     const res = await fetch(`/api/jobs/${job.id}/rename-speaker`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ oldName, newName })
+      body: JSON.stringify({ oldName, newName }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -966,9 +996,9 @@ export default function App() {
 
   const generateAnalysis = async (mode: AnalysisMode) => {
     if (!job || (job.status !== "completed" && job.status !== "archived")) return;
-    
-    setLoadingAnalysis(prev => ({ ...prev, [mode]: true }));
-    setAnalysisErrors(prev => ({ ...prev, [mode]: null }));
+
+    setLoadingAnalysis((prev) => ({ ...prev, [mode]: true }));
+    setAnalysisErrors((prev) => ({ ...prev, [mode]: null }));
 
     try {
       const response = await fetch(`/api/jobs/${job.id}/analyze`, {
@@ -994,8 +1024,15 @@ export default function App() {
       if (!response.ok) {
         let msg = data?.error;
         if (!msg) {
-          if (response.status === 504 || response.status === 502 || rawText.includes("504") || rawText.includes("Gateway") || rawText.includes("timeout")) {
-            msg = "Insights generation timed out while waiting for AI models. Model failover has been accelerated—please retry.";
+          if (
+            response.status === 504 ||
+            response.status === 502 ||
+            rawText.includes("504") ||
+            rawText.includes("Gateway") ||
+            rawText.includes("timeout")
+          ) {
+            msg =
+              "Insights generation timed out while waiting for AI models. Model failover has been accelerated—please retry.";
           } else if (rawText.includes("<!doctype") || rawText.includes("<html")) {
             msg = `Server returned an unexpected response (HTTP ${response.status}). Please try again.`;
           } else {
@@ -1007,7 +1044,9 @@ export default function App() {
 
       if (!data) {
         if (rawText.includes("<!doctype") || rawText.includes("<html")) {
-          throw new Error("Received an unexpected HTML response instead of JSON. The server may have timed out. Please retry.");
+          throw new Error(
+            "Received an unexpected HTML response instead of JSON. The server may have timed out. Please retry."
+          );
         }
         try {
           data = JSON.parse(rawText);
@@ -1020,21 +1059,27 @@ export default function App() {
         throw new Error(data.error || "No content was returned by the AI model. Please retry.");
       }
 
-      setAnalysisResults(prev => ({ ...prev, [mode]: data.result }));
-      setJob(prev => prev ? { 
-        ...prev, 
-        [mode]: data.result,
-        ...(mode === 'deep_synthesis' && data.modelUsed ? { deep_synthesis_model: data.modelUsed } : {})
-      } : null);
-      setAnalysisErrors(prev => ({ ...prev, [mode]: null }));
+      setAnalysisResults((prev) => ({ ...prev, [mode]: data.result }));
+      setJob((prev) =>
+        prev
+          ? {
+              ...prev,
+              [mode]: data.result,
+              ...(mode === "deep_synthesis" && data.modelUsed
+                ? { deep_synthesis_model: data.modelUsed }
+                : {}),
+            }
+          : null
+      );
+      setAnalysisErrors((prev) => ({ ...prev, [mode]: null }));
       fetchJobsList();
       fetchModelStatus();
     } catch (err: any) {
       console.error("Analysis generation failed:", err);
       const friendlyMsg = err?.message || "Failed to generate insights.";
-      setAnalysisErrors(prev => ({ ...prev, [mode]: friendlyMsg }));
+      setAnalysisErrors((prev) => ({ ...prev, [mode]: friendlyMsg }));
     } finally {
-      setLoadingAnalysis(prev => ({ ...prev, [mode]: false }));
+      setLoadingAnalysis((prev) => ({ ...prev, [mode]: false }));
     }
   };
 
@@ -1214,7 +1259,7 @@ export default function App() {
     if (showAudioPlayer && isAudioPlaying && followTranscript && activeSegmentIndex >= 0) {
       const el = document.getElementById(`transcript-paragraph-${activeSegmentIndex}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        el.scrollIntoView({ behavior: "smooth", block: "nearest" });
       }
     }
   }, [activeSegmentIndex, showAudioPlayer, isAudioPlaying, followTranscript]);
@@ -1230,11 +1275,14 @@ export default function App() {
     setActiveMatchIndex(0);
   }, [searchQuery]);
 
-  const paragraphs = job?.transcript 
-    ? job.transcript.split("\n").map(p => p.trim()).filter(Boolean) 
+  const paragraphs = job?.transcript
+    ? job.transcript
+        .split("\n")
+        .map((p) => p.trim())
+        .filter(Boolean)
     : [];
 
-  const searchMatches = searchQuery.trim() 
+  const searchMatches = searchQuery.trim()
     ? paragraphs.reduce<number[]>((acc, p, idx) => {
         if (p.toLowerCase().includes(searchQuery.toLowerCase())) {
           acc.push(idx);
@@ -1261,7 +1309,7 @@ export default function App() {
     setTimeout(() => {
       const el = document.getElementById(`transcript-paragraph-${pIdx}`);
       if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
       }
     }, 50);
   };
@@ -1272,40 +1320,70 @@ export default function App() {
   };
 
   // Search & Audio Synced highlighter component
-  const HighlightedParagraph = ({ 
-    text, 
-    idx, 
-    isActivePlaying, 
-    onTimestampClick 
-  }: { 
-    text: string; 
-    idx: number; 
-    isActivePlaying: boolean; 
-    onTimestampClick: (ts: string) => void; 
+  const HighlightedParagraph = ({
+    text,
+    idx,
+    isActivePlaying,
+    onTimestampClick,
+  }: {
+    text: string;
+    idx: number;
+    isActivePlaying: boolean;
+    onTimestampClick: (ts: string) => void;
   }) => {
     // Skip rendering if line is an existing header or horizontal rule
-    if (/^#\s+/.test(text) || /^\*\*Hosts:\*\*/i.test(text) || /^\s*Hosts:/i.test(text) || /^\s*[-*_]{3,}\s*$/.test(text)) {
+    if (
+      /^#\s+/.test(text) ||
+      /^\*\*Hosts:\*\*/i.test(text) ||
+      /^\s*Hosts:/i.test(text) ||
+      /^\s*[-*_]{3,}\s*$/.test(text)
+    ) {
       return null;
     }
 
     // Dynamic speaker colors helper
     const getSpeakerColors = (name: string) => {
       const clean = name.trim().toUpperCase();
-      if (clean.includes("A") || clean.includes("1") || clean.includes("SARAH") || clean.includes("HOST")) {
-        return { border: "border-blue-300 dark:border-blue-500", text: "text-blue-700 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/80" };
+      if (
+        clean.includes("A") ||
+        clean.includes("1") ||
+        clean.includes("SARAH") ||
+        clean.includes("HOST")
+      ) {
+        return {
+          border: "border-blue-300 dark:border-blue-500",
+          text: "text-blue-700 dark:text-blue-300 bg-blue-50/80 dark:bg-blue-950/80",
+        };
       }
-      if (clean.includes("B") || clean.includes("2") || clean.includes("GUEST") || clean.includes("DRABNER")) {
-        return { border: "border-emerald-300 dark:border-emerald-500", text: "text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/80" };
+      if (
+        clean.includes("B") ||
+        clean.includes("2") ||
+        clean.includes("GUEST") ||
+        clean.includes("DRABNER")
+      ) {
+        return {
+          border: "border-emerald-300 dark:border-emerald-500",
+          text: "text-emerald-700 dark:text-emerald-300 bg-emerald-50/80 dark:bg-emerald-950/80",
+        };
       }
       // Simple deterministic mapping for other names
       let sum = 0;
       for (let i = 0; i < clean.length; i++) sum += clean.charCodeAt(i);
       if (sum % 3 === 0) {
-        return { border: "border-violet-300 dark:border-violet-500", text: "text-violet-700 dark:text-violet-300 bg-violet-50/80 dark:bg-violet-950/80" };
+        return {
+          border: "border-violet-300 dark:border-violet-500",
+          text: "text-violet-700 dark:text-violet-300 bg-violet-50/80 dark:bg-violet-950/80",
+        };
       } else if (sum % 3 === 1) {
-        return { border: "border-amber-300 dark:border-amber-500", text: "text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/80" };
+        return {
+          border: "border-amber-300 dark:border-amber-500",
+          text: "text-amber-700 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/80",
+        };
       } else {
-        return { border: "border-rose-300 dark:border-rose-500", text: "text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/80" };
+        return {
+          border: "border-rose-300 dark:border-rose-500",
+          text: "text-rose-700 dark:text-rose-300 bg-rose-50/80 dark:bg-rose-950/80",
+        };
       }
     };
 
@@ -1325,17 +1403,25 @@ export default function App() {
     } else if (tsOnlyMatch) {
       timestamp = `[${tsOnlyMatch[1]}]`;
       speechText = tsOnlyMatch[2];
-    } else if (speakerOnlyMatch && speakerOnlyMatch[1].trim().length < 35 && !speakerOnlyMatch[1].includes("\n")) {
+    } else if (
+      speakerOnlyMatch &&
+      speakerOnlyMatch[1].trim().length < 35 &&
+      !speakerOnlyMatch[1].includes("\n")
+    ) {
       const candidate = speakerOnlyMatch[1].replace(/[*_#\[\]`]/g, "").trim();
       const words = candidate.split(/\s+/);
-      const isKeyword = words.some(w => EXCLUDED_SPEAKER_KEYWORDS.test(w.replace(/[^a-zA-Z]/g, '')));
+      const isKeyword = words.some((w) =>
+        EXCLUDED_SPEAKER_KEYWORDS.test(w.replace(/[^a-zA-Z]/g, ""))
+      );
       if (!isKeyword && !/[,?!]/.test(candidate)) {
         speaker = candidate;
         speechText = speakerOnlyMatch[2];
       }
     }
 
-    const speakerColors = speaker ? getSpeakerColors(speaker) : { border: "border-slate-100 dark:border-slate-800", text: "" };
+    const speakerColors = speaker
+      ? getSpeakerColors(speaker)
+      : { border: "border-slate-100 dark:border-slate-800", text: "" };
 
     const highlightText = (rawText: string) => {
       if (!searchQuery.trim()) return rawText;
@@ -1345,7 +1431,10 @@ export default function App() {
         <>
           {parts.map((part, i) =>
             part.toLowerCase() === searchQuery.toLowerCase() ? (
-              <mark key={i} className="bg-amber-100 dark:bg-amber-900/60 text-amber-950 dark:text-amber-200 px-0.5 rounded font-medium">
+              <mark
+                key={i}
+                className="rounded bg-amber-100 px-0.5 font-medium text-amber-950 dark:bg-amber-900/60 dark:text-amber-200"
+              >
                 {part}
               </mark>
             ) : (
@@ -1357,13 +1446,15 @@ export default function App() {
     };
 
     return (
-      <p className={`leading-relaxed text-slate-700 dark:text-slate-300 py-1.5 border-l-2 pl-3 sm:pl-4 transition-all hover:border-slate-300 dark:hover:border-slate-600 ${
-        isActivePlaying 
-          ? "border-l-blue-600 dark:border-l-blue-500 bg-blue-50/40 dark:bg-blue-950/30 rounded-r-lg" 
-          : speaker 
-            ? speakerColors.border 
-            : "border-slate-100 dark:border-slate-800"
-      }`}>
+      <p
+        className={`border-l-2 py-1.5 pl-3 leading-relaxed text-slate-700 transition-all hover:border-slate-300 sm:pl-4 dark:text-slate-300 dark:hover:border-slate-600 ${
+          isActivePlaying
+            ? "rounded-r-lg border-l-blue-600 bg-blue-50/40 dark:border-l-blue-500 dark:bg-blue-950/30"
+            : speaker
+              ? speakerColors.border
+              : "border-slate-100 dark:border-slate-800"
+        }`}
+      >
         {timestamp && (
           <button
             type="button"
@@ -1371,25 +1462,27 @@ export default function App() {
               e.stopPropagation();
               onTimestampClick(timestamp);
             }}
-            className="font-mono text-[10px] text-blue-700 dark:text-blue-300 bg-blue-50/90 dark:bg-blue-950/80 hover:bg-blue-100 dark:hover:bg-blue-900 hover:text-blue-800 dark:hover:text-blue-200 border border-blue-200/80 dark:border-blue-800 px-2 py-0.5 rounded mr-2 font-bold cursor-pointer transition-all hover:scale-105 active:scale-95 group inline-flex items-center gap-1 shadow-2xs select-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden"
+            className="group mr-2 inline-flex cursor-pointer items-center gap-1 rounded border border-blue-200/80 bg-blue-50/90 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-700 shadow-2xs transition-all select-none hover:scale-105 hover:bg-blue-100 hover:text-blue-800 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden active:scale-95 dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-300 dark:hover:bg-blue-900 dark:hover:text-blue-200"
             title={`Play audio from ${timestamp}`}
           >
-            <Play className="h-2.5 w-2.5 fill-blue-600 dark:fill-blue-400 text-blue-600 dark:text-blue-400 opacity-60 group-hover:opacity-100 transition-opacity" />
+            <Play className="h-2.5 w-2.5 fill-blue-600 text-blue-600 opacity-60 transition-opacity group-hover:opacity-100 dark:fill-blue-400 dark:text-blue-400" />
             <span>{timestamp}</span>
           </button>
         )}
         {isActivePlaying && (
-          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-extrabold bg-blue-600 dark:bg-blue-500 text-white font-sans mr-2 uppercase tracking-wider animate-pulse shadow-2xs">
+          <span className="mr-2 inline-flex animate-pulse items-center gap-1 rounded bg-blue-600 px-1.5 py-0.5 font-sans text-[8px] font-extrabold tracking-wider text-white uppercase shadow-2xs dark:bg-blue-500">
             <Radio className="h-2.5 w-2.5" />
             <span>PLAYING</span>
           </span>
         )}
         {speaker && (
-          <span className={`font-sans text-[10px] font-bold px-2 py-0.5 rounded mr-2 uppercase tracking-wider select-none ${speakerColors.text}`}>
+          <span
+            className={`mr-2 rounded px-2 py-0.5 font-sans text-[10px] font-bold tracking-wider uppercase select-none ${speakerColors.text}`}
+          >
             {speaker}
           </span>
         )}
-        <span className="text-xs text-slate-800 dark:text-slate-100 leading-relaxed font-sans">
+        <span className="font-sans text-xs leading-relaxed text-slate-800 dark:text-slate-100">
           {highlightText(speechText)}
         </span>
       </p>
@@ -1415,14 +1508,19 @@ export default function App() {
     document.body.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const readyInsightsCount = (["summary", "key_takeaways", "chapters", "social_media", "deep_synthesis"] as AnalysisMode[]).filter(k => !!(job && (job[k] || analysisResults[k]))).length;
+  const readyInsightsCount = (
+    ["summary", "key_takeaways", "chapters", "social_media", "deep_synthesis"] as AnalysisMode[]
+  ).filter((k) => !!(job && (job[k] || analysisResults[k]))).length;
 
   return (
-    <div className="flex h-screen w-screen bg-slate-50 dark:bg-slate-950 font-sans text-slate-900 dark:text-slate-100 overflow-hidden transition-colors" id="app-root">
+    <div
+      className="flex h-screen w-screen overflow-hidden bg-slate-50 font-sans text-slate-900 transition-colors dark:bg-slate-950 dark:text-slate-100"
+      id="app-root"
+    >
       {/* Mobile Navigation Slide-Over Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 z-50 flex lg:hidden">
             {/* Backdrop Blur Overlay */}
             <motion.div
               initial={{ opacity: 0 }}
@@ -1438,22 +1536,22 @@ export default function App() {
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
               transition={{ type: "spring", damping: 26, stiffness: 280 }}
-              className="relative w-4/5 max-w-xs bg-[#0F172A] text-slate-300 flex flex-col border-r border-slate-800 h-full shadow-2xl z-10 select-none"
+              className="relative z-10 flex h-full w-4/5 max-w-xs flex-col border-r border-slate-800 bg-[#0F172A] text-slate-300 shadow-2xl select-none"
             >
-              <div className="p-4 border-b border-slate-800/80 flex items-center justify-between">
-                <div 
-                  className="flex items-center gap-3 cursor-pointer group" 
+              <div className="flex items-center justify-between border-b border-slate-800/80 p-4">
+                <div
+                  className="group flex cursor-pointer items-center gap-3"
                   onClick={() => {
                     handleReset();
                     setMobileMenuOpen(false);
                   }}
                 >
-                  <ScribeNodeLogo className="w-8 h-8" />
+                  <ScribeNodeLogo className="h-8 w-8" />
                   <div>
-                    <h1 className="text-white font-bold text-base tracking-tight leading-none group-hover:text-blue-200 transition-colors">
+                    <h1 className="text-base leading-none font-bold tracking-tight text-white transition-colors group-hover:text-blue-200">
                       Scribe<span className="text-blue-300">Node</span>
                     </h1>
-                    <p className="text-[9px] text-slate-400 font-medium tracking-wide mt-1">
+                    <p className="mt-1 text-[9px] font-medium tracking-wide text-slate-400">
                       AI Speech & Transcript Engine
                     </p>
                   </div>
@@ -1461,52 +1559,65 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
-                  className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                  className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
                   aria-label="Close navigation menu"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="h-5 w-5" />
                 </button>
               </div>
 
-              <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
-                <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest px-2 mb-1">Workflows</div>
-                <button 
+              <nav className="flex-1 space-y-2 overflow-y-auto p-4">
+                <div className="mb-1 px-2 text-[9px] font-bold tracking-widest text-slate-500 uppercase">
+                  Workflows
+                </div>
+                <button
                   onClick={() => {
                     handleReset();
                     setMobileMenuOpen(false);
-                  }} 
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                    !job ? "bg-slate-800 text-white shadow-xs" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
+                  }}
+                  className={`flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2.5 text-xs font-semibold transition-all ${
+                    !job
+                      ? "bg-slate-800 text-white shadow-xs"
+                      : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
                   }`}
                 >
                   <span className="opacity-70">▤</span> Active Queue
                 </button>
-                
-                <div className="space-y-1 pt-2 border-t border-slate-800/40 mt-2">
-                  <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest px-2 mb-1.5">Recent Jobs</div>
-                  {jobsList.filter(j => j.status !== 'archived').slice(0, 8).map(item => {
-                    const isSelected = job?.id === item.id;
-                    return (
-                      <button 
-                        key={item.id}
-                        onClick={() => {
-                          handleSelectJob(item.id);
-                          setMobileMenuOpen(false);
-                        }}
-                        className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                          isSelected ? "bg-slate-800 text-white shadow-xs" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2.5 truncate min-w-0 pr-1 text-left">
-                          <span className="opacity-70 shrink-0">▦</span>
-                          <span className="truncate" title={item.filename}>{item.filename}</span>
-                        </span>
-                        {item.status !== 'completed' && item.status !== 'failed' && (
-                          <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse shrink-0 ml-1"></span>
-                        )}
-                      </button>
-                    );
-                  })}
+
+                <div className="mt-2 space-y-1 border-t border-slate-800/40 pt-2">
+                  <div className="mb-1.5 px-2 text-[9px] font-bold tracking-widest text-slate-500 uppercase">
+                    Recent Jobs
+                  </div>
+                  {jobsList
+                    .filter((j) => j.status !== "archived")
+                    .slice(0, 8)
+                    .map((item) => {
+                      const isSelected = job?.id === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => {
+                            handleSelectJob(item.id);
+                            setMobileMenuOpen(false);
+                          }}
+                          className={`flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                            isSelected
+                              ? "bg-slate-800 text-white shadow-xs"
+                              : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
+                          }`}
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5 truncate pr-1 text-left">
+                            <span className="shrink-0 opacity-70">▦</span>
+                            <span className="truncate" title={item.filename}>
+                              {item.filename}
+                            </span>
+                          </span>
+                          {item.status !== "completed" && item.status !== "failed" && (
+                            <span className="ml-1 h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-500"></span>
+                          )}
+                        </button>
+                      );
+                    })}
                 </div>
 
                 {job && (
@@ -1515,23 +1626,23 @@ export default function App() {
                       handleReset();
                       setMobileMenuOpen(false);
                     }}
-                    className="w-full mt-3 text-left px-3 py-2 text-[10px] font-bold text-blue-400 hover:text-blue-300 transition-colors uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border-t border-slate-800/40 pt-3"
+                    className="mt-3 flex w-full cursor-pointer items-center gap-1.5 border-t border-slate-800/40 px-3 py-2 pt-3 text-left text-[10px] font-bold tracking-wider text-blue-400 uppercase transition-colors hover:text-blue-300"
                   >
                     <span>➔</span> Go to Full Queue List
                   </button>
                 )}
               </nav>
 
-              <div className="p-4 bg-slate-900/70 border-t border-slate-800 flex flex-col gap-2 text-xs text-slate-400">
+              <div className="flex flex-col gap-2 border-t border-slate-800 bg-slate-900/70 p-4 text-xs text-slate-400">
                 <button
                   type="button"
                   onClick={() => {
                     openBackupRestoreModal();
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 hover:text-blue-300 transition-colors cursor-pointer text-slate-300 font-medium"
+                  className="flex cursor-pointer items-center gap-2 font-medium text-slate-300 transition-colors hover:text-blue-300"
                 >
-                  <Archive className="w-3.5 h-3.5 text-blue-400" />
+                  <Archive className="h-3.5 w-3.5 text-blue-400" />
                   <span>Backup & Restore</span>
                 </button>
                 <button
@@ -1540,9 +1651,9 @@ export default function App() {
                     openApiSetupGuide();
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 hover:text-blue-300 transition-colors cursor-pointer text-slate-300 font-medium"
+                  className="flex cursor-pointer items-center gap-2 font-medium text-slate-300 transition-colors hover:text-blue-300"
                 >
-                  <Key className="w-3.5 h-3.5 text-blue-400" />
+                  <Key className="h-3.5 w-3.5 text-blue-400" />
                   <span>Google Cloud & API Setup</span>
                 </button>
                 <button
@@ -1551,9 +1662,9 @@ export default function App() {
                     openReleaseNotes();
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center gap-2 hover:text-blue-300 transition-colors cursor-pointer text-slate-400 hover:text-slate-200 font-medium"
+                  className="flex cursor-pointer items-center gap-2 font-medium text-slate-400 transition-colors hover:text-blue-300 hover:text-slate-200"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <Sparkles className="h-3.5 w-3.5 text-amber-400" />
                   <span>v1.7.0 Release Notes</span>
                 </button>
                 {isInstallable && (
@@ -1563,13 +1674,13 @@ export default function App() {
                       promptInstall();
                       setMobileMenuOpen(false);
                     }}
-                    className="flex items-center gap-2 text-blue-300 hover:text-blue-200 transition-colors cursor-pointer font-medium pt-1 border-t border-slate-800/50"
+                    className="flex cursor-pointer items-center gap-2 border-t border-slate-800/50 pt-1 font-medium text-blue-300 transition-colors hover:text-blue-200"
                   >
-                    <Download className="w-3.5 h-3.5 text-blue-400" />
+                    <Download className="h-3.5 w-3.5 text-blue-400" />
                     <span>Install App</span>
                   </button>
                 )}
-                <div className="pt-2 border-t border-slate-800/60">
+                <div className="border-t border-slate-800/60 pt-2">
                   <ThemeToggle
                     currentMode={themeMode}
                     onSelectMode={handleThemeChange}
@@ -1583,97 +1694,106 @@ export default function App() {
       </AnimatePresence>
 
       {/* Left Sidebar: Desktop Navigation (Fixed) */}
-      <aside className="hidden lg:flex w-64 bg-[#0F172A] text-slate-300 flex-col border-r border-slate-800 shrink-0 select-none">
-        <div className="p-4 border-b border-slate-800/80 flex flex-col">
-          <div className="flex items-center gap-3 mb-1 cursor-pointer group" onClick={handleReset}>
-            <ScribeNodeLogo className="w-9 h-9" />
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-slate-800 bg-[#0F172A] text-slate-300 select-none lg:flex">
+        <div className="flex flex-col border-b border-slate-800/80 p-4">
+          <div className="group mb-1 flex cursor-pointer items-center gap-3" onClick={handleReset}>
+            <ScribeNodeLogo className="h-9 w-9" />
             <div>
-              <h1 className="text-white font-bold text-lg tracking-tight leading-none group-hover:text-blue-200 transition-colors">
+              <h1 className="text-lg leading-none font-bold tracking-tight text-white transition-colors group-hover:text-blue-200">
                 Scribe<span className="text-blue-300">Node</span>
               </h1>
-              <p className="text-[10px] text-slate-400 font-medium tracking-wide mt-1">
+              <p className="mt-1 text-[10px] font-medium tracking-wide text-slate-400">
                 AI Speech & Transcript Engine
               </p>
             </div>
           </div>
         </div>
-        
-        <nav className="flex-1 p-4 space-y-1">
-          <div className="text-[9px] font-bold text-slate-500 uppercase tracking-widest px-2 mb-2">Workflows</div>
-          <button 
-            onClick={handleReset} 
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer ${
-              !job ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
+
+        <nav className="flex-1 space-y-1 p-4">
+          <div className="mb-2 px-2 text-[9px] font-bold tracking-widest text-slate-500 uppercase">
+            Workflows
+          </div>
+          <button
+            onClick={handleReset}
+            className={`flex w-full cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-xs font-semibold transition-all ${
+              !job
+                ? "bg-slate-800 text-white"
+                : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
             }`}
           >
             <span className="opacity-70">▤</span> Active Queue
           </button>
-          
-          <div className="space-y-1 pt-1 border-t border-slate-800/30 mt-1">
-            {jobsList.filter(j => j.status !== 'archived').slice(0, 5).map(item => {
-              const isSelected = job?.id === item.id;
-              return (
-                <button 
-                  key={item.id}
-                  onClick={() => handleSelectJob(item.id)}
-                  className={`w-full flex items-center justify-between px-3 py-2 rounded-md text-xs font-semibold transition-all cursor-pointer group ${
-                    isSelected ? "bg-slate-800 text-white" : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
-                  }`}
-                >
-                  <span className="flex items-center gap-2.5 truncate min-w-0 pr-1 text-left">
-                    <span className="opacity-70 shrink-0">▦</span>
-                    <span className="truncate" title={item.filename}>{item.filename}</span>
-                  </span>
-                  {item.status !== 'completed' && item.status !== 'failed' && (
-                    <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse shrink-0 ml-1"></span>
-                  )}
-                </button>
-              );
-            })}
+
+          <div className="mt-1 space-y-1 border-t border-slate-800/30 pt-1">
+            {jobsList
+              .filter((j) => j.status !== "archived")
+              .slice(0, 5)
+              .map((item) => {
+                const isSelected = job?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => handleSelectJob(item.id)}
+                    className={`group flex w-full cursor-pointer items-center justify-between rounded-md px-3 py-2 text-xs font-semibold transition-all ${
+                      isSelected
+                        ? "bg-slate-800 text-white"
+                        : "text-slate-400 hover:bg-slate-800/50 hover:text-white"
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2.5 truncate pr-1 text-left">
+                      <span className="shrink-0 opacity-70">▦</span>
+                      <span className="truncate" title={item.filename}>
+                        {item.filename}
+                      </span>
+                    </span>
+                    {item.status !== "completed" && item.status !== "failed" && (
+                      <span className="ml-1 h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-amber-500"></span>
+                    )}
+                  </button>
+                );
+              })}
           </div>
 
           {job && (
             <button
               onClick={handleReset}
-              className="w-full mt-2 text-left px-3 py-1.5 text-[10px] font-bold text-blue-400 hover:text-blue-300 transition-colors uppercase tracking-wider flex items-center gap-1.5 cursor-pointer border-t border-slate-800/30 pt-2"
+              className="mt-2 flex w-full cursor-pointer items-center gap-1.5 border-t border-slate-800/30 px-3 py-1.5 pt-2 text-left text-[10px] font-bold tracking-wider text-blue-400 uppercase transition-colors hover:text-blue-300"
             >
               <span>➔</span> Go to List
             </button>
           )}
-
         </nav>
 
-        <div className="p-3.5 bg-slate-900/70 border-t border-slate-800/80 flex flex-col gap-2 text-xs">
+        <div className="flex flex-col gap-2 border-t border-slate-800/80 bg-slate-900/70 p-3.5 text-xs">
           <button
             type="button"
             onClick={openBackupRestoreModal}
-            className="flex items-center gap-2 text-slate-300 hover:text-blue-300 transition-colors cursor-pointer text-xs font-medium px-1.5 py-1 rounded hover:bg-slate-800/40"
+            className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800/40 hover:text-blue-300"
           >
-            <Archive className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <Archive className="h-3.5 w-3.5 shrink-0 text-blue-400" />
             <span className="truncate">Backup & Restore</span>
           </button>
           <button
             type="button"
             onClick={openApiSetupGuide}
-            className="flex items-center gap-2 text-slate-300 hover:text-blue-300 transition-colors cursor-pointer text-xs font-medium px-1.5 py-1 rounded hover:bg-slate-800/40"
+            className="flex cursor-pointer items-center gap-2 rounded px-1.5 py-1 text-xs font-medium text-slate-300 transition-colors hover:bg-slate-800/40 hover:text-blue-300"
           >
-            <Key className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <Key className="h-3.5 w-3.5 shrink-0 text-blue-400" />
             <span className="truncate">Google Cloud & API Setup</span>
           </button>
         </div>
       </aside>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        
+      <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="h-16 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between px-2.5 sm:px-6 shrink-0 select-none relative z-20 transition-colors">
-          <div className="flex items-center gap-1.5 sm:gap-3.5 shrink-0">
+        <header className="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-2.5 transition-colors select-none sm:px-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
             {/* Mobile Navigation Drawer Hamburger Button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className={`lg:hidden ${HEADER_CONTROL_TOKENS.iconButtonSize} ${HEADER_CONTROL_TOKENS.radius} -ml-0.5 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer flex items-center justify-center`}
+              className={`lg:hidden ${HEADER_CONTROL_TOKENS.iconButtonSize} ${HEADER_CONTROL_TOKENS.radius} -ml-0.5 flex cursor-pointer items-center justify-center text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white`}
               aria-label="Open Navigation Menu"
             >
               <Menu className="h-5 w-5" />
@@ -1683,20 +1803,24 @@ export default function App() {
             <button
               type="button"
               onClick={handleScrollToTop}
-              className={`flex items-center justify-center sm:hidden shrink-0 cursor-pointer active:scale-95 transition-transform ${HEADER_CONTROL_TOKENS.iconButtonSize} ${HEADER_CONTROL_TOKENS.radius} focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500`}
+              className={`flex shrink-0 cursor-pointer items-center justify-center transition-transform active:scale-95 sm:hidden ${HEADER_CONTROL_TOKENS.iconButtonSize} ${HEADER_CONTROL_TOKENS.radius} focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden`}
               title="Scroll to top"
               aria-label="Scroll to top of page"
             >
-              <ScribeNodeLogo className="w-8 h-8" rounded={HEADER_CONTROL_TOKENS.radius} innerPadding="p-1" />
+              <ScribeNodeLogo
+                className="h-8 w-8"
+                rounded={HEADER_CONTROL_TOKENS.radius}
+                innerPadding="p-1"
+              />
             </button>
 
             {/* Desktop Page Title */}
-            <h2 className="hidden sm:block font-semibold text-slate-800 dark:text-slate-100 truncate text-sm sm:text-base max-w-xs md:max-w-md">
+            <h2 className="hidden max-w-xs truncate text-sm font-semibold text-slate-800 sm:block sm:text-base md:max-w-md dark:text-slate-100">
               {job?.status === "completed" ? `Review: ${job.filename}` : "Transcript Queue"}
             </h2>
           </div>
-          
-          <div className="flex items-center gap-1 xs:gap-1.5 sm:gap-2.5 shrink-0">
+
+          <div className="xs:gap-1.5 flex shrink-0 items-center gap-1 sm:gap-2.5">
             {/* Active Model Indicator & Failover Pipeline Dropdown */}
             <div className="relative" ref={modelPopoverRef}>
               <button
@@ -1704,55 +1828,62 @@ export default function App() {
                 onClick={() => setShowModelPopover(!showModelPopover)}
                 aria-live="polite"
                 aria-atomic="true"
-                className={`flex items-center gap-1 sm:gap-2 px-1.5 xs:px-2 sm:px-2.5 ${HEADER_CONTROL_TOKENS.height} ${HEADER_CONTROL_TOKENS.radius} border border-slate-200/90 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/80 hover:bg-slate-100/90 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all cursor-pointer ${HEADER_CONTROL_TOKENS.shadow} hover:border-slate-300 dark:hover:border-slate-700 text-xs focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden`}
+                className={`xs:px-2 flex items-center gap-1 px-1.5 sm:gap-2 sm:px-2.5 ${HEADER_CONTROL_TOKENS.height} ${HEADER_CONTROL_TOKENS.radius} cursor-pointer border border-slate-200/90 bg-slate-50/90 text-slate-700 transition-all hover:bg-slate-100/90 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 ${HEADER_CONTROL_TOKENS.shadow} text-xs hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden dark:hover:border-slate-700`}
                 title="Click to view Gemini Model fallback chain & health status"
               >
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span
-                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                      modelStatus.status === "optimal" 
-                        ? "bg-emerald-400" 
-                        : modelStatus.status === "fallback_active" 
-                          ? "bg-amber-400" 
+                    className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
+                      modelStatus.status === "optimal"
+                        ? "bg-emerald-400"
+                        : modelStatus.status === "fallback_active"
+                          ? "bg-amber-400"
                           : "bg-red-400"
                     }`}
                   />
                   <span
-                    className={`relative inline-flex rounded-full h-2 w-2 ${
-                      modelStatus.status === "optimal" 
-                        ? "bg-emerald-500" 
-                        : modelStatus.status === "fallback_active" 
-                          ? "bg-amber-500" 
+                    className={`relative inline-flex h-2 w-2 rounded-full ${
+                      modelStatus.status === "optimal"
+                        ? "bg-emerald-500"
+                        : modelStatus.status === "fallback_active"
+                          ? "bg-amber-500"
                           : "bg-red-500"
                     }`}
                   />
                 </span>
-                <div className="flex items-center gap-1 sm:gap-1.5 text-xs">
-                  <Sparkles className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-                  <span className="hidden md:inline text-slate-500 dark:text-slate-400 font-medium text-[11px]">Model:</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-100 text-[10px] sm:text-[11px] truncate">
-                    <span className="sm:hidden">{formatModelDisplayName(modelStatus.activeModel).replace(/^Gemini\s+/i, "")}</span>
-                    <span className="hidden sm:inline">{formatModelDisplayName(modelStatus.activeModel)}</span>
+                <div className="flex items-center gap-1 text-xs sm:gap-1.5">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                  <span className="hidden text-[11px] font-medium text-slate-500 md:inline dark:text-slate-400">
+                    Model:
+                  </span>
+                  <span className="truncate text-[10px] font-bold text-slate-800 sm:text-[11px] dark:text-slate-100">
+                    <span className="sm:hidden">
+                      {formatModelDisplayName(modelStatus.activeModel).replace(/^Gemini\s+/i, "")}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {formatModelDisplayName(modelStatus.activeModel)}
+                    </span>
                   </span>
                   {modelStatus.status === "fallback_active" ? (
-                    <span className="px-1.5 py-0.5 text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wide bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 rounded border border-amber-200 dark:border-amber-800 leading-none">
+                    <span className="rounded border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide text-amber-800 uppercase sm:text-[9px] dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
                       Fallback
                     </span>
                   ) : modelStatus.status === "degraded" ? (
-                    <span className="px-1.5 py-0.5 text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wide bg-red-100 dark:bg-red-950 text-red-800 dark:text-red-300 rounded border border-red-200 dark:border-red-800 leading-none">
+                    <span className="rounded border border-red-200 bg-red-100 px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide text-red-800 uppercase sm:text-[9px] dark:border-red-800 dark:bg-red-950 dark:text-red-300">
                       High Demand
                     </span>
-                  ) : modelStatus.isCustomSelection || modelStatus.activeModel !== modelStatus.primaryModel ? (
-                    <span className="px-1.5 py-0.5 text-[8px] sm:text-[9px] font-extrabold uppercase tracking-wide bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300 rounded border border-indigo-200 dark:border-indigo-800 leading-none">
+                  ) : modelStatus.isCustomSelection ||
+                    modelStatus.activeModel !== modelStatus.primaryModel ? (
+                    <span className="rounded border border-indigo-200 bg-indigo-100 px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide text-indigo-800 uppercase sm:text-[9px] dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                       Custom Priority
                     </span>
                   ) : (
-                    <span className="hidden xl:inline px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded border border-blue-200/60 dark:border-blue-800/80 leading-none">
+                    <span className="hidden rounded border border-blue-200/60 bg-blue-100 px-1.5 py-0.5 text-[9px] leading-none font-bold tracking-wider text-blue-700 uppercase xl:inline dark:border-blue-800/80 dark:bg-blue-950 dark:text-blue-300">
                       Next Task
                     </span>
                   )}
                 </div>
-                <ChevronDown className="h-3 w-3 text-slate-400 ml-0.5 shrink-0" />
+                <ChevronDown className="ml-0.5 h-3 w-3 shrink-0 text-slate-400" />
               </button>
 
               {/* Popover / Modal */}
@@ -1760,8 +1891,8 @@ export default function App() {
                 {showModelPopover && (
                   <>
                     {/* Mobile backdrop for outside tap dismissal */}
-                    <div 
-                      className="fixed inset-0 bg-slate-900/40 backdrop-blur-xs z-40 md:hidden"
+                    <div
+                      className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs md:hidden"
                       onClick={() => setShowModelPopover(false)}
                       aria-hidden="true"
                     />
@@ -1771,28 +1902,32 @@ export default function App() {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 8, scale: 0.98 }}
                       transition={{ duration: 0.15 }}
-                      className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 md:-right-24 lg:right-0 top-16 sm:top-full mt-2 w-auto sm:w-[500px] md:w-[740px] lg:w-[780px] max-w-[calc(100vw-24px)] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/90 dark:border-slate-800 z-50 text-slate-800 dark:text-slate-100 p-4 sm:p-5 max-h-[85vh] md:max-h-none overflow-y-auto"
+                      className="fixed top-16 right-3 left-3 z-50 mt-2 max-h-[85vh] w-auto max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl border border-slate-200/90 bg-white p-4 text-slate-800 shadow-2xl sm:absolute sm:top-full sm:right-0 sm:left-auto sm:w-[500px] sm:p-5 md:-right-24 md:max-h-none md:w-[740px] lg:right-0 lg:w-[780px] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100"
                     >
                       {/* Top Header */}
-                      <div className="flex items-center justify-between pb-3.5 border-b border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center justify-between border-b border-slate-100 pb-3.5 dark:border-slate-800">
                         <div className="flex items-center gap-2.5">
-                          <div className="p-2 bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 rounded-xl border border-blue-100/60 dark:border-blue-800/60 shrink-0">
+                          <div className="shrink-0 rounded-xl border border-blue-100/60 bg-blue-50 p-2 text-blue-600 dark:border-blue-800/60 dark:bg-blue-950/60 dark:text-blue-400">
                             <Cpu className="h-4 w-4" />
                           </div>
                           <div>
                             <div className="flex items-center gap-2">
-                              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">Gemini Model Orchestration</h4>
-                              <span className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded-md border border-blue-200/60 dark:border-blue-800/80">
+                              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                Gemini Model Orchestration
+                              </h4>
+                              <span className="xs:inline-flex hidden items-center gap-1 rounded-md border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-blue-700 uppercase dark:border-blue-800/80 dark:bg-blue-950 dark:text-blue-300">
                                 9-Tier Cascade
                               </span>
                             </div>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Real-time model routing & multi-tier automatic failover cascade</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Real-time model routing & multi-tier automatic failover cascade
+                            </p>
                           </div>
                         </div>
                         <button
                           type="button"
                           onClick={() => setShowModelPopover(false)}
-                          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer transition-colors"
+                          className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           aria-label="Close Model Orchestration Modal"
                         >
                           <X className="h-4 w-4" />
@@ -1800,65 +1935,72 @@ export default function App() {
                       </div>
 
                       {/* Main Body: 2-Column Grid on Desktop, Clean Stack on Mobile */}
-                      <div className="mt-4 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-5">
-                        
+                      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
                         {/* Left Column: Active Model & Model Selector (md:col-span-5) */}
-                        <div className="md:col-span-5 flex flex-col justify-between space-y-3 md:space-y-3.5 md:pr-1">
-                          
+                        <div className="flex flex-col justify-between space-y-3 md:col-span-5 md:space-y-3.5 md:pr-1">
                           {/* Active Loaded Model Card */}
-                          <div className="p-3.5 bg-gradient-to-br from-blue-50/80 via-slate-50/50 to-indigo-50/40 dark:from-blue-950/40 dark:via-slate-800/40 dark:to-indigo-950/40 rounded-xl border border-blue-100 dark:border-blue-900/60">
-                            <div className="flex items-center justify-between mb-1">
-                              <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+                          <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-slate-50/50 to-indigo-50/40 p-3.5 dark:border-blue-900/60 dark:from-blue-950/40 dark:via-slate-800/40 dark:to-indigo-950/40">
+                            <div className="mb-1 flex items-center justify-between">
+                              <span className="text-[10px] font-bold tracking-wider text-blue-700 uppercase dark:text-blue-400">
                                 Active Loaded Model
                               </span>
                               <span
-                                className={`px-2 py-0.5 text-[9px] font-bold rounded-md uppercase tracking-wider border whitespace-nowrap ${
+                                className={`rounded-md border px-2 py-0.5 text-[9px] font-bold tracking-wider whitespace-nowrap uppercase ${
                                   modelStatus.status === "optimal"
                                     ? modelStatus.isFrontierSelection
-                                      ? "bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800"
-                                      : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
+                                      ? "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
+                                      : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                     : modelStatus.status === "fallback_active"
-                                      ? "bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800"
-                                      : "bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 border-red-200 dark:border-red-800"
+                                      ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                      : "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
                                 }`}
                               >
-                                {modelStatus.status === "optimal" 
-                                  ? (modelStatus.isFrontierSelection ? "Frontier Active" : modelStatus.isCustomSelection ? "Custom Active" : "Optimal Ready") 
-                                  : modelStatus.status === "fallback_active" 
-                                    ? "Failover Active" 
+                                {modelStatus.status === "optimal"
+                                  ? modelStatus.isFrontierSelection
+                                    ? "Frontier Active"
+                                    : modelStatus.isCustomSelection
+                                      ? "Custom Active"
+                                      : "Optimal Ready"
+                                  : modelStatus.status === "fallback_active"
+                                    ? "Failover Active"
                                     : "All Models Busy"}
                               </span>
                             </div>
-                            <div className="text-base font-extrabold text-slate-900 dark:text-slate-100 mt-1 flex items-center gap-1.5">
+                            <div className="mt-1 flex items-center gap-1.5 text-base font-extrabold text-slate-900 dark:text-slate-100">
                               <span>{formatModelDisplayName(modelStatus.activeModel)}</span>
                               {modelStatus.activeModel === modelStatus.primaryModel && (
-                                <span className="text-[9px] uppercase tracking-wider font-extrabold px-1.5 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded border border-blue-200/60 dark:border-blue-800">
+                                <span className="rounded border border-blue-200/60 bg-blue-100 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-blue-700 uppercase dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
                                   Flagship
                                 </span>
                               )}
                               {modelStatus.isFrontierSelection && (
-                                <span className="text-[9px] uppercase tracking-wider font-extrabold px-1.5 py-0.5 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded border border-purple-200/60 dark:border-purple-800">
+                                <span className="rounded border border-purple-200/60 bg-purple-100 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-purple-700 uppercase dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
                                   Frontier Tier
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                            <div className="mt-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
                               {modelStatus.activeModel}
                             </div>
                           </div>
 
                           {/* Choose Primary Model Card */}
-                          <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/60 rounded-xl border border-slate-200/90 dark:border-slate-700/80">
-                            <div className="flex items-center justify-between mb-1.5">
-                              <label htmlFor="model-select-dropdown" className="text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 flex items-center gap-1">
+                          <div className="rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-800/60">
+                            <div className="mb-1.5 flex items-center justify-between">
+                              <label
+                                htmlFor="model-select-dropdown"
+                                className="flex items-center gap-1 text-[10px] font-bold tracking-wider text-slate-700 uppercase dark:text-slate-300"
+                              >
                                 <Sparkles className="h-3 w-3 text-blue-600 dark:text-blue-400" />
                                 Prioritize Model
                               </label>
-                              {(modelStatus.isCustomSelection || modelStatus.isFrontierSelection || modelStatus.activeModel !== modelStatus.primaryModel) && (
+                              {(modelStatus.isCustomSelection ||
+                                modelStatus.isFrontierSelection ||
+                                modelStatus.activeModel !== modelStatus.primaryModel) && (
                                 <button
                                   type="button"
                                   onClick={handleResetModelCascade}
-                                  className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 cursor-pointer transition-colors"
+                                  className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
                                   title="Reset to default Gemini 4 Hydrogen cascade"
                                 >
                                   <RotateCcw className="h-2.5 w-2.5" />
@@ -1871,67 +2013,92 @@ export default function App() {
                                 id="model-select-dropdown"
                                 value={modelStatus.activeModel}
                                 onChange={(e) => handleSelectModel(e.target.value)}
-                                className="w-full pl-2.5 pr-8 py-2 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-hidden focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 cursor-pointer appearance-none shadow-xs"
+                                className="w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white py-2 pr-8 pl-2.5 text-xs font-semibold text-slate-800 shadow-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                               >
                                 {ALL_TRANSCRIPTION_MODELS.map((m) => {
                                   const isFrontier = FRONTIER_MODELS.includes(m);
                                   const isPrimary = m === modelStatus.primaryModel;
                                   return (
-                                    <option key={m} value={m} className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
-                                      {formatModelDisplayName(m)} {isPrimary ? "★ (Flagship Default)" : isFrontier ? "⚡ (Frontier Model - Paid Tier)" : ""}
+                                    <option
+                                      key={m}
+                                      value={m}
+                                      className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
+                                    >
+                                      {formatModelDisplayName(m)}{" "}
+                                      {isPrimary
+                                        ? "★ (Flagship Default)"
+                                        : isFrontier
+                                          ? "⚡ (Frontier Model - Paid Tier)"
+                                          : ""}
                                     </option>
                                   );
                                 })}
                               </select>
-                              <ChevronDown className="h-3.5 w-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                             </div>
-                            <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-1.5 leading-normal">
-                              Prioritizes this model first. If high demand or rate limits occur, ScribeNode cascades down the sequence.
+                            <p className="mt-1.5 text-[10px] leading-normal text-slate-500 dark:text-slate-400">
+                              Prioritizes this model first. If high demand or rate limits occur,
+                              ScribeNode cascades down the sequence.
                             </p>
                           </div>
 
                           {/* Notice / Reason banner if applicable */}
                           {modelStatus.lastFallbackReason && (
-                            <div className={`p-2.5 rounded-xl text-[11px] flex items-start gap-2 border ${
-                              modelStatus.status === "degraded"
-                                ? "bg-red-50/90 dark:bg-red-950/40 border-red-200 dark:border-red-900/60 text-red-900 dark:text-red-300"
-                                : modelStatus.isFrontierSelection
-                                  ? "bg-purple-50/90 dark:bg-purple-950/40 border-purple-200 dark:border-purple-900/60 text-purple-900 dark:text-purple-300"
-                                  : modelStatus.isCustomSelection
-                                    ? "bg-indigo-50/90 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-900/60 text-indigo-900 dark:text-indigo-300"
-                                    : "bg-amber-50/90 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/60 text-amber-900 dark:text-amber-300"
-                            }`}>
-                              <AlertCircle className={`h-3.5 w-3.5 shrink-0 mt-0.5 ${
-                                modelStatus.status === "degraded" ? "text-red-600 dark:text-red-400" : modelStatus.isFrontierSelection ? "text-purple-600 dark:text-purple-400" : modelStatus.isCustomSelection ? "text-indigo-600 dark:text-indigo-400" : "text-amber-600 dark:text-amber-400"
-                              }`} />
-                              <div className="leading-snug min-w-0">
-                                <div className="font-bold text-[11px]">
-                                  {modelStatus.status === "degraded" ? "High Demand Notice" : modelStatus.isFrontierSelection ? "Frontier Priority Active" : modelStatus.isCustomSelection ? "Custom Priority Active" : "Failover Status"}
+                            <div
+                              className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${
+                                modelStatus.status === "degraded"
+                                  ? "border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                                  : modelStatus.isFrontierSelection
+                                    ? "border-purple-200 bg-purple-50/90 text-purple-900 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300"
+                                    : modelStatus.isCustomSelection
+                                      ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                                      : "border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+                              }`}
+                            >
+                              <AlertCircle
+                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                                  modelStatus.status === "degraded"
+                                    ? "text-red-600 dark:text-red-400"
+                                    : modelStatus.isFrontierSelection
+                                      ? "text-purple-600 dark:text-purple-400"
+                                      : modelStatus.isCustomSelection
+                                        ? "text-indigo-600 dark:text-indigo-400"
+                                        : "text-amber-600 dark:text-amber-400"
+                                }`}
+                              />
+                              <div className="min-w-0 leading-snug">
+                                <div className="text-[11px] font-bold">
+                                  {modelStatus.status === "degraded"
+                                    ? "High Demand Notice"
+                                    : modelStatus.isFrontierSelection
+                                      ? "Frontier Priority Active"
+                                      : modelStatus.isCustomSelection
+                                        ? "Custom Priority Active"
+                                        : "Failover Status"}
                                 </div>
-                                <div className="text-[10px] mt-0.5 text-slate-700 dark:text-slate-300">
+                                <div className="mt-0.5 text-[10px] text-slate-700 dark:text-slate-300">
                                   {modelStatus.lastFallbackReason}
                                 </div>
                               </div>
                             </div>
                           )}
 
-
                           {/* Footer Links in Left Column on Desktop */}
-                          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                          <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
                             <button
                               type="button"
                               onClick={() => {
                                 setShowModelPopover(false);
                                 openApiSetupGuide();
                               }}
-                              className="text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1.5 cursor-pointer hover:underline"
+                              className="flex cursor-pointer items-center gap-1.5 font-bold text-blue-600 hover:text-blue-700 hover:underline"
                             >
                               <Key className="h-3.5 w-3.5 text-blue-500" /> API & Cloud Setup
                             </button>
                             <button
                               type="button"
                               onClick={() => fetchModelStatus({ refresh: true })}
-                              className="text-slate-500 hover:text-slate-700 font-medium flex items-center gap-1 cursor-pointer hover:underline"
+                              className="flex cursor-pointer items-center gap-1 font-medium text-slate-500 hover:text-slate-700 hover:underline"
                             >
                               <RotateCcw className="h-3 w-3" /> Refresh
                             </button>
@@ -1939,33 +2106,35 @@ export default function App() {
                         </div>
 
                         {/* Right Column: Full Fallback Execution Sequence (md:col-span-7) */}
-                        <div className="md:col-span-7 md:border-l md:border-slate-100 md:dark:border-slate-800 md:pl-5 flex flex-col">
-                          <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
+                        <div className="flex flex-col md:col-span-7 md:border-l md:border-slate-100 md:pl-5 md:dark:border-slate-800">
+                          <div className="mb-2 flex items-center justify-between border-b border-slate-100 pb-2 dark:border-slate-800">
                             <div className="flex items-center gap-1.5">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                              <span className="text-[11px] font-bold tracking-wider text-slate-700 uppercase dark:text-slate-300">
                                 Fallback Cascade Sequence
                               </span>
-                              {(modelStatus.isCustomSelection || modelStatus.activeModel !== modelStatus.primaryModel) ? (
-                                <span className="text-[8px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 font-extrabold px-1.5 py-0.5 rounded uppercase tracking-wide border border-indigo-200/60 dark:border-indigo-800">
+                              {modelStatus.isCustomSelection ||
+                              modelStatus.activeModel !== modelStatus.primaryModel ? (
+                                <span className="rounded border border-indigo-200/60 bg-indigo-100 px-1.5 py-0.5 text-[8px] font-extrabold tracking-wide text-indigo-700 uppercase dark:border-indigo-800 dark:bg-indigo-950 dark:text-indigo-300">
                                   Custom Order
                                 </span>
                               ) : (
-                                <span className="text-[8px] bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold px-1.5 py-0.5 rounded uppercase tracking-wide border border-slate-200/60 dark:border-slate-700">
+                                <span className="rounded border border-slate-200/60 bg-slate-100 px-1.5 py-0.5 text-[8px] font-bold tracking-wide text-slate-600 uppercase dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                                   Default Order
                                 </span>
                               )}
                             </div>
-                            {(modelStatus.isCustomSelection || modelStatus.activeModel !== modelStatus.primaryModel) ? (
+                            {modelStatus.isCustomSelection ||
+                            modelStatus.activeModel !== modelStatus.primaryModel ? (
                               <button
                                 type="button"
                                 onClick={handleResetModelCascade}
-                                className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 flex items-center gap-1 cursor-pointer hover:underline"
+                                className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
                                 title="Reset cascade to standard Gemini 4 Hydrogen hierarchy"
                               >
                                 <RotateCcw className="h-2.5 w-2.5" /> Reset Cascade
                               </button>
                             ) : (
-                              <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal">
+                              <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
                                 auto failover
                               </span>
                             )}
@@ -1981,54 +2150,65 @@ export default function App() {
                                 <div
                                   key={m}
                                   onClick={() => !isActive && handleSelectModel(m)}
-                                  title={isActive ? "Active primary model" : `Click to prioritize ${formatModelDisplayName(m)}`}
-                                  className={`px-3 py-1.5 rounded-lg border text-[11px] transition-all cursor-pointer ${
+                                  title={
                                     isActive
-                                      ? "bg-blue-50/90 dark:bg-blue-950/80 border-blue-200 dark:border-blue-800 text-blue-900 dark:text-blue-200 font-bold shadow-2xs"
+                                      ? "Active primary model"
+                                      : `Click to prioritize ${formatModelDisplayName(m)}`
+                                  }
+                                  className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[11px] transition-all ${
+                                    isActive
+                                      ? "border-blue-200 bg-blue-50/90 font-bold text-blue-900 shadow-2xs dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-200"
                                       : modelError
-                                        ? "bg-amber-50/40 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-slate-700 dark:text-slate-300 hover:bg-amber-50/70 dark:hover:bg-amber-900/40"
-                                        : "bg-slate-50/50 dark:bg-slate-800/50 border-slate-200/70 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-blue-50/50 dark:hover:bg-blue-950/40 hover:border-blue-200 dark:hover:border-blue-800"
+                                        ? "border-amber-200 bg-amber-50/40 text-slate-700 hover:bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/40 dark:text-slate-300 dark:hover:bg-amber-900/40"
+                                        : "border-slate-200/70 bg-slate-50/50 text-slate-700 hover:border-blue-200 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300 dark:hover:border-blue-800 dark:hover:bg-blue-950/40"
                                   }`}
                                 >
                                   <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2 truncate pr-2">
-                                      <span className={`font-mono text-[10px] w-4 shrink-0 font-semibold ${
-                                        isActive ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"
-                                      }`}>
+                                      <span
+                                        className={`w-4 shrink-0 font-mono text-[10px] font-semibold ${
+                                          isActive
+                                            ? "text-blue-600 dark:text-blue-400"
+                                            : "text-slate-400 dark:text-slate-500"
+                                        }`}
+                                      >
                                         #{idx + 1}
                                       </span>
-                                      <span className="truncate font-semibold">{formatModelDisplayName(m)}</span>
+                                      <span className="truncate font-semibold">
+                                        {formatModelDisplayName(m)}
+                                      </span>
                                       {isPrimary && (
-                                        <span className="text-[8px] uppercase tracking-wider font-extrabold px-1.5 py-0.2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded shrink-0 border border-blue-200/60 dark:border-blue-800">
+                                        <span className="py-0.2 shrink-0 rounded border border-blue-200/60 bg-blue-100 px-1.5 text-[8px] font-extrabold tracking-wider text-blue-700 uppercase dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
                                           Flagship
                                         </span>
                                       )}
                                       {m === "gemini-4-argon" && (
-                                        <span className="text-[8px] uppercase tracking-wider font-extrabold px-1.5 py-0.2 bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded shrink-0 border border-purple-200/60 dark:border-purple-800">
+                                        <span className="py-0.2 shrink-0 rounded border border-purple-200/60 bg-purple-100 px-1.5 text-[8px] font-extrabold tracking-wider text-purple-700 uppercase dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
                                           Frontier
                                         </span>
                                       )}
                                     </div>
-                                    <div className="flex items-center gap-1.5 shrink-0">
+                                    <div className="flex shrink-0 items-center gap-1.5">
                                       {modelError && (
-                                        <span className="px-1.5 py-0.5 rounded text-[8px] font-bold uppercase tracking-tight bg-amber-100/90 dark:bg-amber-950 text-amber-800 dark:text-amber-300 border border-amber-300/80 dark:border-amber-800">
+                                        <span className="rounded border border-amber-300/80 bg-amber-100/90 px-1.5 py-0.5 text-[8px] font-bold tracking-tight text-amber-800 uppercase dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300">
                                           {modelError.shortBadge}
                                         </span>
                                       )}
                                       {isActive ? (
-                                        <span className="flex items-center gap-1 text-[10px] text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">
-                                          <CheckCircle2 className="h-3 w-3 text-emerald-500 dark:text-emerald-400" /> Active #1
+                                        <span className="flex items-center gap-1 text-[10px] font-bold whitespace-nowrap text-emerald-600 dark:text-emerald-400">
+                                          <CheckCircle2 className="h-3 w-3 text-emerald-500 dark:text-emerald-400" />{" "}
+                                          Active #1
                                         </span>
                                       ) : (
-                                        <span className="text-[10px] text-slate-400 dark:text-slate-500 font-medium hover:text-blue-600 dark:hover:text-blue-400 transition-colors whitespace-nowrap">
+                                        <span className="text-[10px] font-medium whitespace-nowrap text-slate-400 transition-colors hover:text-blue-600 dark:text-slate-500 dark:hover:text-blue-400">
                                           Prioritize ↗
                                         </span>
                                       )}
                                     </div>
                                   </div>
                                   {modelError && (
-                                    <div className="mt-1 pl-6 text-[10px] text-amber-800 font-normal leading-snug flex items-center gap-1">
-                                      <AlertCircle className="h-3 w-3 text-amber-600 shrink-0" />
+                                    <div className="mt-1 flex items-center gap-1 pl-6 text-[10px] leading-snug font-normal text-amber-800">
+                                      <AlertCircle className="h-3 w-3 shrink-0 text-amber-600" />
                                       <span>{modelError.friendlyMessage}</span>
                                     </div>
                                   )}
@@ -2037,7 +2217,6 @@ export default function App() {
                             })}
                           </div>
                         </div>
-
                       </div>
                     </motion.div>
                   </>
@@ -2052,20 +2231,20 @@ export default function App() {
             />
 
             {job?.status === "completed" && (
-              <button 
+              <button
                 type="button"
                 onClick={handleReset}
-                className={`px-2 xs:px-2.5 sm:px-3 ${HEADER_CONTROL_TOKENS.height} bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700/80 ${HEADER_CONTROL_TOKENS.radius} text-xs font-bold transition-colors flex items-center gap-1 cursor-pointer shrink-0 ${HEADER_CONTROL_TOKENS.shadow} focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500`}
+                className={`xs:px-2.5 px-2 sm:px-3 ${HEADER_CONTROL_TOKENS.height} border border-slate-200/80 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${HEADER_CONTROL_TOKENS.radius} flex shrink-0 cursor-pointer items-center gap-1 text-xs font-bold transition-colors ${HEADER_CONTROL_TOKENS.shadow} focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden`}
               >
                 <RotateCcw className="h-3 w-3 shrink-0" />
                 <span className="hidden sm:inline">Back to List</span>
                 <span className="sm:hidden">List</span>
               </button>
             )}
-            <button 
+            <button
               type="button"
               onClick={handleReset}
-              className={`px-2 xs:px-2.5 sm:px-3 ${HEADER_CONTROL_TOKENS.height} bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 hover:border-blue-700 ${HEADER_CONTROL_TOKENS.radius} text-xs font-bold ${HEADER_CONTROL_TOKENS.shadow} transition-colors flex items-center gap-1 cursor-pointer shrink-0 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500`}
+              className={`xs:px-2.5 px-2 sm:px-3 ${HEADER_CONTROL_TOKENS.height} border border-blue-600 bg-blue-600 text-white hover:border-blue-700 hover:bg-blue-700 ${HEADER_CONTROL_TOKENS.radius} text-xs font-bold ${HEADER_CONTROL_TOKENS.shadow} flex shrink-0 cursor-pointer items-center gap-1 transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden`}
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden sm:inline">New Transcription</span>
@@ -2075,33 +2254,36 @@ export default function App() {
         </header>
 
         {/* Mobile Contextual Page Title Sub-header Bar */}
-        <div className="sm:hidden px-3.5 py-2 bg-slate-100/90 dark:bg-slate-900/95 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between text-xs shrink-0 transition-colors shadow-2xs">
-          <div className="flex items-center gap-2 min-w-0 flex-1 mr-2">
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 bg-slate-100/90 px-3.5 py-2 text-xs shadow-2xs transition-colors sm:hidden dark:border-slate-800 dark:bg-slate-900/95">
+          <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
             {job?.status === "completed" ? (
               <>
-                <span className="p-1 rounded-md bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-400 shrink-0">
-                  <FileText className="w-3.5 h-3.5" />
+                <span className="shrink-0 rounded-md bg-blue-100 p-1 text-blue-700 dark:bg-blue-950 dark:text-blue-400">
+                  <FileText className="h-3.5 w-3.5" />
                 </span>
-                <div className="min-w-0 flex items-baseline gap-1.5 truncate">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-600 dark:text-blue-400 shrink-0">
+                <div className="flex min-w-0 items-baseline gap-1.5 truncate">
+                  <span className="shrink-0 text-[10px] font-extrabold tracking-wider text-blue-600 uppercase dark:text-blue-400">
                     Review:
                   </span>
-                  <span className="font-bold text-slate-900 dark:text-slate-100 truncate text-xs" title={job.filename}>
+                  <span
+                    className="truncate text-xs font-bold text-slate-900 dark:text-slate-100"
+                    title={job.filename}
+                  >
                     {job.filename}
                   </span>
                 </div>
               </>
             ) : (
               <>
-                <span className="p-1 rounded-md bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300 shrink-0">
-                  <Layers className="w-3.5 h-3.5" />
+                <span className="shrink-0 rounded-md bg-slate-200/80 p-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <Layers className="h-3.5 w-3.5" />
                 </span>
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="font-bold text-slate-900 dark:text-slate-100 text-xs">
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
                     Transcript Queue
                   </span>
-                  <span className="px-1.5 py-0.2 bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-full text-[10px] font-mono font-bold">
-                    {jobsList.length} {jobsList.length === 1 ? 'item' : 'items'}
+                  <span className="py-0.2 rounded-full bg-slate-200/90 px-1.5 font-mono text-[10px] font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    {jobsList.length} {jobsList.length === 1 ? "item" : "items"}
                   </span>
                 </div>
               </>
@@ -2112,29 +2294,24 @@ export default function App() {
             <button
               type="button"
               onClick={handleReset}
-              className="text-[10px] font-bold text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 flex items-center gap-1 shrink-0 cursor-pointer bg-white dark:bg-slate-800 px-2 py-1 rounded-md border border-slate-200/80 dark:border-slate-700 shadow-2xs"
+              className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[10px] font-bold text-blue-600 shadow-2xs hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-400 dark:hover:text-blue-300"
             >
               <span>Queue</span>
-              <ArrowRight className="w-2.5 h-2.5" />
+              <ArrowRight className="h-2.5 w-2.5" />
             </button>
           ) : (
-            <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium shrink-0">
-              {jobsList.filter(j => j.status === "completed").length} ready
+            <span className="shrink-0 text-[10px] font-medium text-slate-500 dark:text-slate-400">
+              {jobsList.filter((j) => j.status === "completed").length} ready
             </span>
           )}
         </div>
 
         {/* PWA Offline & Install Notification Banner */}
-        <PwaBanner
-          isInstallable={isInstallable}
-          isOffline={isOffline}
-          onInstall={promptInstall}
-        />
+        <PwaBanner isInstallable={isInstallable} isOffline={isOffline} onInstall={promptInstall} />
 
         {/* Content Body */}
-        <div className="flex-1 p-3 sm:p-6 overflow-hidden">
+        <div className="flex-1 overflow-hidden p-3 sm:p-6">
           <AnimatePresence mode="wait">
-            
             {/* VIEW COMPLETED TRANSCRIPT WORKSPACE */}
             {job && job.status === "completed" && job.transcript ? (
               <motion.div
@@ -2143,17 +2320,17 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
-                className="flex flex-col lg:grid lg:grid-cols-12 gap-3 sm:gap-6 h-full overflow-hidden"
+                className="flex h-full flex-col gap-3 overflow-hidden sm:gap-6 lg:grid lg:grid-cols-12"
               >
                 {/* Mobile Segmented Switcher for Transcript vs Insights Hub */}
-                <div className="lg:hidden flex rounded-xl bg-slate-200/80 dark:bg-slate-800 p-1 shrink-0 shadow-inner border border-transparent dark:border-slate-700/80">
+                <div className="flex shrink-0 rounded-xl border border-transparent bg-slate-200/80 p-1 shadow-inner lg:hidden dark:border-slate-700/80 dark:bg-slate-800">
                   <button
                     type="button"
                     onClick={() => setMobileWorkspaceTab("transcript")}
-                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileWorkspaceTab === "transcript"
-                        ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm border border-slate-200/50 dark:border-slate-700"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                        ? "border border-slate-200/50 bg-white text-blue-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
                     <FileText className="h-3.5 w-3.5" />
@@ -2162,16 +2339,16 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setMobileWorkspaceTab("insights")}
-                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer relative ${
+                    className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileWorkspaceTab === "insights"
-                        ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm border border-slate-200/50 dark:border-slate-700"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                        ? "border border-slate-200/50 bg-white text-blue-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                     <span>AI Insights Hub</span>
                     {readyInsightsCount > 0 && (
-                      <span className="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-blue-600 text-white font-mono leading-none">
+                      <span className="rounded-full bg-blue-600 px-1.5 py-0.5 font-mono text-[9px] leading-none font-extrabold text-white">
                         {readyInsightsCount}/4
                       </span>
                     )}
@@ -2179,52 +2356,58 @@ export default function App() {
                 </div>
 
                 {/* Left side: Scrollable text + controls */}
-                <div className={`col-span-12 lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex-col h-full min-h-0 transition-colors ${
-                  mobileWorkspaceTab === "transcript" ? "flex" : "hidden lg:flex"
-                }`}>
-                  
+                <div
+                  className={`col-span-12 h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-colors lg:col-span-8 dark:border-slate-800 dark:bg-slate-900 ${
+                    mobileWorkspaceTab === "transcript" ? "flex" : "hidden lg:flex"
+                  }`}
+                >
                   {/* File Metadata & Actions Header */}
-                  <div className="p-3.5 sm:p-4 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex flex-col gap-3 shrink-0">
+                  <div className="flex shrink-0 flex-col gap-3 border-b border-slate-200 bg-slate-50 p-3.5 sm:p-4 dark:border-slate-800 dark:bg-slate-950/60">
                     {/* Tier 1: Document Details (Left) + Export / Copy Actions (Right) */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
                       <div className="min-w-0 flex-1 pr-2">
-                        <div className="text-[10px] font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1 flex items-center flex-wrap gap-1.5">
+                        <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold tracking-wider text-blue-600 uppercase dark:text-blue-400">
                           <span>ACTIVE TRANSCRIPT</span>
                           {job.sourceType === "rss" && (
-                            <span className="px-1.5 py-0.5 bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 rounded text-[9px] font-bold flex items-center gap-1 border border-amber-200 dark:border-amber-800">
+                            <span className="flex items-center gap-1 rounded border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
                               <Radio className="h-2.5 w-2.5" /> PODCAST RSS
                             </span>
                           )}
                           {job.sourceType === "url" && (
-                            <span className="px-1.5 py-0.5 bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-300 rounded text-[9px] font-bold flex items-center gap-1 border border-indigo-200 dark:border-indigo-800">
+                            <span className="flex items-center gap-1 rounded border border-indigo-200 bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-800 dark:border-indigo-800 dark:bg-indigo-950/70 dark:text-indigo-300">
                               <Globe className="h-2.5 w-2.5" /> AUDIO STREAM
                             </span>
                           )}
                           {job.modelUsed && (
-                            <span className="px-1.5 py-0.5 bg-slate-200/90 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded text-[9px] font-mono border border-slate-300/60 dark:border-slate-700 select-all font-semibold uppercase">
+                            <span className="rounded border border-slate-300/60 bg-slate-200/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-700 uppercase select-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                               {job.modelUsed}
                             </span>
                           )}
                           {job.duration && job.duration !== "--:--" && (
-                            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-mono font-medium">
+                            <span className="font-mono text-[10px] font-medium text-slate-400 dark:text-slate-500">
                               · {job.duration}
                             </span>
                           )}
                         </div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white truncate leading-snug" title={job.filename}>
+                        <div
+                          className="truncate text-sm leading-snug font-bold text-slate-900 dark:text-white"
+                          title={job.filename}
+                        >
                           {job.filename}
                         </div>
                       </div>
 
                       {/* Export & Copy Cluster */}
-                      <div className="flex items-center gap-1 bg-white dark:bg-slate-800/90 p-1 rounded-lg border border-slate-200 dark:border-slate-700 shadow-2xs shrink-0 self-start sm:self-auto">
+                      <div className="flex shrink-0 items-center gap-1 self-start rounded-lg border border-slate-200 bg-white p-1 shadow-2xs sm:self-auto dark:border-slate-700 dark:bg-slate-800/90">
                         <button
                           type="button"
-                          onClick={() => copyToClipboardWithFeedback(job.transcript || "", "transcript-top")}
-                          className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-all flex items-center gap-1.5 cursor-pointer ${
+                          onClick={() =>
+                            copyToClipboardWithFeedback(job.transcript || "", "transcript-top")
+                          }
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition-all ${
                             copiedSnippet === "transcript-top"
-                              ? "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-                              : "text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-700/60"
+                              ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : "text-slate-700 hover:bg-slate-50 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
                           }`}
                           title="Copy full transcript text to clipboard"
                         >
@@ -2240,11 +2423,11 @@ export default function App() {
                             </>
                           )}
                         </button>
-                        <span className="w-px h-3.5 bg-slate-200 dark:bg-slate-700" />
+                        <span className="h-3.5 w-px bg-slate-200 dark:bg-slate-700" />
                         <button
                           type="button"
                           onClick={() => downloadFile(job.transcript || "", "txt", "transcript")}
-                          className="px-2 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 rounded-md transition-all flex items-center gap-1 cursor-pointer"
+                          className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-50 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
                           title="Download plain text (.txt)"
                         >
                           <Download className="h-3 w-3 text-slate-400" />
@@ -2253,7 +2436,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => downloadFile(job.transcript || "", "md", "transcript")}
-                          className="px-2 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-700/60 rounded-md transition-all flex items-center gap-1 cursor-pointer"
+                          className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-50 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
                           title="Download formatted Markdown (.md)"
                         >
                           <Download className="h-3 w-3 text-slate-400" />
@@ -2263,21 +2446,23 @@ export default function App() {
                     </div>
 
                     {/* Tier 2: Studio Tools (Left) + Clean Re-Run Controller (Right) */}
-                    <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2.5 border-t border-slate-200/70 dark:border-slate-800">
+                    <div className="flex flex-col justify-between gap-2.5 border-t border-slate-200/70 pt-2.5 lg:flex-row lg:items-center dark:border-slate-800">
                       {/* Left Side: Studio & Editing Tools */}
                       <div className="flex flex-wrap items-center gap-1.5">
                         {/* Quick Edit Toggle */}
                         <button
                           type="button"
-                          onClick={() => setIsEditingTranscript(prev => !prev)}
-                          className={`px-3 py-1.5 text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer border ${
+                          onClick={() => setIsEditingTranscript((prev) => !prev)}
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-all ${
                             isEditingTranscript
-                              ? "bg-amber-50 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 ring-1 ring-amber-400/40"
-                              : "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                              ? "border-amber-300 bg-amber-50 text-amber-800 ring-1 ring-amber-400/40 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-300"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/60"
                           }`}
                           title="Edit transcript text manually"
                         >
-                          <Edit3 className={`h-3.5 w-3.5 ${isEditingTranscript ? "text-amber-600 dark:text-amber-400" : "text-amber-500"}`} />
+                          <Edit3
+                            className={`h-3.5 w-3.5 ${isEditingTranscript ? "text-amber-600 dark:text-amber-400" : "text-amber-500"}`}
+                          />
                           <span>{isEditingTranscript ? "Close Editor" : "Quick Edit"}</span>
                         </button>
 
@@ -2286,12 +2471,12 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowRenameModal(true)}
-                            className="px-3 py-1.5 text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer border bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 hover:text-blue-700 dark:hover:text-blue-400"
+                            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
                             title="Rename speakers across the entire transcript"
                           >
                             <Users className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
                             <span>Rename Speaker</span>
-                            <span className="ml-0.5 px-1.5 py-0.2 bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200/60 dark:border-blue-800 rounded text-[10px] font-mono font-bold">
+                            <span className="py-0.2 ml-0.5 rounded border border-blue-200/60 bg-blue-50 px-1.5 font-mono text-[10px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
                               {detectedSpeakers.length}
                             </span>
                           </button>
@@ -2300,33 +2485,35 @@ export default function App() {
                         {/* Audio Player Toggle */}
                         <button
                           type="button"
-                          onClick={() => setShowAudioPlayer(prev => !prev)}
-                          className={`px-3 py-1.5 text-xs font-bold rounded-lg shadow-2xs transition-all flex items-center gap-1.5 cursor-pointer border ${
+                          onClick={() => setShowAudioPlayer((prev) => !prev)}
+                          className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-all ${
                             showAudioPlayer
-                              ? "bg-slate-900 text-white border-slate-900 dark:bg-blue-600 dark:border-blue-600 dark:text-white"
-                              : "bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600"
+                              ? "border-slate-900 bg-slate-900 text-white dark:border-blue-600 dark:bg-blue-600 dark:text-white"
+                              : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/60"
                           }`}
                           title="Toggle Synced Audio Player"
                         >
-                          <Headphones className={`h-3.5 w-3.5 ${showAudioPlayer ? "text-blue-400 dark:text-blue-200" : "text-blue-600 dark:text-blue-400"}`} />
+                          <Headphones
+                            className={`h-3.5 w-3.5 ${showAudioPlayer ? "text-blue-400 dark:text-blue-200" : "text-blue-600 dark:text-blue-400"}`}
+                          />
                           <span>{showAudioPlayer ? "Hide Audio" : "Audio Player"}</span>
                           {isAudioPlaying && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping ml-0.5" />
+                            <span className="ml-0.5 h-1.5 w-1.5 animate-ping rounded-full bg-emerald-400" />
                           )}
                         </button>
                       </div>
 
                       {/* Right Side: Re-run Segmented Preset Controller */}
-                      <div className="flex items-center gap-1.5 self-start lg:self-auto flex-wrap sm:flex-nowrap">
-                        <span className="text-[10px] font-extrabold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 self-start sm:flex-nowrap lg:self-auto">
+                        <span className="flex shrink-0 items-center gap-1 text-[10px] font-extrabold tracking-wider text-slate-500 uppercase dark:text-slate-400">
                           <RotateCcw className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                           <span>Re-run:</span>
                         </span>
-                        <div className="inline-flex p-0.5 bg-slate-200/80 dark:bg-slate-800 rounded-lg border border-slate-300/60 dark:border-slate-700/80 shadow-2xs">
+                        <div className="inline-flex rounded-lg border border-slate-300/60 bg-slate-200/80 p-0.5 shadow-2xs dark:border-slate-700/80 dark:bg-slate-800">
                           <button
                             type="button"
                             onClick={() => handleRetranscribe(job.id, "clean")}
-                            className="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/70 cursor-pointer"
+                            className="cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-white/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white"
                             title="Re-run as Clean (No timestamps/speakers)"
                           >
                             Clean
@@ -2334,7 +2521,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleRetranscribe(job.id, "timestamped")}
-                            className="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/70 cursor-pointer"
+                            className="cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-white/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white"
                             title="Re-run with Timestamps"
                           >
                             Timestamps
@@ -2342,7 +2529,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleRetranscribe(job.id, "verbatim")}
-                            className="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/70 cursor-pointer"
+                            className="cursor-pointer rounded-md px-2.5 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-white/70 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700/70 dark:hover:text-white"
                             title="Re-run with Speakers"
                           >
                             Speakers
@@ -2350,7 +2537,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleRetranscribe(job.id, "combined")}
-                            className="px-2.5 py-1 text-[11px] font-bold rounded-md transition-all bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-2xs hover:bg-blue-50 dark:hover:bg-slate-800 cursor-pointer flex items-center gap-1 border border-slate-200/60 dark:border-slate-700"
+                            className="flex cursor-pointer items-center gap-1 rounded-md border border-slate-200/60 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-700 shadow-2xs transition-all hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400 dark:hover:bg-slate-800"
                             title="Re-run with Combined format (Timestamps + Speakers)"
                           >
                             <Sparkles className="h-2.5 w-2.5 text-amber-500" />
@@ -2364,7 +2551,7 @@ export default function App() {
                   {/* Synced Native Audio Player Component */}
                   <AnimatePresence>
                     {showAudioPlayer && (
-                      <div className="p-3 sm:p-4 bg-slate-950/95 border-b border-slate-800 shrink-0">
+                      <div className="shrink-0 border-b border-slate-800 bg-slate-950/95 p-3 sm:p-4">
                         <AudioPlayer
                           job={job}
                           currentTime={playbackCurrentTime}
@@ -2375,18 +2562,20 @@ export default function App() {
                             setPlaybackDuration(d);
                             if (job && (job.duration === "--:--" || !job.duration) && d > 0) {
                               const formatted = formatDuration(d);
-                              setJob(prev => prev ? { ...prev, duration: formatted } : prev);
+                              setJob((prev) => (prev ? { ...prev, duration: formatted } : prev));
                               fetch(`/api/jobs/${job.id}/duration`, {
                                 method: "PATCH",
                                 headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ duration: formatted })
-                              }).then(() => fetchJobsList()).catch(() => {});
+                                body: JSON.stringify({ duration: formatted }),
+                              })
+                                .then(() => fetchJobsList())
+                                .catch(() => {});
                             }
                           }}
                           onPlayStateChange={(playing) => setIsAudioPlaying(playing)}
                           onClose={() => setShowAudioPlayer(false)}
                           followTranscript={followTranscript}
-                          onToggleFollow={() => setFollowTranscript(prev => !prev)}
+                          onToggleFollow={() => setFollowTranscript((prev) => !prev)}
                           seekTargetTime={seekTargetTime}
                           onSeekHandled={() => setSeekTargetTime(null)}
                         />
@@ -2406,25 +2595,27 @@ export default function App() {
                   ) : (
                     <>
                       {/* Search bar wrapper */}
-                      <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-b border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+                      <div className="shrink-0 border-b border-slate-100 bg-white px-3 py-2.5 sm:px-4 sm:py-3 dark:border-slate-800 dark:bg-slate-900">
                         <div className="relative">
-                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
+                          <Search className="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
                           <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search words within transcription..."
-                            className="w-full bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg py-1.5 pl-9 pr-24 text-xs focus:ring-1 focus:ring-blue-500 outline-none placeholder-slate-400 dark:placeholder-slate-500 transition-all text-slate-800 dark:text-slate-100"
+                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-24 pl-9 text-xs text-slate-800 placeholder-slate-400 transition-all outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder-slate-500"
                           />
                           {searchQuery && (
-                            <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 bg-slate-100/90 dark:bg-slate-800/90 px-2 py-0.5 rounded-md border border-slate-200/50 dark:border-slate-700/50 shadow-sm">
-                              <span className="text-[9px] font-mono font-bold text-slate-500 dark:text-slate-400 select-none mr-1.5 shrink-0">
-                                {searchMatches.length > 0 ? `${activeMatchIndex + 1}/${searchMatches.length}` : '0/0'}
+                            <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 rounded-md border border-slate-200/50 bg-slate-100/90 px-2 py-0.5 shadow-sm dark:border-slate-700/50 dark:bg-slate-800/90">
+                              <span className="mr-1.5 shrink-0 font-mono text-[9px] font-bold text-slate-500 select-none dark:text-slate-400">
+                                {searchMatches.length > 0
+                                  ? `${activeMatchIndex + 1}/${searchMatches.length}`
+                                  : "0/0"}
                               </span>
                               <button
                                 onClick={handlePrevMatch}
                                 disabled={searchMatches.length === 0}
-                                className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed flex items-center justify-center focus-visible:ring-1 focus-visible:ring-blue-500"
+                                className="flex cursor-pointer items-center justify-center rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700 focus-visible:ring-1 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
                                 title="Previous Match"
                               >
                                 <ChevronUp className="h-3 w-3" />
@@ -2432,15 +2623,15 @@ export default function App() {
                               <button
                                 onClick={handleNextMatch}
                                 disabled={searchMatches.length === 0}
-                                className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 disabled:opacity-40 disabled:hover:bg-transparent cursor-pointer disabled:cursor-not-allowed flex items-center justify-center focus-visible:ring-1 focus-visible:ring-blue-500"
+                                className="flex cursor-pointer items-center justify-center rounded p-0.5 text-slate-500 hover:bg-slate-200 hover:text-slate-700 focus-visible:ring-1 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
                                 title="Next Match"
                               >
                                 <ChevronDown className="h-3 w-3" />
                               </button>
-                              <div className="h-2.5 w-[1px] bg-slate-300 dark:bg-slate-700 mx-0.5" />
+                              <div className="mx-0.5 h-2.5 w-[1px] bg-slate-300 dark:bg-slate-700" />
                               <button
                                 onClick={() => setSearchQuery("")}
-                                className="p-0.5 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 cursor-pointer flex items-center justify-center focus-visible:ring-1 focus-visible:ring-blue-500"
+                                className="flex cursor-pointer items-center justify-center rounded p-0.5 text-slate-400 hover:bg-slate-200 hover:text-slate-600 focus-visible:ring-1 focus-visible:ring-blue-500 dark:text-slate-500 dark:hover:bg-slate-700 dark:hover:text-slate-300"
                                 title="Clear search"
                               >
                                 <X className="h-3 w-3" />
@@ -2451,17 +2642,26 @@ export default function App() {
                       </div>
 
                       {/* Real Transcript text lines */}
-                      <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-white dark:bg-slate-900" id="transcript-scroll-area">
+                      <div
+                        className="flex-1 space-y-4 overflow-y-auto bg-white p-4 sm:p-5 dark:bg-slate-900"
+                        id="transcript-scroll-area"
+                      >
                         {(() => {
                           const title = inferPodcastTitle(job.filename, job.transcript);
                           const speakers = inferSpeakers(job.transcript);
                           return (
-                            <div className="pb-3 border-b border-slate-200/80 dark:border-slate-800 mb-3">
-                              <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight">{title}</h2>
+                            <div className="mb-3 border-b border-slate-200/80 pb-3 dark:border-slate-800">
+                              <h2 className="text-sm font-bold tracking-tight text-slate-900 sm:text-base dark:text-white">
+                                {title}
+                              </h2>
                               {speakers.length > 0 && (
-                                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-                                  <span className="font-bold text-slate-800 dark:text-slate-200">Hosts: </span>
-                                  <span className="italic text-slate-700 dark:text-slate-300">{speakers.join(", ")}</span>
+                                <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+                                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                                    Hosts:{" "}
+                                  </span>
+                                  <span className="text-slate-700 italic dark:text-slate-300">
+                                    {speakers.join(", ")}
+                                  </span>
                                 </p>
                               )}
                             </div>
@@ -2469,74 +2669,91 @@ export default function App() {
                         })()}
 
                         <div className="space-y-4">
-                          {stripExistingHeader(job.transcript).split("\n").map(p => p.trim()).filter(Boolean).map((p, idx) => {
-                            const isCurrentMatch = searchQuery.trim() && searchMatches[activeMatchIndex] === idx;
-                            const isActivePlaying = showAudioPlayer && activeSegmentIndex === idx;
-                            return (
-                              <div 
-                                key={idx} 
-                                id={`transcript-paragraph-${idx}`}
-                                className={`transition-all duration-300 px-2 py-1 rounded-lg ${
-                                  isCurrentMatch 
-                                    ? "bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 shadow-sm ring-1 ring-amber-300/30 scale-[1.01]" 
-                                    : isActivePlaying
-                                      ? "bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200/80 dark:border-blue-800/80 shadow-xs ring-1 ring-blue-300/30"
-                                      : "border border-transparent hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
-                                }`}
-                              >
-                                <HighlightedParagraph 
-                                  text={p} 
-                                  idx={idx} 
-                                  isActivePlaying={isActivePlaying} 
-                                  onTimestampClick={handleTimestampClick} 
-                                />
-                              </div>
-                            );
-                          })}
+                          {stripExistingHeader(job.transcript)
+                            .split("\n")
+                            .map((p) => p.trim())
+                            .filter(Boolean)
+                            .map((p, idx) => {
+                              const isCurrentMatch =
+                                searchQuery.trim() && searchMatches[activeMatchIndex] === idx;
+                              const isActivePlaying = showAudioPlayer && activeSegmentIndex === idx;
+                              return (
+                                <div
+                                  key={idx}
+                                  id={`transcript-paragraph-${idx}`}
+                                  className={`rounded-lg px-2 py-1 transition-all duration-300 ${
+                                    isCurrentMatch
+                                      ? "scale-[1.01] border border-amber-200 bg-amber-50 shadow-sm ring-1 ring-amber-300/30 dark:border-amber-800/80 dark:bg-amber-950/40"
+                                      : isActivePlaying
+                                        ? "border border-blue-200/80 bg-blue-50/80 shadow-xs ring-1 ring-blue-300/30 dark:border-blue-800/80 dark:bg-blue-950/40"
+                                        : "border border-transparent hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
+                                  }`}
+                                >
+                                  <HighlightedParagraph
+                                    text={p}
+                                    idx={idx}
+                                    isActivePlaying={isActivePlaying}
+                                    onTimestampClick={handleTimestampClick}
+                                  />
+                                </div>
+                              );
+                            })}
                         </div>
                       </div>
                     </>
                   )}
-
                 </div>
 
                 {/* Right side: Insights tabs */}
-                <div className={`col-span-12 lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex-col h-full min-h-0 ${
-                  mobileWorkspaceTab === "insights" ? "flex" : "hidden lg:flex"
-                }`}>
-                  
+                <div
+                  className={`col-span-12 h-full min-h-0 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm lg:col-span-4 dark:border-slate-800 dark:bg-slate-900 ${
+                    mobileWorkspaceTab === "insights" ? "flex" : "hidden lg:flex"
+                  }`}
+                >
                   {/* Insights hub header */}
-                  <div className="p-3 sm:p-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                  <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 p-3 sm:p-4 dark:border-slate-800 dark:bg-slate-900">
                     <div className="flex items-center gap-2">
                       <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-                      <h3 className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Post-Production Insights Hub</h3>
+                      <h3 className="text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-200">
+                        Post-Production Insights Hub
+                      </h3>
                     </div>
                     {readyInsightsCount > 0 && (
-                      <span className="px-2 py-0.5 text-[9px] font-bold rounded-full bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 font-mono">
+                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[9px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
                         {readyInsightsCount}/5 Ready
                       </span>
                     )}
                   </div>
 
                   {/* Tab list */}
-                  <div className="flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 overflow-x-auto">
-                    {(["summary", "key_takeaways", "chapters", "social_media", "deep_synthesis"] as AnalysisMode[]).map((tab) => (
+                  <div className="flex shrink-0 overflow-x-auto border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+                    {(
+                      [
+                        "summary",
+                        "key_takeaways",
+                        "chapters",
+                        "social_media",
+                        "deep_synthesis",
+                      ] as AnalysisMode[]
+                    ).map((tab) => (
                       <button
                         key={tab}
                         onClick={() => setActiveAnalysisTab(tab)}
-                        className={`flex-1 py-2.5 px-2 text-center text-[10px] font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-1 relative cursor-pointer border-b-2 whitespace-nowrap shrink-0 ${
-                          activeAnalysisTab === tab 
+                        className={`relative flex flex-1 shrink-0 cursor-pointer items-center justify-center gap-1 border-b-2 px-2 py-2.5 text-center text-[10px] font-bold tracking-wider whitespace-nowrap uppercase transition-all ${
+                          activeAnalysisTab === tab
                             ? tab === "deep_synthesis"
-                              ? "text-purple-700 dark:text-purple-400 font-extrabold border-purple-600 dark:border-purple-500 bg-purple-50/20 dark:bg-purple-950/20"
-                              : "text-blue-700 dark:text-blue-400 font-extrabold border-blue-600 dark:border-blue-500 bg-blue-50/20 dark:bg-blue-950/20" 
-                            : "text-slate-500 dark:text-slate-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-slate-50/50 dark:hover:bg-slate-800/50 border-transparent"
+                              ? "border-purple-600 bg-purple-50/20 font-extrabold text-purple-700 dark:border-purple-500 dark:bg-purple-950/20 dark:text-purple-400"
+                              : "border-blue-600 bg-blue-50/20 font-extrabold text-blue-700 dark:border-blue-500 dark:bg-blue-950/20 dark:text-blue-400"
+                            : "border-transparent text-slate-500 hover:bg-slate-50/50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-slate-800/50 dark:hover:text-blue-300"
                         }`}
                       >
                         {tab === "summary" && <FileText className="h-3 w-3" />}
                         {tab === "key_takeaways" && <CheckCircle2 className="h-3 w-3" />}
                         {tab === "chapters" && <Clock className="h-3 w-3" />}
                         {tab === "social_media" && <Share2 className="h-3 w-3" />}
-                        {tab === "deep_synthesis" && <Sparkles className="h-3 w-3 text-purple-600 dark:text-purple-400" />}
+                        {tab === "deep_synthesis" && (
+                          <Sparkles className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                        )}
                         <span>
                           {tab === "summary" && "Summary"}
                           {tab === "key_takeaways" && "Takeaways"}
@@ -2545,14 +2762,19 @@ export default function App() {
                           {tab === "deep_synthesis" && "Frontier"}
                         </span>
                         {tab === "deep_synthesis" && (
-                          <span className="hidden sm:inline-block px-1 py-0.2 text-[7px] font-extrabold uppercase bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 rounded border border-purple-200/60 dark:border-purple-800">
+                          <span className="py-0.2 hidden rounded border border-purple-200/60 bg-purple-100 px-1 text-[7px] font-extrabold text-purple-700 uppercase sm:inline-block dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
                             Argon
                           </span>
                         )}
                         {job && (job[tab] || analysisResults[tab]) ? (
-                          <span className={`w-1.5 h-1.5 rounded-full ${tab === "deep_synthesis" ? "bg-purple-600" : "bg-blue-600"} ml-0.5`} />
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${tab === "deep_synthesis" ? "bg-purple-600" : "bg-blue-600"} ml-0.5`}
+                          />
                         ) : analysisErrors[tab] ? (
-                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 ml-0.5" title="Generation notice" />
+                          <span
+                            className="ml-0.5 h-1.5 w-1.5 rounded-full bg-amber-500"
+                            title="Generation notice"
+                          />
                         ) : null}
                       </button>
                     ))}
@@ -2560,33 +2782,49 @@ export default function App() {
 
                   {/* Sticky Assets Actions Row */}
                   {analysisResults[activeAnalysisTab] && !loadingAnalysis[activeAnalysisTab] && (
-                    <div className="bg-slate-50 dark:bg-slate-900/90 border-b border-slate-200/80 dark:border-slate-800 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-1.5 shrink-0 select-none">
-                      <span className="text-[9px] font-extrabold uppercase text-slate-500 dark:text-slate-400 tracking-wider">Asset Actions:</span>
+                    <div className="flex shrink-0 flex-wrap items-center justify-between gap-1.5 border-b border-slate-200/80 bg-slate-50 px-3 py-2 select-none sm:px-4 dark:border-slate-800 dark:bg-slate-900/90">
+                      <span className="text-[9px] font-extrabold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+                        Asset Actions:
+                      </span>
                       <div className="flex items-center gap-1.5">
                         <button
                           onClick={() => generateAnalysis(activeAnalysisTab)}
-                          className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9px] font-bold rounded shadow-sm border border-slate-200/60 dark:border-slate-700 cursor-pointer transition-colors flex items-center gap-1 focus-visible:ring-1 focus-visible:ring-blue-500"
+                          className="flex cursor-pointer items-center gap-1 rounded border border-slate-200/60 bg-white px-2 py-1 text-[9px] font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           title="Regenerate this insight"
                         >
-                          <RefreshCw className="h-2.5 w-2.5 text-slate-500 dark:text-slate-400" /> Regenerate
+                          <RefreshCw className="h-2.5 w-2.5 text-slate-500 dark:text-slate-400" />{" "}
+                          Regenerate
                         </button>
                         <button
                           onClick={() => copyToClipboard(analysisResults[activeAnalysisTab] || "")}
-                          className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9px] font-bold rounded shadow-sm border border-slate-200/60 dark:border-slate-700 cursor-pointer transition-colors flex items-center gap-1 focus-visible:ring-1 focus-visible:ring-blue-500"
+                          className="flex cursor-pointer items-center gap-1 rounded border border-slate-200/60 bg-white px-2 py-1 text-[9px] font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           title="Copy to Clipboard"
                         >
                           <Copy className="h-2.5 w-2.5 text-slate-500 dark:text-slate-400" /> Copy
                         </button>
                         <button
-                          onClick={() => downloadFile(analysisResults[activeAnalysisTab] || "", "txt", activeAnalysisTab)}
-                          className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9px] font-bold rounded shadow-sm border border-slate-200/60 dark:border-slate-700 cursor-pointer transition-colors flex items-center gap-1 focus-visible:ring-1 focus-visible:ring-blue-500"
+                          onClick={() =>
+                            downloadFile(
+                              analysisResults[activeAnalysisTab] || "",
+                              "txt",
+                              activeAnalysisTab
+                            )
+                          }
+                          className="flex cursor-pointer items-center gap-1 rounded border border-slate-200/60 bg-white px-2 py-1 text-[9px] font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           title="Download as TXT"
                         >
-                          <Download className="h-2.5 w-2.5 text-slate-500 dark:text-slate-400" /> TXT
+                          <Download className="h-2.5 w-2.5 text-slate-500 dark:text-slate-400" />{" "}
+                          TXT
                         </button>
                         <button
-                          onClick={() => downloadFile(analysisResults[activeAnalysisTab] || "", "md", activeAnalysisTab)}
-                          className="px-2 py-1 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[9px] font-bold rounded shadow-sm border border-slate-200/60 dark:border-slate-700 cursor-pointer transition-colors flex items-center gap-1 focus-visible:ring-1 focus-visible:ring-blue-500"
+                          onClick={() =>
+                            downloadFile(
+                              analysisResults[activeAnalysisTab] || "",
+                              "md",
+                              activeAnalysisTab
+                            )
+                          }
+                          className="flex cursor-pointer items-center gap-1 rounded border border-slate-200/60 bg-white px-2 py-1 text-[9px] font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                           title="Download as Markdown"
                         >
                           <Download className="h-2.5 w-2.5 text-slate-500 dark:text-slate-400" /> MD
@@ -2596,63 +2834,82 @@ export default function App() {
                   )}
 
                   {/* Insights scrolling output */}
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white dark:bg-slate-900 relative" id="insights-scroll-area">
+                  <div
+                    className="relative flex-1 overflow-y-auto bg-white p-4 sm:p-5 dark:bg-slate-900"
+                    id="insights-scroll-area"
+                  >
                     <AnimatePresence mode="wait">
-                      
                       {analysisResults[activeAnalysisTab] ? (
                         <motion.div
                           key={activeAnalysisTab}
                           initial={{ opacity: 0, y: 4 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -4 }}
-                          className="space-y-4 h-full flex flex-col"
+                          className="flex h-full flex-col space-y-4"
                         >
                           {activeAnalysisTab === "chapters" && analysisResults["chapters"] ? (
-                            <div className="space-y-1.5 flex-1">
+                            <div className="flex-1 space-y-1.5">
                               {analysisResults["chapters"].split("\n").map((line, lIdx) => {
                                 const cleanLine = line.trim();
                                 if (!cleanLine) return null;
                                 const tsMatch = cleanLine.match(/(\[?\d{1,2}:\d{2}(?::\d{2})?\]?)/);
                                 if (tsMatch) {
                                   const ts = tsMatch[1];
-                                  const rest = cleanLine.replace(ts, "").replace(/^[:\-–—\s]+/, "").trim();
+                                  const rest = cleanLine
+                                    .replace(ts, "")
+                                    .replace(/^[:\-–—\s]+/, "")
+                                    .trim();
                                   return (
-                                    <div 
+                                    <div
                                       key={lIdx}
-                                      className="flex items-start gap-2 p-1.5 sm:p-2 rounded-lg hover:bg-blue-50/50 dark:hover:bg-blue-950/40 border border-slate-100 dark:border-slate-800 hover:border-blue-200 dark:hover:border-blue-800 transition-colors group"
+                                      className="group flex items-start gap-2 rounded-lg border border-slate-100 p-1.5 transition-colors hover:border-blue-200 hover:bg-blue-50/50 sm:p-2 dark:border-slate-800 dark:hover:border-blue-800 dark:hover:bg-blue-950/40"
                                     >
                                       <button
                                         type="button"
                                         onClick={() => handleTimestampClick(ts)}
-                                        className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/80 hover:bg-blue-100 dark:hover:bg-blue-900 text-blue-700 dark:text-blue-300 font-mono text-[10px] font-bold rounded-md border border-blue-200/80 dark:border-blue-800 cursor-pointer flex items-center gap-1 shrink-0 transition-all hover:scale-105 select-none shadow-2xs focus-visible:ring-1 focus-visible:ring-blue-500"
+                                        className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-blue-200/80 bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-700 shadow-2xs transition-all select-none hover:scale-105 hover:bg-blue-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-300 dark:hover:bg-blue-900"
                                         title={`Play audio from ${ts}`}
                                       >
-                                        <Play className="h-2.5 w-2.5 fill-blue-600 dark:fill-blue-400 text-blue-600 dark:text-blue-400 opacity-70 group-hover:opacity-100" />
-                                        <span>{ts.replace(/[[\]]/g, '')}</span>
+                                        <Play className="h-2.5 w-2.5 fill-blue-600 text-blue-600 opacity-70 group-hover:opacity-100 dark:fill-blue-400 dark:text-blue-400" />
+                                        <span>{ts.replace(/[[\]]/g, "")}</span>
                                       </button>
-                                      <span className="text-xs text-slate-800 dark:text-slate-200 font-medium leading-relaxed">{rest}</span>
+                                      <span className="text-xs leading-relaxed font-medium text-slate-800 dark:text-slate-200">
+                                        {rest}
+                                      </span>
                                     </div>
                                   );
                                 }
-                                return <p key={lIdx} className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed font-sans">{cleanLine}</p>;
+                                return (
+                                  <p
+                                    key={lIdx}
+                                    className="font-sans text-xs leading-relaxed text-slate-700 dark:text-slate-300"
+                                  >
+                                    {cleanLine}
+                                  </p>
+                                );
                               })}
                             </div>
                           ) : (
-                            <div className="flex-1 flex flex-col space-y-2">
+                            <div className="flex flex-1 flex-col space-y-2">
                               {activeAnalysisTab === "deep_synthesis" && (
-                                <div className="flex items-center justify-between gap-2 p-2 bg-purple-50/80 dark:bg-purple-950/40 border border-purple-200/80 dark:border-purple-800/80 rounded-lg text-purple-900 dark:text-purple-300 text-[11px] select-none">
-                                  <div className="flex items-center gap-1.5 min-w-0">
-                                    <Sparkles className="h-3.5 w-3.5 text-purple-600 dark:text-purple-400 shrink-0" />
+                                <div className="flex items-center justify-between gap-2 rounded-lg border border-purple-200/80 bg-purple-50/80 p-2 text-[11px] text-purple-900 select-none dark:border-purple-800/80 dark:bg-purple-950/40 dark:text-purple-300">
+                                  <div className="flex min-w-0 items-center gap-1.5">
+                                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
                                     <span className="truncate">
-                                      Frontier Deep Synthesis · Model: <strong>{formatModelDisplayName(job?.deep_synthesis_model || "gemini-4-argon")}</strong>
+                                      Frontier Deep Synthesis · Model:{" "}
+                                      <strong>
+                                        {formatModelDisplayName(
+                                          job?.deep_synthesis_model || "gemini-4-argon"
+                                        )}
+                                      </strong>
                                     </span>
                                   </div>
-                                  <span className="px-1.5 py-0.5 text-[8px] font-bold uppercase rounded bg-purple-100 dark:bg-purple-900/60 text-purple-800 dark:text-purple-200 shrink-0 border border-purple-200/60 dark:border-purple-800">
+                                  <span className="shrink-0 rounded border border-purple-200/60 bg-purple-100 px-1.5 py-0.5 text-[8px] font-bold text-purple-800 uppercase dark:border-purple-800 dark:bg-purple-900/60 dark:text-purple-200">
                                     Frontier Tier
                                   </span>
                                 </div>
                               )}
-                              <div className="text-xs text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-wrap select-text font-sans flex-1">
+                              <div className="flex-1 font-sans text-xs leading-relaxed whitespace-pre-wrap text-slate-700 select-text dark:text-slate-300">
                                 {analysisResults[activeAnalysisTab]}
                               </div>
                             </div>
@@ -2664,22 +2921,24 @@ export default function App() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="h-full flex flex-col items-center justify-center py-12"
+                          className="flex h-full flex-col items-center justify-center py-12"
                         >
-                          <Sparkles className="h-6 w-6 text-blue-500 animate-spin mb-3" />
+                          <Sparkles className="mb-3 h-6 w-6 animate-spin text-blue-500" />
                           <div className="text-center">
-                            <p className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">Generating Assets</p>
-                            <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-1">
-                              {activeAnalysisTab === "deep_synthesis" 
-                                ? "Gemini 4 Argon is synthesizing deep logic and thematic nuances..." 
+                            <p className="text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-200">
+                              Generating Assets
+                            </p>
+                            <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
+                              {activeAnalysisTab === "deep_synthesis"
+                                ? "Gemini 4 Argon is synthesizing deep logic and thematic nuances..."
                                 : "Gemini is processing speech semantics..."}
                             </p>
                           </div>
-                          
-                          <div className="w-full space-y-2 mt-6">
-                            <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded w-full animate-pulse" />
-                            <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded w-5/6 animate-pulse" />
-                            <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded w-4/5 animate-pulse" />
+
+                          <div className="mt-6 w-full space-y-2">
+                            <div className="h-2 w-full animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                            <div className="h-2 w-5/6 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
+                            <div className="h-2 w-4/5 animate-pulse rounded bg-slate-100 dark:bg-slate-800" />
                           </div>
                         </motion.div>
                       ) : (
@@ -2688,32 +2947,39 @@ export default function App() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: 1 }}
                           exit={{ opacity: 0 }}
-                          className="h-full flex flex-col items-center justify-center text-center py-12 space-y-4"
+                          className="flex h-full flex-col items-center justify-center space-y-4 py-12 text-center"
                         >
                           {analysisErrors[activeAnalysisTab] ? (
-                            <div className="w-full max-w-md mx-auto p-4 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/80 text-left space-y-2.5 shadow-sm">
+                            <div className="mx-auto w-full max-w-md space-y-2.5 rounded-xl border border-amber-200 bg-amber-50/90 p-4 text-left shadow-sm dark:border-amber-800/80 dark:bg-amber-950/40">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex items-center gap-2">
-                                  <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200">Insight Generation Notice</p>
+                                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                                  <p className="text-xs font-bold text-amber-900 dark:text-amber-200">
+                                    Insight Generation Notice
+                                  </p>
                                 </div>
                                 <button
                                   type="button"
-                                  onClick={() => setAnalysisErrors(prev => ({ ...prev, [activeAnalysisTab]: null }))}
-                                  className="text-amber-500 dark:text-amber-400 hover:text-amber-700 dark:hover:text-amber-300 p-0.5 rounded cursor-pointer"
+                                  onClick={() =>
+                                    setAnalysisErrors((prev) => ({
+                                      ...prev,
+                                      [activeAnalysisTab]: null,
+                                    }))
+                                  }
+                                  className="cursor-pointer rounded p-0.5 text-amber-500 hover:text-amber-700 dark:text-amber-400 dark:hover:text-amber-300"
                                   title="Dismiss notice"
                                 >
                                   <X className="h-3.5 w-3.5" />
                                 </button>
                               </div>
-                              <p className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed font-sans">
+                              <p className="font-sans text-xs leading-relaxed text-amber-800 dark:text-amber-300">
                                 {analysisErrors[activeAnalysisTab]}
                               </p>
-                              <div className="pt-1 flex flex-wrap items-center gap-2">
+                              <div className="flex flex-wrap items-center gap-2 pt-1">
                                 <button
                                   type="button"
                                   onClick={() => generateAnalysis(activeAnalysisTab)}
-                                  className="bg-amber-600 hover:bg-amber-700 text-white font-bold text-[10px] uppercase tracking-wider py-1.5 px-3 rounded shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:ring-1 focus-visible:ring-amber-500"
+                                  className="flex cursor-pointer items-center gap-1.5 rounded bg-amber-600 px-3 py-1.5 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm transition-colors hover:bg-amber-700 focus-visible:ring-1 focus-visible:ring-amber-500"
                                 >
                                   <RefreshCw className="h-3 w-3" />
                                   Retry Generation
@@ -2722,7 +2988,7 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={handleResetModelCascade}
-                                    className="bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 font-bold text-[10px] uppercase tracking-wider py-1.5 px-3 rounded shadow-sm border border-slate-300 dark:border-slate-700 transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:ring-1 focus-visible:ring-blue-500"
+                                    className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-[10px] font-bold tracking-wider text-slate-700 uppercase shadow-sm transition-colors hover:bg-slate-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                                     title="Reset to flagship Gemini 4 Hydrogen cascade"
                                   >
                                     <RotateCcw className="h-3 w-3 text-blue-500" />
@@ -2731,8 +2997,13 @@ export default function App() {
                                 )}
                                 <button
                                   type="button"
-                                  onClick={() => setAnalysisErrors(prev => ({ ...prev, [activeAnalysisTab]: null }))}
-                                  className="text-[10px] text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200 font-medium px-2 py-1 cursor-pointer"
+                                  onClick={() =>
+                                    setAnalysisErrors((prev) => ({
+                                      ...prev,
+                                      [activeAnalysisTab]: null,
+                                    }))
+                                  }
+                                  className="cursor-pointer px-2 py-1 text-[10px] font-medium text-amber-700 hover:text-amber-900 dark:text-amber-400 dark:hover:text-amber-200"
                                 >
                                   Dismiss
                                 </button>
@@ -2740,27 +3011,37 @@ export default function App() {
                             </div>
                           ) : (
                             <>
-                              <div className={`w-10 h-10 ${activeAnalysisTab === "deep_synthesis" ? "bg-purple-50 dark:bg-purple-950/80 text-purple-600 dark:text-purple-400" : "bg-blue-50 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400"} rounded-full flex items-center justify-center`}>
+                              <div
+                                className={`h-10 w-10 ${activeAnalysisTab === "deep_synthesis" ? "bg-purple-50 text-purple-600 dark:bg-purple-950/80 dark:text-purple-400" : "bg-blue-50 text-blue-600 dark:bg-blue-950/80 dark:text-blue-400"} flex items-center justify-center rounded-full`}
+                              >
                                 <Sparkles className="h-5 w-5 animate-pulse" />
                               </div>
                               <div className="space-y-1">
-                                <p className="font-bold text-slate-700 dark:text-slate-200 text-xs uppercase tracking-wider">
+                                <p className="text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-200">
                                   {activeAnalysisTab === "summary" && "Executive Summary"}
                                   {activeAnalysisTab === "key_takeaways" && "Actionable Takeaways"}
                                   {activeAnalysisTab === "chapters" && "Episode Chapters"}
                                   {activeAnalysisTab === "social_media" && "Social Share Snippets"}
-                                  {activeAnalysisTab === "deep_synthesis" && "Frontier Deep Synthesis"}
+                                  {activeAnalysisTab === "deep_synthesis" &&
+                                    "Frontier Deep Synthesis"}
                                 </p>
-                                <p className="text-[10px] text-slate-400 dark:text-slate-500 max-w-xs mx-auto leading-relaxed">
-                                  {activeAnalysisTab === "summary" && "Extract a polished overview of the core discussion and themes discussed in this file."}
-                                  {activeAnalysisTab === "key_takeaways" && "Extract top lessons, valuable definitions, and ideas from the episode."}
-                                  {activeAnalysisTab === "chapters" && "Logically structure the episode into time-coded outlines."}
-                                  {activeAnalysisTab === "social_media" && "Generate short, concise listener sharing drafts for Facebook, Threads, Mastodon, or Bluesky."}
-                                  {activeAnalysisTab === "deep_synthesis" && "Perform high-reasoning synthesis of core theses, counter-arguments, non-obvious intersections, and strategic implications."}
+                                <p className="mx-auto max-w-xs text-[10px] leading-relaxed text-slate-400 dark:text-slate-500">
+                                  {activeAnalysisTab === "summary" &&
+                                    "Extract a polished overview of the core discussion and themes discussed in this file."}
+                                  {activeAnalysisTab === "key_takeaways" &&
+                                    "Extract top lessons, valuable definitions, and ideas from the episode."}
+                                  {activeAnalysisTab === "chapters" &&
+                                    "Logically structure the episode into time-coded outlines."}
+                                  {activeAnalysisTab === "social_media" &&
+                                    "Generate short, concise listener sharing drafts for Facebook, Threads, Mastodon, or Bluesky."}
+                                  {activeAnalysisTab === "deep_synthesis" &&
+                                    "Perform high-reasoning synthesis of core theses, counter-arguments, non-obvious intersections, and strategic implications."}
                                 </p>
                                 {activeAnalysisTab === "deep_synthesis" && (
-                                  <div className="text-[10px] text-purple-800 dark:text-purple-300 bg-purple-50 dark:bg-purple-950/40 p-2 rounded-lg border border-purple-200/80 dark:border-purple-800/80 max-w-xs mx-auto leading-relaxed text-left">
-                                    ⚡ <strong>Frontier Mode:</strong> Prioritizes Gemini 4 Argon with automatic failover to Gemini 4 Hydrogen if rate limits or billing constraints occur.
+                                  <div className="mx-auto max-w-xs rounded-lg border border-purple-200/80 bg-purple-50 p-2 text-left text-[10px] leading-relaxed text-purple-800 dark:border-purple-800/80 dark:bg-purple-950/40 dark:text-purple-300">
+                                    ⚡ <strong>Frontier Mode:</strong> Prioritizes Gemini 4 Argon
+                                    with automatic failover to Gemini 4 Hydrogen if rate limits or
+                                    billing constraints occur.
                                   </div>
                                 )}
                               </div>
@@ -2771,23 +3052,22 @@ export default function App() {
                                   activeAnalysisTab === "deep_synthesis"
                                     ? "bg-purple-600 hover:bg-purple-700"
                                     : "bg-blue-600 hover:bg-blue-700"
-                                } text-white font-bold text-[10px] uppercase tracking-wider py-2 px-4 rounded shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500`}
+                                } flex cursor-pointer items-center gap-1.5 rounded px-4 py-2 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-blue-500`}
                               >
                                 <Sparkles className="h-3.5 w-3.5" />
-                                {activeAnalysisTab === "deep_synthesis" ? "Generate with Gemini 4 Argon" : "Generate with Gemini"}
+                                {activeAnalysisTab === "deep_synthesis"
+                                  ? "Generate with Gemini 4 Argon"
+                                  : "Generate with Gemini"}
                               </button>
                             </>
                           )}
                         </motion.div>
                       )}
-
                     </AnimatePresence>
                   </div>
-
                 </div>
               </motion.div>
             ) : (
-              
               /* HIGH DENSITY QUEUE DASHBOARD GRID */
               <motion.div
                 key="workspace-dashboard"
@@ -2795,24 +3075,24 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
-                className="flex flex-col lg:grid lg:grid-cols-12 gap-4 sm:gap-6 h-full overflow-y-auto"
+                className="flex h-full flex-col gap-4 overflow-y-auto sm:gap-6 lg:grid lg:grid-cols-12"
                 id="dashboard-scroll-area"
               >
                 {/* Mobile Segmented Switcher for Dashboard Queue vs Preview */}
-                <div className="lg:hidden flex rounded-xl bg-slate-200/80 dark:bg-slate-800 p-1 shrink-0 shadow-inner">
+                <div className="flex shrink-0 rounded-xl bg-slate-200/80 p-1 shadow-inner lg:hidden dark:bg-slate-800">
                   <button
                     type="button"
                     onClick={() => setMobileDashboardTab("queue")}
-                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileDashboardTab === "queue"
-                        ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                        ? "bg-white text-blue-700 shadow-sm dark:bg-slate-900 dark:text-blue-400"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
                     <Upload className="h-3.5 w-3.5" />
                     <span>Upload & Queue</span>
                     {jobsList.length > 0 && (
-                      <span className="px-1.5 py-0.5 text-[9px] font-extrabold rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono leading-none">
+                      <span className="rounded-full bg-slate-200 px-1.5 py-0.5 font-mono text-[9px] leading-none font-extrabold text-slate-700 dark:bg-slate-700 dark:text-slate-300">
                         {jobsList.length}
                       </span>
                     )}
@@ -2820,35 +3100,34 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setMobileDashboardTab("preview")}
-                    className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileDashboardTab === "preview"
-                        ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm"
-                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                        ? "bg-white text-blue-700 shadow-sm dark:bg-slate-900 dark:text-blue-400"
+                        : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
                     <FileAudio className="h-3.5 w-3.5 text-blue-500" />
                     <span>Quick Preview</span>
-                    {previewJob && (
-                      <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                    )}
+                    {previewJob && <span className="h-2 w-2 rounded-full bg-emerald-500" />}
                   </button>
                 </div>
 
                 {/* Left Panel: Active Queue List OR Uploading Stream (col-span-8) */}
-                <div className={`col-span-12 lg:col-span-8 flex-col gap-4 sm:gap-6 ${
-                  mobileDashboardTab === "queue" ? "flex" : "hidden lg:flex"
-                }`}>
-                  
+                <div
+                  className={`col-span-12 flex-col gap-4 sm:gap-6 lg:col-span-8 ${
+                    mobileDashboardTab === "queue" ? "flex" : "hidden lg:flex"
+                  }`}
+                >
                   {/* Conditionally show ACTIVE RUNNING PROGRESS or UPLOAD CARD */}
                   {job && job.status !== "completed" && job.status !== "failed" ? (
-                    <div 
+                    <div
                       aria-live="polite"
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col items-center justify-center text-center space-y-6"
+                      className="flex flex-col items-center justify-center space-y-6 rounded-xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
                     >
                       {/* Circle indicator */}
-                      <div className="relative h-20 w-20 flex items-center justify-center shrink-0">
-                        <div className="absolute inset-0 bg-blue-50 dark:bg-blue-950/40 rounded-full animate-ping opacity-60" />
-                        <svg className="w-full h-full transform -rotate-90">
+                      <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
+                        <div className="absolute inset-0 animate-ping rounded-full bg-blue-50 opacity-60 dark:bg-blue-950/40" />
+                        <svg className="h-full w-full -rotate-90 transform">
                           <circle
                             cx="40"
                             cy="40"
@@ -2870,133 +3149,151 @@ export default function App() {
                             className="transition-all duration-700 ease-out"
                           />
                         </svg>
-                        <span className="absolute text-sm font-bold text-slate-800 dark:text-slate-100 font-mono">
+                        <span className="absolute font-mono text-sm font-bold text-slate-800 dark:text-slate-100">
                           {job.progress}%
                         </span>
                       </div>
 
                       <div className="space-y-1">
-                        <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm uppercase tracking-wide">Processing Transcription Pipeline</h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">File: {job.filename}</p>
+                        <h3 className="text-sm font-bold tracking-wide text-slate-800 uppercase dark:text-slate-100">
+                          Processing Transcription Pipeline
+                        </h3>
+                        <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                          File: {job.filename}
+                        </p>
                       </div>
 
                       {/* Line steps */}
-                      <div className="w-full max-w-md bg-slate-50 dark:bg-slate-800/60 rounded-lg p-4 border border-slate-100 dark:border-slate-800 space-y-3">
+                      <div className="w-full max-w-md space-y-3 rounded-lg border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-500 dark:text-slate-400 font-medium">1. Local file buffered</span>
+                          <span className="font-medium text-slate-500 dark:text-slate-400">
+                            1. Local file buffered
+                          </span>
                           {job.progress >= 20 ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                           ) : (
-                            <span className="h-3.5 w-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
                           )}
                         </div>
                         <div className="flex items-center justify-between text-xs">
-                          <span className={`font-medium ${job.progress >= 20 ? "text-slate-800 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}`}>
-                            2. {formatModelDisplayName(job.modelUsed || modelStatus.activeModel)} Encoding
+                          <span
+                            className={`font-medium ${job.progress >= 20 ? "text-slate-800 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}`}
+                          >
+                            2. {formatModelDisplayName(job.modelUsed || modelStatus.activeModel)}{" "}
+                            Encoding
                           </span>
                           {job.progress >= 70 ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                           ) : job.progress >= 20 ? (
-                            <span className="h-3.5 w-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
                           ) : (
                             <div className="h-1.5 w-1.5 rounded-full bg-slate-200 dark:bg-slate-700" />
                           )}
                         </div>
                         <div className="flex items-center justify-between text-xs">
-                          <span className={`font-medium ${job.progress >= 70 ? "text-slate-800 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}`}>
+                          <span
+                            className={`font-medium ${job.progress >= 70 ? "text-slate-800 dark:text-slate-100" : "text-slate-400 dark:text-slate-500"}`}
+                          >
                             3. Formatting Transcript Paragraphs
                           </span>
                           {job.progress >= 100 ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                           ) : job.progress >= 70 ? (
-                            <span className="h-3.5 w-3.5 rounded-full border-2 border-blue-600 border-t-transparent animate-spin" />
+                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
                           ) : (
                             <div className="h-1.5 w-1.5 rounded-full bg-slate-200 dark:bg-slate-700" />
                           )}
                         </div>
                       </div>
 
-                      <p className="text-[11px] text-slate-400 dark:text-slate-500 italic max-w-xs leading-relaxed">
-                        {job.status === "processing_audio" && "Encoding audio wavelengths and segmenting speakers... (~10-30 seconds)"}
-                        {job.status === "transcribing" && "Formatting high-fidelity textual transcript..."}
+                      <p className="max-w-xs text-[11px] leading-relaxed text-slate-400 italic dark:text-slate-500">
+                        {job.status === "processing_audio" &&
+                          "Encoding audio wavelengths and segmenting speakers... (~10-30 seconds)"}
+                        {job.status === "transcribing" &&
+                          "Formatting high-fidelity textual transcript..."}
                         {job.status === "uploading" && "Securely passing stream payload..."}
                       </p>
                     </div>
                   ) : isPending && !job ? (
-                    <div 
+                    <div
                       aria-live="polite"
-                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 shadow-sm flex flex-col items-center justify-center text-center space-y-6 min-h-[350px]"
+                      className="flex min-h-[350px] flex-col items-center justify-center space-y-6 rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
                     >
-                      <div className="relative h-16 w-16 flex items-center justify-center">
-                        <div className="absolute inset-0 bg-blue-50 dark:bg-blue-950/40 rounded-full animate-ping opacity-60" />
-                        <div className="h-10 w-10 rounded-full border-4 border-blue-600 border-t-transparent animate-spin relative" />
+                      <div className="relative flex h-16 w-16 items-center justify-center">
+                        <div className="absolute inset-0 animate-ping rounded-full bg-blue-50 opacity-60 dark:bg-blue-950/40" />
+                        <div className="relative h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
                       </div>
                       <div className="space-y-2">
-                        <h3 className="font-bold text-slate-800 dark:text-slate-100 text-sm uppercase tracking-wide">
-                          {optimizationStatus ? "Optimizing & Compressing Audio" : "Uploading Audio Payload"}
+                        <h3 className="text-sm font-bold tracking-wide text-slate-800 uppercase dark:text-slate-100">
+                          {optimizationStatus
+                            ? "Optimizing & Compressing Audio"
+                            : "Uploading Audio Payload"}
                         </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                        <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
                           {optimizationStatus || "Sending audio to transcription pipeline..."}
                         </p>
                       </div>
-                      <div className="w-full max-w-xs bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
-                        <div className="bg-blue-600 h-1.5 rounded-full animate-pulse" style={{ width: "100%" }} />
+                      <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                        <div
+                          className="h-1.5 animate-pulse rounded-full bg-blue-600"
+                          style={{ width: "100%" }}
+                        />
                       </div>
-                      <p className="text-[10px] text-slate-400 dark:text-slate-500 max-w-xs italic leading-normal">
-                        This processes your file locally using the Web Audio API to resample, downmix, and compress the voice stream.
+                      <p className="max-w-xs text-[10px] leading-normal text-slate-400 italic dark:text-slate-500">
+                        This processes your file locally using the Web Audio API to resample,
+                        downmix, and compress the voice stream.
                       </p>
                     </div>
                   ) : (
                     /* UPLOAD & CONFIGURATION CARD */
-                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-5">
-                      
+                    <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900">
                       {/* INGESTION SOURCE TAB SWITCHER */}
-                      <div className="flex border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/80 rounded-t-xl overflow-hidden -mx-5 -mt-5 mb-5">
+                      <div className="-mx-5 -mt-5 mb-5 flex overflow-hidden rounded-t-xl border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/80">
                         <button
                           type="button"
                           onClick={() => setInputSource("upload")}
-                          className={`flex-1 py-3 px-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${
+                          className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-all ${
                             inputSource === "upload"
-                              ? "border-blue-600 dark:border-blue-500 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900"
-                              : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              ? "border-blue-600 bg-white text-blue-600 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-400"
+                              : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           }`}
                         >
-                          <UploadCloud className="w-4 h-4" />
+                          <UploadCloud className="h-4 w-4" />
                           <span>Upload File</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setInputSource("rss")}
-                          className={`flex-1 py-3 px-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${
+                          className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-all ${
                             inputSource === "rss"
-                              ? "border-blue-600 dark:border-blue-500 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900"
-                              : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              ? "border-blue-600 bg-white text-blue-600 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-400"
+                              : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           }`}
                         >
-                          <Radio className="w-4 h-4 text-orange-500" />
+                          <Radio className="h-4 w-4 text-orange-500" />
                           <span>Podcast RSS Feed</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => setInputSource("url")}
-                          className={`flex-1 py-3 px-3 text-xs font-bold flex items-center justify-center gap-2 border-b-2 transition-all cursor-pointer ${
+                          className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-all ${
                             inputSource === "url"
-                              ? "border-blue-600 dark:border-blue-500 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900"
-                              : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              ? "border-blue-600 bg-white text-blue-600 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-400"
+                              : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           }`}
                         >
-                          <Globe className="w-4 h-4 text-emerald-500" />
+                          <Globe className="h-4 w-4 text-emerald-500" />
                           <span>Direct Audio URL</span>
                         </button>
                       </div>
 
                       {errorMessage && (
-                        <div 
+                        <div
                           aria-live="polite"
-                          className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200/80 dark:border-red-900/60 rounded-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-red-700 dark:text-red-300 text-xs"
+                          className="flex flex-col justify-between gap-3 rounded-lg border border-red-200/80 bg-red-50 p-3 text-xs text-red-700 sm:flex-row sm:items-center dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
                         >
-                          <div className="flex gap-2.5 items-start">
-                            <AlertCircle className="h-4 w-4 text-red-500 shrink-0 mt-0.5" />
+                          <div className="flex items-start gap-2.5">
+                            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
                             <div>
                               <span className="font-bold">Workflow Error:</span> {errorMessage}
                             </div>
@@ -3004,7 +3301,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={openApiSetupGuide}
-                            className="self-start sm:self-auto shrink-0 px-2.5 py-1 bg-red-100 dark:bg-red-900/60 hover:bg-red-200 dark:hover:bg-red-900 text-red-800 dark:text-red-200 font-bold rounded text-[10px] border border-red-300 dark:border-red-800 uppercase tracking-wider flex items-center gap-1 cursor-pointer transition-colors focus-visible:ring-1 focus-visible:ring-red-500"
+                            className="flex shrink-0 cursor-pointer items-center gap-1 self-start rounded border border-red-300 bg-red-100 px-2.5 py-1 text-[10px] font-bold tracking-wider text-red-800 uppercase transition-colors hover:bg-red-200 focus-visible:ring-1 focus-visible:ring-red-500 sm:self-auto dark:border-red-800 dark:bg-red-900/60 dark:text-red-200 dark:hover:bg-red-900"
                           >
                             <Key className="h-3 w-3" />
                             API Setup Guide
@@ -3015,61 +3312,82 @@ export default function App() {
                       {/* INGESTION BODY BY SOURCE */}
                       {inputSource === "rss" ? (
                         <div className="space-y-4">
-                          <RssFeedPicker onSelectEpisode={handleSelectRssEpisode} isPending={isPending} />
-                          
+                          <RssFeedPicker
+                            onSelectEpisode={handleSelectRssEpisode}
+                            isPending={isPending}
+                          />
+
                           {/* Formatting & Glossary below RSS */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-200">
+                          <div className="grid grid-cols-1 gap-4 border-t border-slate-200 pt-2 md:grid-cols-2">
                             {/* Formatting Workflow */}
                             <div className="space-y-2">
-                              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Formatting Preset</label>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                              <label className="text-[10px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                Formatting Preset
+                              </label>
+                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("clean")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "clean" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "clean"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <FileText className={`h-4.5 w-4.5 mb-1 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Clean</div>
+                                  <FileText
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Clean
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("timestamped")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "timestamped" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "timestamped"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <Clock className={`h-4.5 w-4.5 mb-1 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Timestamps</div>
+                                  <Clock
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Timestamps
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("verbatim")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "verbatim" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "verbatim"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <User className={`h-4.5 w-4.5 mb-1 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Speakers</div>
+                                  <User
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Speakers
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("combined")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "combined" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "combined"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <Layers className={`h-4.5 w-4.5 mb-1 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Combined</div>
+                                  <Layers
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Combined
+                                  </div>
                                 </button>
                               </div>
                             </div>
@@ -3080,10 +3398,10 @@ export default function App() {
                         </div>
                       ) : inputSource === "url" ? (
                         <div className="space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div className="space-y-3">
-                              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                                <Globe className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <label className="flex items-center gap-1.5 text-[10px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                <Globe className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                 Audio Stream URL (.mp3 / .wav / .m4a)
                               </label>
                               <input
@@ -3091,11 +3409,11 @@ export default function App() {
                                 value={directAudioUrl}
                                 onChange={(e) => setDirectAudioUrl(e.target.value)}
                                 placeholder="https://example.com/audio/episode-42.mp3"
-                                className="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2.5 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 font-mono focus:ring-1 focus:ring-blue-500 outline-none"
+                                className="w-full rounded-lg border border-slate-200 bg-slate-50 p-2.5 font-mono text-xs text-slate-800 placeholder-slate-400 outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
                               />
 
                               <div>
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                                <label className="text-[10px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
                                   Optional Episode Title
                                 </label>
                                 <input
@@ -3103,62 +3421,80 @@ export default function App() {
                                   value={directEpisodeTitle}
                                   onChange={(e) => setDirectEpisodeTitle(e.target.value)}
                                   placeholder="e.g. Episode 42: Next-Gen AI"
-                                  className="w-full text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500 focus:ring-1 focus:ring-blue-500 outline-none mt-1"
+                                  className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-800 placeholder-slate-400 outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
                                 />
                               </div>
                             </div>
 
                             {/* Formats Selector */}
                             <div className="space-y-2">
-                              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Formatting Preset</label>
-                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                              <label className="text-[10px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                Formatting Preset
+                              </label>
+                              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("clean")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "clean" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "clean"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <FileText className={`h-4.5 w-4.5 mb-1 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Clean</div>
+                                  <FileText
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Clean
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("timestamped")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "timestamped" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "timestamped"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <Clock className={`h-4.5 w-4.5 mb-1 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Timestamps</div>
+                                  <Clock
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Timestamps
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("verbatim")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "verbatim" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "verbatim"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <User className={`h-4.5 w-4.5 mb-1 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Speakers</div>
+                                  <User
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Speakers
+                                  </div>
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("combined")}
-                                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                    promptStyle === "combined" 
-                                      ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                      : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    promptStyle === "combined"
+                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
-                                  <Layers className={`h-4.5 w-4.5 mb-1 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Combined</div>
+                                  <Layers
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                  />
+                                  <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                    Combined
+                                  </div>
                                 </button>
                               </div>
                             </div>
@@ -3170,10 +3506,10 @@ export default function App() {
                             type="button"
                             onClick={handleStartDirectUrlTranscription}
                             disabled={!directAudioUrl.trim() || isPending}
-                            className={`w-full py-2.5 px-4 rounded-lg text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                              !directAudioUrl.trim() 
-                                ? "bg-slate-300 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed" 
-                                : "bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] cursor-pointer"
+                            className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                              !directAudioUrl.trim()
+                                ? "cursor-not-allowed bg-slate-300 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                                : "cursor-pointer bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99]"
                             }`}
                           >
                             <Sparkles className="h-3.5 w-3.5" /> Initialize Remote URL Transcription
@@ -3182,23 +3518,24 @@ export default function App() {
                       ) : (
                         /* Standard File Upload Tab */
                         <div className="space-y-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                            
+                          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                             {/* Step 1: File selection */}
                             <div className="space-y-2">
-                              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Step 1: Choose Audio File</label>
+                              <label className="text-[10px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                Step 1: Choose Audio File
+                              </label>
                               <div
                                 onDragEnter={handleDrag}
                                 onDragOver={handleDrag}
                                 onDragLeave={handleDrag}
                                 onDrop={handleDrop}
                                 onClick={() => fileInputRef.current?.click()}
-                                className={`border-2 border-dashed rounded-lg p-5 text-center cursor-pointer transition-all flex flex-col items-center justify-center min-h-[140px] focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                  dragActive 
-                                    ? "border-blue-500 bg-blue-50/40 dark:bg-blue-950/40" 
-                                    : file 
-                                      ? "border-emerald-500 bg-emerald-50/10 dark:bg-emerald-950/20 hover:border-emerald-600" 
-                                      : "border-slate-200 dark:border-slate-700 hover:border-blue-400 dark:hover:border-blue-500 hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
+                                className={`flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-5 text-center transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  dragActive
+                                    ? "border-blue-500 bg-blue-50/40 dark:bg-blue-950/40"
+                                    : file
+                                      ? "border-emerald-500 bg-emerald-50/10 hover:border-emerald-600 dark:bg-emerald-950/20"
+                                      : "border-slate-200 hover:border-blue-400 hover:bg-slate-50/50 dark:border-slate-700 dark:hover:border-blue-500 dark:hover:bg-slate-800/40"
                                 }`}
                               >
                                 <input
@@ -3210,103 +3547,122 @@ export default function App() {
                                 />
 
                                 {file ? (
-                                  <div className="space-y-1.5 flex flex-col items-center">
-                                    <FileAudio className="h-8 w-8 text-emerald-600 dark:text-emerald-400 animate-pulse" />
+                                  <div className="flex flex-col items-center space-y-1.5">
+                                    <FileAudio className="h-8 w-8 animate-pulse text-emerald-600 dark:text-emerald-400" />
                                     <div className="max-w-[200px]">
-                                      <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs truncate">{file.name}</p>
-                                      <p className="text-[9px] text-slate-400 dark:text-slate-500 font-mono">
+                                      <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                                        {file.name}
+                                      </p>
+                                      <p className="font-mono text-[9px] text-slate-400 dark:text-slate-500">
                                         {(file.size / (1024 * 1024)).toFixed(1)} MB
                                       </p>
                                     </div>
-                                    <span className="inline-block text-[9px] font-bold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 px-2 py-0.5 rounded-full">
+                                    <span className="inline-block rounded-full border border-emerald-100 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                                       Selected
                                     </span>
                                   </div>
                                 ) : (
-                                  <div className="space-y-2 flex flex-col items-center">
+                                  <div className="flex flex-col items-center space-y-2">
                                     <UploadCloud className="h-6 w-6 text-blue-500 dark:text-blue-400" />
                                     <div>
-                                      <p className="font-bold text-slate-700 dark:text-slate-200 text-xs">Drag & drop podcast audio</p>
-                                      <p className="text-[10px] text-slate-400 dark:text-slate-500 mt-0.5">MP3, WAV, M4A, OGG, FLAC (max {maxUploadSizeMB}MB)</p>
+                                      <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                                        Drag & drop podcast audio
+                                      </p>
+                                      <p className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                                        MP3, WAV, M4A, OGG, FLAC (max {maxUploadSizeMB}MB)
+                                      </p>
                                     </div>
                                   </div>
                                 )}
                               </div>
 
                               {/* Client-side Audio Optimization Box */}
-                              <div className="bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60 rounded-xl p-3.5 mt-2.5 space-y-3">
+                              <div className="mt-2.5 space-y-3 rounded-xl border border-slate-200/60 bg-slate-50 p-3.5 dark:border-slate-700/60 dark:bg-slate-800/60">
                                 <div className="flex items-start gap-2.5">
                                   <input
                                     type="checkbox"
                                     id="optimize-audio-checkbox"
                                     checked={optimizeAudio}
                                     onChange={(e) => setOptimizeAudio(e.target.checked)}
-                                    className="mt-0.5 h-3.5 w-3.5 text-blue-600 border-slate-300 dark:border-slate-600 rounded focus:ring-blue-500 cursor-pointer"
+                                    className="mt-0.5 h-3.5 w-3.5 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-600"
                                   />
                                   <div className="space-y-0.5">
-                                    <label htmlFor="optimize-audio-checkbox" className="text-[10px] font-bold text-slate-700 dark:text-slate-200 cursor-pointer flex items-center gap-1.5">
-                                      Optimize & Compress Audio <span className="px-1.5 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-800 dark:text-blue-300 text-[8px] font-mono rounded font-extrabold uppercase tracking-wider">Recommended</span>
+                                    <label
+                                      htmlFor="optimize-audio-checkbox"
+                                      className="flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-slate-700 dark:text-slate-200"
+                                    >
+                                      Optimize & Compress Audio{" "}
+                                      <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[8px] font-extrabold tracking-wider text-blue-800 uppercase dark:bg-blue-950 dark:text-blue-300">
+                                        Recommended
+                                      </span>
                                     </label>
-                                    <p className="text-[9px] text-slate-500 dark:text-slate-400 leading-normal">
-                                      Resamples and downmixes audio locally before upload to stay under network limits and ensure lightning-fast transfers.
+                                    <p className="text-[9px] leading-normal text-slate-500 dark:text-slate-400">
+                                      Resamples and downmixes audio locally before upload to stay
+                                      under network limits and ensure lightning-fast transfers.
                                     </p>
                                   </div>
                                 </div>
 
                                 {optimizeAudio && (
-                                  <div className="pl-6 pt-1.5 space-y-2 border-t border-slate-200/60 dark:border-slate-700/60 mt-2">
-                                    <label className="text-[9px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Compression Profile</label>
+                                  <div className="mt-2 space-y-2 border-t border-slate-200/60 pt-1.5 pl-6 dark:border-slate-700/60">
+                                    <label className="text-[9px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                      Compression Profile
+                                    </label>
                                     <div className="grid grid-cols-2 gap-1.5">
                                       <button
                                         type="button"
-                                        onClick={() => setAudioOptimizationProfile('auto')}
-                                        className={`py-1 px-2 text-[9px] font-medium rounded-md border text-center transition-all cursor-pointer ${
-                                          audioOptimizationProfile === 'auto'
-                                            ? "border-blue-500 bg-blue-50/30 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold"
-                                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/50 dark:hover:bg-slate-700/50"
+                                        onClick={() => setAudioOptimizationProfile("auto")}
+                                        className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
+                                          audioOptimizationProfile === "auto"
+                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
                                         Auto Smart Limit (Safe)
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => setAudioOptimizationProfile('high')}
-                                        className={`py-1 px-2 text-[9px] font-medium rounded-md border text-center transition-all cursor-pointer ${
-                                          audioOptimizationProfile === 'high'
-                                            ? "border-blue-500 bg-blue-50/30 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold"
-                                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/50 dark:hover:bg-slate-700/50"
+                                        onClick={() => setAudioOptimizationProfile("high")}
+                                        className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
+                                          audioOptimizationProfile === "high"
+                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
                                         High Quality (16kHz, 16-bit)
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => setAudioOptimizationProfile('standard')}
-                                        className={`py-1 px-2 text-[9px] font-medium rounded-md border text-center transition-all cursor-pointer ${
-                                          audioOptimizationProfile === 'standard'
-                                            ? "border-blue-500 bg-blue-50/30 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold"
-                                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/50 dark:hover:bg-slate-700/50"
+                                        onClick={() => setAudioOptimizationProfile("standard")}
+                                        className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
+                                          audioOptimizationProfile === "standard"
+                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
                                         Balanced (12kHz, 16-bit)
                                       </button>
                                       <button
                                         type="button"
-                                        onClick={() => setAudioOptimizationProfile('compact')}
-                                        className={`py-1 px-2 text-[9px] font-medium rounded-md border text-center transition-all cursor-pointer ${
-                                          audioOptimizationProfile === 'compact'
-                                            ? "border-blue-500 bg-blue-50/30 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 font-bold"
-                                            : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100/50 dark:hover:bg-slate-700/50"
+                                        onClick={() => setAudioOptimizationProfile("compact")}
+                                        className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
+                                          audioOptimizationProfile === "compact"
+                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
                                         Voice Compact (8kHz, 8-bit)
                                       </button>
                                     </div>
-                                    <p className="text-[8px] text-slate-400 dark:text-slate-500 italic">
-                                      {audioOptimizationProfile === 'auto' && "Automatically shrinks large/long files to stay safely under the 25MB container network limit."}
-                                      {audioOptimizationProfile === 'high' && "Uses high-fidelity 16kHz sample rate with 16-bit resolution. Great for short podcasts."}
-                                      {audioOptimizationProfile === 'standard' && "Optimized 12kHz, 16-bit mono profile. Cuts file size in half with great speech legibility."}
-                                      {audioOptimizationProfile === 'compact' && "8kHz, 8-bit ultra-light mono profile. Shrinks even massive 2-hour podcasts down to ~15-20MB!"}
+                                    <p className="text-[8px] text-slate-400 italic dark:text-slate-500">
+                                      {audioOptimizationProfile === "auto" &&
+                                        "Automatically shrinks large/long files to stay safely under the 25MB container network limit."}
+                                      {audioOptimizationProfile === "high" &&
+                                        "Uses high-fidelity 16kHz sample rate with 16-bit resolution. Great for short podcasts."}
+                                      {audioOptimizationProfile === "standard" &&
+                                        "Optimized 12kHz, 16-bit mono profile. Cuts file size in half with great speech legibility."}
+                                      {audioOptimizationProfile === "compact" &&
+                                        "8kHz, 8-bit ultra-light mono profile. Shrinks even massive 2-hour podcasts down to ~15-20MB!"}
                                     </p>
                                   </div>
                                 )}
@@ -3314,62 +3670,80 @@ export default function App() {
                             </div>
 
                             {/* Step 2: Formats Selector & Glossary */}
-                            <div className="space-y-4 flex flex-col justify-between">
+                            <div className="flex flex-col justify-between space-y-4">
                               <div className="space-y-1.5">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Step 2: Formatting Workflow</label>
-                                
-                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                <label className="text-[10px] font-bold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                  Step 2: Formatting Workflow
+                                </label>
+
+                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("clean")}
-                                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                      promptStyle === "clean" 
-                                        ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                      promptStyle === "clean"
+                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                   >
-                                    <FileText className={`h-4.5 w-4.5 mb-1 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Clean</div>
+                                    <FileText
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    />
+                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                      Clean
+                                    </div>
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("timestamped")}
-                                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                      promptStyle === "timestamped" 
-                                        ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                      promptStyle === "timestamped"
+                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                   >
-                                    <Clock className={`h-4.5 w-4.5 mb-1 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Timestamps</div>
+                                    <Clock
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    />
+                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                      Timestamps
+                                    </div>
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("verbatim")}
-                                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                      promptStyle === "verbatim" 
-                                        ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                      promptStyle === "verbatim"
+                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                   >
-                                    <User className={`h-4.5 w-4.5 mb-1 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Speakers</div>
+                                    <User
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    />
+                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                      Speakers
+                                    </div>
                                   </button>
 
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("combined")}
-                                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                                      promptStyle === "combined" 
-                                        ? "border-blue-500 bg-blue-50/10 dark:bg-blue-950/30 ring-1 ring-blue-500" 
-                                        : "border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750"
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                      promptStyle === "combined"
+                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                     title="Combines Speaker tags, precise Timestamps, and fully cleaned text"
                                   >
-                                    <Layers className={`h-4.5 w-4.5 mb-1 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`} />
-                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">Combined</div>
+                                    <Layers
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    />
+                                    <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
+                                      Combined
+                                    </div>
                                   </button>
                                 </div>
                               </div>
@@ -3379,27 +3753,34 @@ export default function App() {
 
                               <button
                                 type="button"
-                                onClick={() => setPromptStyle(promptStyle === "custom" ? "clean" : "custom")}
-                                className={`text-[10px] font-bold inline-flex items-center gap-1 hover:underline text-left cursor-pointer ${
-                                  promptStyle === "custom" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"
+                                onClick={() =>
+                                  setPromptStyle(promptStyle === "custom" ? "clean" : "custom")
+                                }
+                                className={`inline-flex cursor-pointer items-center gap-1 text-left text-[10px] font-bold hover:underline ${
+                                  promptStyle === "custom"
+                                    ? "text-blue-600 dark:text-blue-400"
+                                    : "text-slate-400 dark:text-slate-500"
                                 }`}
                               >
                                 <Sparkles className="h-3 w-3" />
-                                {promptStyle === "custom" ? "Disable Custom Prompt" : "Use Custom Transcription Prompt"}
+                                {promptStyle === "custom"
+                                  ? "Disable Custom Prompt"
+                                  : "Use Custom Transcription Prompt"}
                               </button>
                             </div>
-
                           </div>
 
                           {/* Custom Prompt Expanded */}
                           {promptStyle === "custom" && (
-                            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg space-y-1.5">
-                              <label className="text-[9px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wide">Enter Custom Transcription Prompt</label>
+                            <div className="space-y-1.5 rounded-lg border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800/60">
+                              <label className="text-[9px] font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400">
+                                Enter Custom Transcription Prompt
+                              </label>
                               <textarea
                                 value={customPrompt}
                                 onChange={(e) => setCustomPrompt(e.target.value)}
                                 placeholder="Example: Transcribe only the first 5 minutes, correct names, and output paragraphs in English."
-                                className="w-full text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-md p-2 h-14 focus:ring-1 focus:ring-blue-500 outline-none leading-normal text-slate-800 dark:text-slate-100 placeholder-slate-400 dark:placeholder-slate-500"
+                                className="h-14 w-full rounded-md border border-slate-200 bg-white p-2 text-xs leading-normal text-slate-800 placeholder-slate-400 outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
                               />
                             </div>
                           )}
@@ -3409,31 +3790,29 @@ export default function App() {
                             type="button"
                             onClick={handleStartTranscription}
                             disabled={!file || isPending}
-                            className={`w-full py-2.5 px-4 rounded-lg text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
-                              !file 
-                                ? "bg-slate-300 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-not-allowed" 
-                                : "bg-blue-600 hover:bg-blue-700 active:scale-[0.99] cursor-pointer"
+                            className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                              !file
+                                ? "cursor-not-allowed bg-slate-300 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
+                                : "cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-[0.99]"
                             }`}
                           >
                             <Sparkles className="h-3.5 w-3.5" /> Initialize Transcription Workflow
                           </button>
                         </div>
                       )}
-
                     </div>
                   )}
 
                   {/* ACTIVE/SAMPLE QUEUE LIST */}
-                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm flex flex-col">
-                    <div className="hidden sm:grid grid-cols-12 bg-slate-50 dark:bg-slate-900/80 text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider p-3 border-b border-slate-200 dark:border-slate-800">
+                  <div className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+                    <div className="hidden grid-cols-12 border-b border-slate-200 bg-slate-50 p-3 text-[10px] font-bold tracking-wider text-slate-500 uppercase sm:grid dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
                       <div className="col-span-6 pl-2">Filename & Metadata</div>
                       <div className="col-span-1">Duration</div>
                       <div className="col-span-2">Status</div>
                       <div className="col-span-3 pl-2">Actions</div>
                     </div>
-                    
+
                     <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                      
                       {jobsList.length === 0 ? (
                         <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-500">
                           No transcription jobs found. Start by uploading an audio file above.
@@ -3441,81 +3820,121 @@ export default function App() {
                       ) : (
                         jobsList.map((item) => {
                           const isSelected = job?.id === item.id;
-                          const isPreviewed = selectedPreviewId ? (selectedPreviewId === item.id) : (latestCompletedJob?.id === item.id);
-                          const isSelectableForPreview = item.status === "completed" || item.status === "archived" || item.status === "failed";
+                          const isPreviewed = selectedPreviewId
+                            ? selectedPreviewId === item.id
+                            : latestCompletedJob?.id === item.id;
+                          const isSelectableForPreview =
+                            item.status === "completed" ||
+                            item.status === "archived" ||
+                            item.status === "failed";
                           return (
-                            <div 
-                              key={item.id} 
+                            <div
+                              key={item.id}
                               onClick={() => {
                                 if (isSelectableForPreview) {
                                   setSelectedPreviewId(item.id);
                                 }
                               }}
-                              className={`p-3 transition-all border-l-2 ${
-                                isSelected 
-                                  ? "bg-blue-50/50 dark:bg-blue-950/40 border-blue-500 shadow-sm" 
-                                  : isPreviewed 
-                                    ? "bg-slate-100/80 dark:bg-slate-800/80 border-slate-400 dark:border-slate-600 shadow-sm" 
+                              className={`border-l-2 p-3 transition-all ${
+                                isSelected
+                                  ? "border-blue-500 bg-blue-50/50 shadow-sm dark:bg-blue-950/40"
+                                  : isPreviewed
+                                    ? "border-slate-400 bg-slate-100/80 shadow-sm dark:border-slate-600 dark:bg-slate-800/80"
                                     : "border-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
                               } ${isSelectableForPreview ? "cursor-pointer" : ""}`}
                             >
                               {/* Desktop row view */}
-                              <div className="hidden sm:grid grid-cols-12 items-center">
-                                <div className="col-span-6 flex items-center gap-3 min-w-0">
-                                  <div className={`w-8 h-8 rounded flex items-center justify-center text-[10px] font-bold font-mono shrink-0 ${
-                                    item.status === "completed" 
-                                      ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400" 
-                                      : item.status === "failed" 
-                                        ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-                                        : item.status === "archived"
-                                          ? "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500"
-                                          : "bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
-                                  }`}>
-                                    {item.filename.split(".").pop()?.toUpperCase().slice(0, 4) || "AUD"}
+                              <div className="hidden grid-cols-12 items-center sm:grid">
+                                <div className="col-span-6 flex min-w-0 items-center gap-3">
+                                  <div
+                                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded font-mono text-[10px] font-bold ${
+                                      item.status === "completed"
+                                        ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                        : item.status === "failed"
+                                          ? "bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400"
+                                          : item.status === "archived"
+                                            ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                                            : "bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+                                    }`}
+                                  >
+                                    {item.filename.split(".").pop()?.toUpperCase().slice(0, 4) ||
+                                      "AUD"}
                                   </div>
                                   <div className="truncate pr-2">
-                                    <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={item.filename}>
+                                    <div
+                                      className="truncate text-xs font-bold text-slate-800 dark:text-slate-100"
+                                      title={item.filename}
+                                    >
                                       {item.filename}
                                     </div>
-                                    <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono flex items-center gap-1.5 flex-wrap">
-                                      <span>{new Date(item.createdAt).toLocaleDateString()} {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                    <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-slate-400 dark:text-slate-500">
+                                      <span>
+                                        {new Date(item.createdAt).toLocaleDateString()}{" "}
+                                        {new Date(item.createdAt).toLocaleTimeString([], {
+                                          hour: "2-digit",
+                                          minute: "2-digit",
+                                        })}
+                                      </span>
                                       <span>•</span>
                                       <span>{(item.fileSize / (1024 * 1024)).toFixed(1)}MB</span>
                                       {item.modelUsed && (
                                         <>
                                           <span>•</span>
-                                          <span className="px-1.5 py-0.2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 rounded text-[8px] uppercase tracking-wide font-semibold">{item.modelUsed}</span>
+                                          <span className="py-0.2 rounded border border-slate-200 bg-slate-100 px-1.5 text-[8px] font-semibold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                                            {item.modelUsed}
+                                          </span>
                                         </>
                                       )}
                                     </div>
-                                    
+
                                     {/* Available hub assets status indicators */}
-                                    {(item.summary || item.key_takeaways || item.chapters || item.social_media || item.deep_synthesis) && (
-                                      <div className="flex items-center gap-1.5 mt-1.5 select-none">
-                                        <span className="text-[8px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Available Assets:</span>
+                                    {(item.summary ||
+                                      item.key_takeaways ||
+                                      item.chapters ||
+                                      item.social_media ||
+                                      item.deep_synthesis) && (
+                                      <div className="mt-1.5 flex items-center gap-1.5 select-none">
+                                        <span className="text-[8px] font-extrabold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                          Available Assets:
+                                        </span>
                                         <div className="flex items-center gap-1">
                                           {item.summary && (
-                                            <span className="p-0.5 bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 rounded flex items-center" title="Summary Available">
+                                            <span
+                                              className="flex items-center rounded border border-blue-100 bg-blue-50 p-0.5 text-blue-600 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-400"
+                                              title="Summary Available"
+                                            >
                                               <FileText className="h-2.5 w-2.5" />
                                             </span>
                                           )}
                                           {item.key_takeaways && (
-                                            <span className="p-0.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 rounded flex items-center" title="Takeaways Available">
+                                            <span
+                                              className="flex items-center rounded border border-emerald-100 bg-emerald-50 p-0.5 text-emerald-600 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                              title="Takeaways Available"
+                                            >
                                               <CheckCircle2 className="h-2.5 w-2.5" />
                                             </span>
                                           )}
                                           {item.chapters && (
-                                            <span className="p-0.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-800 text-amber-600 dark:text-amber-400 rounded flex items-center" title="Chapters Available">
+                                            <span
+                                              className="flex items-center rounded border border-amber-100 bg-amber-50 p-0.5 text-amber-600 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
+                                              title="Chapters Available"
+                                            >
                                               <Clock className="h-2.5 w-2.5" />
                                             </span>
                                           )}
                                           {item.social_media && (
-                                            <span className="p-0.5 bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-800 text-purple-600 dark:text-purple-400 rounded flex items-center" title="Social Share Available">
+                                            <span
+                                              className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                              title="Social Share Available"
+                                            >
                                               <Share2 className="h-2.5 w-2.5" />
                                             </span>
                                           )}
                                           {item.deep_synthesis && (
-                                            <span className="p-0.5 bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-800 text-purple-600 dark:text-purple-400 rounded flex items-center" title="Frontier Deep Synthesis Available">
+                                            <span
+                                              className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                              title="Frontier Deep Synthesis Available"
+                                            >
                                               <Sparkles className="h-2.5 w-2.5" />
                                             </span>
                                           )}
@@ -3524,41 +3943,48 @@ export default function App() {
                                     )}
                                   </div>
                                 </div>
-                                <div className="col-span-1 text-xs text-slate-600 dark:text-slate-400 font-mono">
+                                <div className="col-span-1 font-mono text-xs text-slate-600 dark:text-slate-400">
                                   {item.duration || "--:--"}
                                 </div>
                                 <div className="col-span-2">
                                   {item.status === "completed" && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold border border-emerald-200 dark:border-emerald-800 uppercase tracking-wide">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-emerald-700 uppercase dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                                       Ready
                                     </span>
                                   )}
                                   {item.status === "archived" && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[9px] font-bold border border-slate-200 dark:border-slate-700 uppercase tracking-wide">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                                       Archived
                                     </span>
                                   )}
                                   {item.status === "failed" && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-[9px] font-bold border border-red-200 dark:border-red-800 uppercase tracking-wide">
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-red-700 uppercase dark:border-red-800 dark:bg-red-950/60 dark:text-red-300">
                                       Failed
                                     </span>
                                   )}
-                                  {(item.status === "uploading" || item.status === "processing_audio" || item.status === "transcribing") && (
-                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-bold border border-amber-200 dark:border-amber-800 uppercase tracking-wide">
-                                      <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span> {item.status === "processing_audio" ? "encoding" : item.status}
+                                  {(item.status === "uploading" ||
+                                    item.status === "processing_audio" ||
+                                    item.status === "transcribing") && (
+                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-amber-700 uppercase dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span>{" "}
+                                      {item.status === "processing_audio"
+                                        ? "encoding"
+                                        : item.status}
                                     </span>
                                   )}
                                 </div>
-                                <div className="col-span-3 flex items-center gap-2 justify-end pr-1">
+                                <div className="col-span-3 flex items-center justify-end gap-2 pr-1">
                                   {deletingJobId === item.id ? (
-                                    <div className="flex items-center gap-1.5 ml-auto">
-                                      <span className="text-[9px] font-bold text-red-500 uppercase mr-1">Delete?</span>
+                                    <div className="ml-auto flex items-center gap-1.5">
+                                      <span className="mr-1 text-[9px] font-bold text-red-500 uppercase">
+                                        Delete?
+                                      </span>
                                       <button
                                         onClick={(e) => {
                                           e.stopPropagation();
                                           confirmDeleteJob(item.id);
                                         }}
-                                        className="px-2 py-0.5 bg-red-600 hover:bg-red-700 text-white text-[9px] font-bold rounded shadow-sm transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-red-500"
+                                        className="cursor-pointer rounded bg-red-600 px-2 py-0.5 text-[9px] font-bold text-white shadow-sm transition-colors hover:bg-red-700 focus-visible:ring-1 focus-visible:ring-red-500"
                                       >
                                         Yes
                                       </button>
@@ -3567,46 +3993,55 @@ export default function App() {
                                           e.stopPropagation();
                                           setDeletingJobId(null);
                                         }}
-                                        className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 text-[9px] font-bold rounded border border-slate-200 dark:border-slate-700 shadow-sm transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-slate-500"
+                                        className="cursor-pointer rounded border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold text-slate-600 shadow-sm transition-colors hover:bg-slate-200 focus-visible:ring-1 focus-visible:ring-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                                       >
                                         No
                                       </button>
                                     </div>
                                   ) : (
                                     <>
-                                      {(item.status === "completed" || item.status === "archived") && (
+                                      {(item.status === "completed" ||
+                                        item.status === "archived") && (
                                         <>
-                                          <button 
+                                          <button
                                             onClick={(e) => {
                                               e.stopPropagation();
                                               handleSelectJob(item.id);
                                             }}
-                                            className="px-2.5 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-[10px] font-bold rounded shadow-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer focus-visible:ring-1 focus-visible:ring-blue-500"
+                                            className="flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700"
                                           >
                                             Review
                                           </button>
-                                          <button 
+                                          <button
                                             onClick={(e) => handleToggleArchive(item.id, e)}
-                                            className="px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-slate-300 dark:hover:border-slate-600 text-[9px] font-bold rounded shadow-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center gap-1 cursor-pointer focus-visible:ring-1 focus-visible:ring-blue-500"
-                                            title={item.status === "archived" ? "Unarchive" : "Archive"}
+                                            className="flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[9px] font-bold text-slate-600 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700"
+                                            title={
+                                              item.status === "archived" ? "Unarchive" : "Archive"
+                                            }
                                           >
                                             <Archive className="h-3 w-3 text-slate-400 dark:text-slate-500" />
                                             {item.status === "archived" ? "Restore" : "Archive"}
                                           </button>
                                         </>
                                       )}
-                                      
+
                                       {item.status === "failed" && (
-                                        <span className="text-[9px] text-red-500 font-bold uppercase tracking-wide">Error</span>
+                                        <span className="text-[9px] font-bold tracking-wide text-red-500 uppercase">
+                                          Error
+                                        </span>
                                       )}
 
-                                      {(item.status === "uploading" || item.status === "processing_audio" || item.status === "transcribing") && (
-                                        <div className="text-[10px] text-blue-600 dark:text-blue-400 font-mono font-bold animate-pulse">{item.progress}%</div>
+                                      {(item.status === "uploading" ||
+                                        item.status === "processing_audio" ||
+                                        item.status === "transcribing") && (
+                                        <div className="animate-pulse font-mono text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                                          {item.progress}%
+                                        </div>
                                       )}
 
-                                      <button 
+                                      <button
                                         onClick={(e) => handleDeleteJob(item.id, e)}
-                                        className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors cursor-pointer ml-auto focus-visible:ring-1 focus-visible:ring-red-500"
+                                        className="ml-auto cursor-pointer rounded p-1.5 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:ring-1 focus-visible:ring-red-500 dark:hover:bg-red-950/40"
                                         title="Delete Job"
                                       >
                                         <Trash2 className="h-3.5 w-3.5" />
@@ -3617,25 +4052,31 @@ export default function App() {
                               </div>
 
                               {/* Mobile card view */}
-                              <div className="sm:hidden flex flex-col gap-2.5">
+                              <div className="flex flex-col gap-2.5 sm:hidden">
                                 <div className="flex items-start justify-between gap-2">
-                                  <div className="flex items-center gap-2.5 min-w-0">
-                                    <div className={`w-7 h-7 rounded flex items-center justify-center text-[9px] font-bold font-mono shrink-0 ${
-                                      item.status === "completed" 
-                                        ? "bg-emerald-100 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400" 
-                                        : item.status === "failed" 
-                                          ? "bg-red-100 dark:bg-red-950/60 text-red-600 dark:text-red-400"
-                                          : item.status === "archived" 
-                                            ? "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500" 
-                                            : "bg-blue-100 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400"
-                                    }`}>
-                                      {item.filename.split(".").pop()?.toUpperCase().slice(0, 4) || "AUD"}
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <div
+                                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded font-mono text-[9px] font-bold ${
+                                        item.status === "completed"
+                                          ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                          : item.status === "failed"
+                                            ? "bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400"
+                                            : item.status === "archived"
+                                              ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
+                                              : "bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+                                      }`}
+                                    >
+                                      {item.filename.split(".").pop()?.toUpperCase().slice(0, 4) ||
+                                        "AUD"}
                                     </div>
                                     <div className="min-w-0">
-                                      <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate" title={item.filename}>
+                                      <div
+                                        className="truncate text-xs font-bold text-slate-800 dark:text-slate-100"
+                                        title={item.filename}
+                                      >
                                         {item.filename}
                                       </div>
-                                      <div className="text-[10px] text-slate-400 dark:text-slate-500 font-mono flex items-center gap-1 flex-wrap">
+                                      <div className="flex flex-wrap items-center gap-1 font-mono text-[10px] text-slate-400 dark:text-slate-500">
                                         <span>{(item.fileSize / (1024 * 1024)).toFixed(1)}MB</span>
                                         <span>•</span>
                                         <span>{item.duration || "--:--"}</span>
@@ -3644,55 +4085,79 @@ export default function App() {
                                   </div>
                                   <div className="shrink-0">
                                     {item.status === "completed" && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-[9px] font-bold border border-emerald-200 dark:border-emerald-800 uppercase tracking-wide">
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-emerald-700 uppercase dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                                         Ready
                                       </span>
                                     )}
                                     {item.status === "archived" && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[9px] font-bold border border-slate-200 dark:border-slate-700 uppercase tracking-wide">
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-[9px] font-bold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                                         Archived
                                       </span>
                                     )}
                                     {item.status === "failed" && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-50 dark:bg-red-950/60 text-red-700 dark:text-red-300 text-[9px] font-bold border border-red-200 dark:border-red-800 uppercase tracking-wide">
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-red-700 uppercase dark:border-red-800 dark:bg-red-950/60 dark:text-red-300">
                                         Failed
                                       </span>
                                     )}
-                                    {(item.status === "uploading" || item.status === "processing_audio" || item.status === "transcribing") && (
-                                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-bold border border-amber-200 dark:border-amber-800 uppercase tracking-wide">
-                                        <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-pulse"></span> {item.progress}%
+                                    {(item.status === "uploading" ||
+                                      item.status === "processing_audio" ||
+                                      item.status === "transcribing") && (
+                                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-amber-700 uppercase dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                        <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span>{" "}
+                                        {item.progress}%
                                       </span>
                                     )}
                                   </div>
                                 </div>
 
                                 {/* Available assets icons on mobile */}
-                                {(item.summary || item.key_takeaways || item.chapters || item.social_media || item.deep_synthesis) && (
-                                  <div className="flex items-center gap-1.5 select-none bg-slate-50 dark:bg-slate-800/60 p-1.5 rounded border border-slate-100 dark:border-slate-800">
-                                    <span className="text-[8px] font-extrabold text-slate-400 dark:text-slate-500 uppercase tracking-wider">Assets:</span>
+                                {(item.summary ||
+                                  item.key_takeaways ||
+                                  item.chapters ||
+                                  item.social_media ||
+                                  item.deep_synthesis) && (
+                                  <div className="flex items-center gap-1.5 rounded border border-slate-100 bg-slate-50 p-1.5 select-none dark:border-slate-800 dark:bg-slate-800/60">
+                                    <span className="text-[8px] font-extrabold tracking-wider text-slate-400 uppercase dark:text-slate-500">
+                                      Assets:
+                                    </span>
                                     <div className="flex items-center gap-1">
                                       {item.summary && (
-                                        <span className="p-0.5 bg-blue-50 dark:bg-blue-950/60 border border-blue-100 dark:border-blue-800 text-blue-600 dark:text-blue-400 rounded flex items-center" title="Summary Available">
+                                        <span
+                                          className="flex items-center rounded border border-blue-100 bg-blue-50 p-0.5 text-blue-600 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-400"
+                                          title="Summary Available"
+                                        >
                                           <FileText className="h-2.5 w-2.5" />
                                         </span>
                                       )}
                                       {item.key_takeaways && (
-                                        <span className="p-0.5 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800 text-emerald-600 dark:text-emerald-400 rounded flex items-center" title="Takeaways Available">
+                                        <span
+                                          className="flex items-center rounded border border-emerald-100 bg-emerald-50 p-0.5 text-emerald-600 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                          title="Takeaways Available"
+                                        >
                                           <CheckCircle2 className="h-2.5 w-2.5" />
                                         </span>
                                       )}
                                       {item.chapters && (
-                                        <span className="p-0.5 bg-amber-50 dark:bg-amber-950/60 border border-amber-100 dark:border-amber-800 text-amber-600 dark:text-amber-400 rounded flex items-center" title="Chapters Available">
+                                        <span
+                                          className="flex items-center rounded border border-amber-100 bg-amber-50 p-0.5 text-amber-600 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-400"
+                                          title="Chapters Available"
+                                        >
                                           <Clock className="h-2.5 w-2.5" />
                                         </span>
                                       )}
                                       {item.social_media && (
-                                        <span className="p-0.5 bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-800 text-purple-600 dark:text-purple-400 rounded flex items-center" title="Social Share Available">
+                                        <span
+                                          className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                          title="Social Share Available"
+                                        >
                                           <Share2 className="h-2.5 w-2.5" />
                                         </span>
                                       )}
                                       {item.deep_synthesis && (
-                                        <span className="p-0.5 bg-purple-50 dark:bg-purple-950/60 border border-purple-100 dark:border-purple-800 text-purple-600 dark:text-purple-400 rounded flex items-center" title="Frontier Deep Synthesis Available">
+                                        <span
+                                          className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                          title="Frontier Deep Synthesis Available"
+                                        >
                                           <Sparkles className="h-2.5 w-2.5" />
                                         </span>
                                       )}
@@ -3701,21 +4166,23 @@ export default function App() {
                                 )}
 
                                 {/* Mobile card actions */}
-                                <div className="flex items-center justify-between pt-1 border-t border-slate-100 dark:border-slate-800">
-                                  <span className="text-[9px] text-slate-400 dark:text-slate-500 font-mono">
+                                <div className="flex items-center justify-between border-t border-slate-100 pt-1 dark:border-slate-800">
+                                  <span className="font-mono text-[9px] text-slate-400 dark:text-slate-500">
                                     {new Date(item.createdAt).toLocaleDateString()}
                                   </span>
 
                                   <div className="flex items-center gap-1.5">
                                     {deletingJobId === item.id ? (
                                       <div className="flex items-center gap-1.5">
-                                        <span className="text-[9px] font-bold text-red-500 uppercase mr-1">Delete?</span>
+                                        <span className="mr-1 text-[9px] font-bold text-red-500 uppercase">
+                                          Delete?
+                                        </span>
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation();
                                             confirmDeleteJob(item.id);
                                           }}
-                                          className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-[9px] font-bold rounded shadow-sm cursor-pointer focus-visible:ring-1 focus-visible:ring-red-500"
+                                          className="cursor-pointer rounded bg-red-600 px-2 py-1 text-[9px] font-bold text-white shadow-sm hover:bg-red-700 focus-visible:ring-1 focus-visible:ring-red-500"
                                         >
                                           Yes
                                         </button>
@@ -3724,36 +4191,39 @@ export default function App() {
                                             e.stopPropagation();
                                             setDeletingJobId(null);
                                           }}
-                                          className="px-2 py-1 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[9px] font-bold rounded border border-slate-200 dark:border-slate-700 cursor-pointer focus-visible:ring-1 focus-visible:ring-slate-500"
+                                          className="cursor-pointer rounded border border-slate-200 bg-slate-100 px-2 py-1 text-[9px] font-bold text-slate-600 focus-visible:ring-1 focus-visible:ring-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                                         >
                                           No
                                         </button>
                                       </div>
                                     ) : (
                                       <>
-                                        {(item.status === "completed" || item.status === "archived") && (
+                                        {(item.status === "completed" ||
+                                          item.status === "archived") && (
                                           <>
-                                            <button 
+                                            <button
                                               onClick={(e) => {
                                                 e.stopPropagation();
                                                 handleSelectJob(item.id);
                                               }}
-                                              className="px-3 py-1 bg-blue-600 text-white text-[10px] font-bold rounded shadow-sm hover:bg-blue-700 transition-colors flex items-center gap-1 cursor-pointer focus-visible:ring-1 focus-visible:ring-blue-500"
+                                              className="flex cursor-pointer items-center gap-1 rounded bg-blue-600 px-3 py-1 text-[10px] font-bold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:ring-1 focus-visible:ring-blue-500"
                                             >
                                               Review
                                             </button>
-                                            <button 
+                                            <button
                                               onClick={(e) => handleToggleArchive(item.id, e)}
-                                              className="p-1 text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 bg-slate-100 dark:bg-slate-800 rounded border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-blue-500"
-                                              title={item.status === "archived" ? "Unarchive" : "Archive"}
+                                              className="cursor-pointer rounded border border-slate-200 bg-slate-100 p-1 text-slate-500 transition-colors hover:text-slate-700 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                                              title={
+                                                item.status === "archived" ? "Unarchive" : "Archive"
+                                              }
                                             >
                                               <Archive className="h-3.5 w-3.5" />
                                             </button>
                                           </>
                                         )}
-                                        <button 
+                                        <button
                                           onClick={(e) => handleDeleteJob(item.id, e)}
-                                          className="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded transition-colors cursor-pointer focus-visible:ring-1 focus-visible:ring-red-500"
+                                          className="cursor-pointer rounded p-1 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-600 focus-visible:ring-1 focus-visible:ring-red-500 dark:hover:bg-red-950/40"
                                           title="Delete Job"
                                         >
                                           <Trash2 className="h-3.5 w-3.5" />
@@ -3767,17 +4237,16 @@ export default function App() {
                           );
                         })
                       )}
-
                     </div>
                   </div>
-
                 </div>
 
                 {/* Right Panel: Side Panel Stats & Template Info (col-span-4) */}
-                <div className={`col-span-12 lg:col-span-4 flex-col gap-4 sm:gap-6 ${
-                  mobileDashboardTab === "preview" ? "flex" : "hidden lg:flex"
-                }`}>
-                  
+                <div
+                  className={`col-span-12 flex-col gap-4 sm:gap-6 lg:col-span-4 ${
+                    mobileDashboardTab === "preview" ? "flex" : "hidden lg:flex"
+                  }`}
+                >
                   {/* Workflow stats - Backlog / Mocked
                   <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
                     <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-4">Workflow Summary</h3>
@@ -3807,60 +4276,70 @@ export default function App() {
                   */}
 
                   {/* Dark Immersive Preview Panel */}
-                  <div className="bg-[#0F172A] border border-slate-800 rounded-xl p-5 shadow-lg text-white flex-1 flex flex-col justify-between">
+                  <div className="flex flex-1 flex-col justify-between rounded-xl border border-slate-800 bg-[#0F172A] p-5 text-white shadow-lg">
                     <div>
-                      <h3 className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 flex justify-between items-center">
+                      <h3 className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-widest text-slate-400 uppercase">
                         <span>Quick Preview</span>
                         {previewJob && (
                           <div className="flex items-center gap-1.5">
                             {previewJob.duration && previewJob.duration !== "--:--" && (
-                              <span className="text-[8px] bg-slate-800 text-slate-300 px-1.5 py-0.5 rounded border border-slate-700 font-mono">
+                              <span className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 font-mono text-[8px] text-slate-300">
                                 {previewJob.duration}
                               </span>
                             )}
-                            <span className="text-[8px] bg-blue-500/15 text-blue-400 px-1.5 py-0.5 rounded border border-blue-500/20 font-mono normal-case shrink-0 truncate max-w-[150px]" title={previewJob.filename}>
+                            <span
+                              className="max-w-[150px] shrink-0 truncate rounded border border-blue-500/20 bg-blue-500/15 px-1.5 py-0.5 font-mono text-[8px] text-blue-400 normal-case"
+                              title={previewJob.filename}
+                            >
                               Active: {previewJob.filename}
                             </span>
                           </div>
                         )}
                       </h3>
-                      
-                      <div className="space-y-4 mt-4 overflow-y-auto max-h-[450px] lg:max-h-[580px] xl:max-h-[680px] pr-2 scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent">
+
+                      <div className="mt-4 max-h-[450px] scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent space-y-4 overflow-y-auto pr-2 lg:max-h-[580px] xl:max-h-[680px]">
                         {!previewJob ? (
-                          <div className="p-8 text-center text-slate-400 font-sans">
-                            <FileAudio className="h-8 w-8 mx-auto mb-3 text-slate-600" />
-                            <div className="text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">No Active Preview</div>
-                            <p className="text-[11px] text-slate-400 max-w-xs mx-auto leading-relaxed">
-                              Upload an audio file or select a completed transcription job to view its live transcript preview.
+                          <div className="p-8 text-center font-sans text-slate-400">
+                            <FileAudio className="mx-auto mb-3 h-8 w-8 text-slate-600" />
+                            <div className="mb-1 text-xs font-bold tracking-wider text-slate-300 uppercase">
+                              No Active Preview
+                            </div>
+                            <p className="mx-auto max-w-xs text-[11px] leading-relaxed text-slate-400">
+                              Upload an audio file or select a completed transcription job to view
+                              its live transcript preview.
                             </p>
                           </div>
                         ) : previewJob.status === "failed" ? (
-                          <div className="p-4 bg-red-950/30 border border-red-900/40 rounded-lg text-red-400">
-                            <div className="flex items-center gap-2 mb-1.5 font-bold text-xs uppercase tracking-wider">
+                          <div className="rounded-lg border border-red-900/40 bg-red-950/30 p-4 text-red-400">
+                            <div className="mb-1.5 flex items-center gap-2 text-xs font-bold tracking-wider uppercase">
                               <AlertCircle className="h-4 w-4 shrink-0" />
                               <span>Pipeline Error</span>
                             </div>
-                            <p className="text-[11px] leading-relaxed text-slate-300 mb-3">
-                              {previewJob.error || "The transcription pipeline failed for this audio track. Please check model capacity or API configuration."}
+                            <p className="mb-3 text-[11px] leading-relaxed text-slate-300">
+                              {previewJob.error ||
+                                "The transcription pipeline failed for this audio track. Please check model capacity or API configuration."}
                             </p>
-                            
-                            {(previewJob.error?.toLowerCase().includes("high demand") || 
-                              previewJob.error?.toLowerCase().includes("busy") || 
+
+                            {(previewJob.error?.toLowerCase().includes("high demand") ||
+                              previewJob.error?.toLowerCase().includes("busy") ||
                               previewJob.error?.toLowerCase().includes("503") ||
                               previewJob.error?.toLowerCase().includes("quota") ||
                               previewJob.error?.toLowerCase().includes("rate limit")) && (
-                              <div className="mb-3 p-2 bg-amber-500/10 border border-amber-500/20 rounded text-[11px] text-amber-300 flex items-center gap-1.5">
-                                <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-                                <span>High demand across AI endpoints. Standoff delays and fallbacks were attempted. Please wait a moment and retry.</span>
+                              <div className="mb-3 flex items-center gap-1.5 rounded border border-amber-500/20 bg-amber-500/10 p-2 text-[11px] text-amber-300">
+                                <Clock className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                                <span>
+                                  High demand across AI endpoints. Standoff delays and fallbacks
+                                  were attempted. Please wait a moment and retry.
+                                </span>
                               </div>
                             )}
 
-                            <div className="flex items-center gap-2 flex-wrap">
+                            <div className="flex flex-wrap items-center gap-2">
                               {previewJob.hasAudioFile && (
                                 <button
                                   type="button"
                                   onClick={() => handleRetranscribe(previewJob.id, promptStyle)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/50 transition-colors cursor-pointer"
+                                  className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-600/30 px-3 py-1.5 text-xs font-bold tracking-wider text-emerald-300 uppercase transition-colors hover:bg-emerald-600/50"
                                 >
                                   <RotateCcw className="h-3.5 w-3.5 text-emerald-400" />
                                   Try Again
@@ -3869,7 +4348,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={openApiSetupGuide}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold uppercase tracking-wider rounded bg-blue-600/30 text-blue-300 border border-blue-500/40 hover:bg-blue-600/50 transition-colors cursor-pointer"
+                                className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-blue-500/40 bg-blue-600/30 px-3 py-1.5 text-xs font-bold tracking-wider text-blue-300 uppercase transition-colors hover:bg-blue-600/50"
                               >
                                 <Key className="h-3.5 w-3.5 text-blue-400" />
                                 Google Cloud & API Setup Guide
@@ -3878,11 +4357,19 @@ export default function App() {
                           </div>
                         ) : (
                           parsedLines.map((line, idx) => (
-                            <div key={idx} className={idx === 1 ? "border-l-2 border-slate-700 pl-4" : ""}>
-                              <div className={`text-[9px] font-mono font-bold mb-1 ${line.speakerColorClass}`}>
+                            <div
+                              key={idx}
+                              className={idx === 1 ? "border-l-2 border-slate-700 pl-4" : ""}
+                            >
+                              <div
+                                className={`mb-1 font-mono text-[9px] font-bold ${line.speakerColorClass}`}
+                              >
                                 {line.header}
                               </div>
-                              <p className="text-[11px] leading-relaxed text-slate-300 line-clamp-3" title={line.text}>
+                              <p
+                                className="line-clamp-3 text-[11px] leading-relaxed text-slate-300"
+                                title={line.text}
+                              >
                                 {line.text}
                               </p>
                             </div>
@@ -3892,7 +4379,7 @@ export default function App() {
                     </div>
 
                     {previewJob && previewJob.status !== "failed" && (
-                      <div className="mt-5 pt-4 border-t border-slate-800/80 shrink-0">
+                      <div className="mt-5 shrink-0 border-t border-slate-800/80 pt-4">
                         <button
                           onClick={() => {
                             if (previewJob.id === "sample-sarah") {
@@ -3901,40 +4388,40 @@ export default function App() {
                               handleSelectJob(previewJob.id);
                             }
                           }}
-                          className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-[10px] uppercase tracking-wider rounded-lg shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer hover:shadow-lg hover:shadow-blue-500/10 active:scale-[0.98]"
+                          className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-600 py-2.5 text-[10px] font-bold tracking-wider text-white uppercase shadow-md transition-all hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-500/10 active:scale-[0.98]"
                         >
                           Review Full Transcript
                           <ArrowRight className="h-3 w-3" />
                         </button>
                       </div>
                     )}
-
                   </div>
-
                 </div>
-
               </motion.div>
             )}
-
           </AnimatePresence>
         </div>
 
         {/* Footer / Status Bar */}
-        <footer className="h-10 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between px-3 sm:px-6 text-xs text-slate-500 dark:text-slate-400 shrink-0 select-none transition-colors">
+        <footer className="flex h-10 shrink-0 items-center justify-between border-t border-slate-200 bg-white px-3 text-xs text-slate-500 transition-colors select-none sm:px-6 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
           <div className="flex items-center gap-3">
             <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 dark:text-slate-300">
-              <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
-              <span className="hidden xs:inline">ScribeNode Active Engine</span>
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500"></span>
+              <span className="xs:inline hidden">ScribeNode Active Engine</span>
               <span className="xs:hidden font-mono text-[10px]">Active</span>
             </div>
           </div>
           <button
             onClick={() => setShowAboutModal(true)}
-            className="flex items-center gap-1.5 sm:gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:text-blue-600 dark:hover:text-blue-400 bg-slate-100/80 dark:bg-slate-800/80 hover:bg-blue-50/80 dark:hover:bg-slate-800 px-2.5 sm:px-3 py-1 rounded-md border border-slate-200/80 dark:border-slate-700/80 transition-all cursor-pointer shadow-2xs group"
+            className="group flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-200/80 bg-slate-100/80 px-2.5 py-1 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:bg-blue-50/80 hover:text-blue-600 sm:gap-2 sm:px-3 dark:border-slate-700/80 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-blue-400"
           >
-            <Sparkles className="w-3.5 h-3.5 text-blue-500 group-hover:scale-110 transition-transform" />
-            <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">v1.7.0</span>
-            <span className="text-[10px] text-slate-400 dark:text-slate-500 font-normal border-l border-slate-200 dark:border-slate-700 pl-1.5 sm:pl-2 hidden xs:inline">About & Release Notes</span>
+            <Sparkles className="h-3.5 w-3.5 text-blue-500 transition-transform group-hover:scale-110" />
+            <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
+              v1.7.0
+            </span>
+            <span className="xs:inline hidden border-l border-slate-200 pl-1.5 text-[10px] font-normal text-slate-400 sm:pl-2 dark:border-slate-700 dark:text-slate-500">
+              About & Release Notes
+            </span>
           </button>
         </footer>
 
@@ -3963,7 +4450,6 @@ export default function App() {
             fetchJobsList();
           }}
         />
-
       </main>
     </div>
   );

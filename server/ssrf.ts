@@ -129,7 +129,7 @@ const BANNED_HOSTNAMES = new Set([
   "metadata",
   "metadata.google.internal",
   "metadata.internal",
-  "instance-data"
+  "instance-data",
 ]);
 
 const BANNED_DOMAIN_SUFFIXES = [
@@ -139,7 +139,7 @@ const BANNED_DOMAIN_SUFFIXES = [
   ".lan",
   ".home",
   ".corp",
-  ".intranet"
+  ".intranet",
 ];
 
 /**
@@ -179,7 +179,9 @@ export async function verifyDnsHostRecords(hostname: string): Promise<string[]> 
   // If the hostname itself is an IP literal, test directly
   if (net.isIP(hostname)) {
     if (isRestrictedIp(hostname)) {
-      throw new Error(`Access to restricted IP address (${hostname}) is blocked (SSRF protection).`);
+      throw new Error(
+        `Access to restricted IP address (${hostname}) is blocked (SSRF protection).`
+      );
     }
     return [hostname];
   }
@@ -271,13 +273,16 @@ export const DEFAULT_ALLOWED_HOSTS: readonly string[] = Object.freeze([
   "bandcamp.com",
   "patreon.com",
   "vimeo.com",
-  "substack.com"
+  "substack.com",
 ]);
 
 export function getAllowedHosts(): string[] {
   const envVal = process.env.ALLOWED_REMOTE_DOMAINS || process.env.ALLOWED_REMOTE_HOSTS;
   if (envVal) {
-    const custom = envVal.split(",").map(h => h.trim().toLowerCase()).filter(Boolean);
+    const custom = envVal
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
     return Array.from(new Set([...DEFAULT_ALLOWED_HOSTS, ...custom]));
   }
   return [...DEFAULT_ALLOWED_HOSTS];
@@ -295,7 +300,7 @@ export function isAllowedHost(hostname: string, customAllowed?: string[]): boole
     return true;
   }
 
-  return allowlist.some(allowed => host.endsWith("." + allowed.toLowerCase().trim()));
+  return allowlist.some((allowed) => host.endsWith("." + allowed.toLowerCase().trim()));
 }
 
 export interface ValidateUrlOptions {
@@ -325,7 +330,12 @@ export async function validateUrlForSsrf(
   }
 
   // Reject path traversal sequences in raw URL input
-  if (trimmed.includes("/../") || trimmed.includes("/..") || trimmed.includes("\\..\\") || /(?:%2e|%252e){2}/i.test(trimmed)) {
+  if (
+    trimmed.includes("/../") ||
+    trimmed.includes("/..") ||
+    trimmed.includes("\\..\\") ||
+    /(?:%2e|%252e){2}/i.test(trimmed)
+  ) {
     throw new Error("Invalid URL: Path traversal sequence ('..') is not permitted.");
   }
 
@@ -338,7 +348,9 @@ export async function validateUrlForSsrf(
 
   // 1. Protocol validation
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    throw new Error(`Invalid protocol '${parsed.protocol}': Only 'http:' and 'https:' are permitted.`);
+    throw new Error(
+      `Invalid protocol '${parsed.protocol}': Only 'http:' and 'https:' are permitted.`
+    );
   }
 
   // 2. Port validation
@@ -346,7 +358,9 @@ export async function validateUrlForSsrf(
     const portNum = parseInt(parsed.port, 10);
     const allowedPorts = [80, 443, 8080, 8443];
     if (isNaN(portNum) || !allowedPorts.includes(portNum)) {
-      throw new Error(`Invalid port '${parsed.port}': Only standard web ports (80, 443, 8080, 8443) are allowed.`);
+      throw new Error(
+        `Invalid port '${parsed.port}': Only standard web ports (80, 443, 8080, 8443) are allowed.`
+      );
     }
   }
 
@@ -361,9 +375,10 @@ export async function validateUrlForSsrf(
   }
 
   // Host allowlist verification
-  const allowedList = options.allowedHosts && options.allowedHosts.length > 0
-    ? options.allowedHosts
-    : getAllowedHosts();
+  const allowedList =
+    options.allowedHosts && options.allowedHosts.length > 0
+      ? options.allowedHosts
+      : getAllowedHosts();
 
   if (!allowedList.includes(hostname) && !allowedList.includes("*")) {
     const isAllowedSubdomain = allowedList.some((allowed) => {
@@ -371,7 +386,9 @@ export async function validateUrlForSsrf(
       return hostname.endsWith(`.${p}`);
     });
     if (!isAllowedSubdomain) {
-      throw new Error(`Host '${hostname}' is not in the allowed domains list. Set ALLOWED_REMOTE_DOMAINS in your environment to permit this domain.`);
+      throw new Error(
+        `Host '${hostname}' is not in the allowed domains list. Set ALLOWED_REMOTE_DOMAINS in your environment to permit this domain.`
+      );
     }
   }
 
@@ -510,7 +527,13 @@ export async function safeFetch(
   targetUrl: string | URL,
   options: SafeFetchOptions = {}
 ): Promise<Response> {
-  const { maxRedirects = 5, timeoutMs = 30000, skipDns = false, allowedHosts, ...fetchOptions } = options;
+  const {
+    maxRedirects = 5,
+    timeoutMs = 30000,
+    skipDns = false,
+    allowedHosts,
+    ...fetchOptions
+  } = options;
 
   let currentUrl = typeof targetUrl === "string" ? targetUrl : targetUrl.toString();
   let remainingRedirects = maxRedirects;
@@ -523,12 +546,11 @@ export async function safeFetch(
       // Validate current hop against SSRF rules and host allowlist
       const validated = await validateUrlForSsrf(currentUrl, {
         skipDns,
-        allowedHosts
+        allowedHosts,
       });
 
-      const allowedList = allowedHosts && allowedHosts.length > 0
-        ? allowedHosts
-        : getAllowedHosts();
+      const allowedList =
+        allowedHosts && allowedHosts.length > 0 ? allowedHosts : getAllowedHosts();
 
       // Resolve and reconstruct safe URL strictly from allow-listed host and sanitized path
       const safeUrlString = sanitizeAndResolveSafeUrl(validated, allowedList);
@@ -536,7 +558,7 @@ export async function safeFetch(
       const response = await fetch(safeUrlString, {
         ...fetchOptions,
         redirect: "manual",
-        signal: controller.signal
+        signal: controller.signal,
       });
 
       // Handle redirect status codes (301, 302, 303, 307, 308)

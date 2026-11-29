@@ -3,7 +3,7 @@ import {
   AudioTranscriptionConfigMode,
   AudioTranscriptionConfig,
   ThinkingLevel,
-  FinishReason
+  FinishReason,
 } from "@google/genai";
 
 export { AudioTranscriptionConfigMode, ThinkingLevel, FinishReason };
@@ -14,15 +14,17 @@ export type { AudioTranscriptionConfig };
  * 'verbatim' maps to AudioTranscriptionConfigMode.VERBATIM.
  * 'clean', 'combined', 'timestamped', 'custom' map to AudioTranscriptionConfigMode.SMART (disfluency & filler filtering).
  */
-export function mapPromptStyleToTranscriptionMode(promptStyle?: string): AudioTranscriptionConfigMode {
+export function mapPromptStyleToTranscriptionMode(
+  promptStyle?: string
+): AudioTranscriptionConfigMode {
   if (!promptStyle) return AudioTranscriptionConfigMode.SMART;
   switch (promptStyle) {
-    case 'verbatim':
+    case "verbatim":
       return AudioTranscriptionConfigMode.VERBATIM;
-    case 'clean':
-    case 'combined':
-    case 'timestamped':
-    case 'custom':
+    case "clean":
+    case "combined":
+    case "timestamped":
+    case "custom":
     default:
       return AudioTranscriptionConfigMode.SMART;
   }
@@ -42,19 +44,21 @@ export function buildAudioTranscriptionConfig(options?: {
   const style = options?.promptStyle;
 
   // Determine if diarization is requested (Combined or Verbatim default to true)
-  const needsDiarization = options?.diarization !== undefined
-    ? options.diarization
-    : (style === 'combined' || style === 'verbatim');
+  const needsDiarization =
+    options?.diarization !== undefined
+      ? options.diarization
+      : style === "combined" || style === "verbatim";
 
   // Determine if word timestamps are requested (Combined or Timestamped default to true)
-  const needsWordTimestamps = options?.wordTimestamp !== undefined
-    ? options.wordTimestamp
-    : (style === 'combined' || style === 'timestamped');
+  const needsWordTimestamps =
+    options?.wordTimestamp !== undefined
+      ? options.wordTimestamp
+      : style === "combined" || style === "timestamped";
 
   if (options?.promptStyle) {
     // In Gemini API, SMART mode is incompatible with diarization & timestamps.
     // When diarization or timestamps are enabled (or when style is verbatim), use VERBATIM mode.
-    if (needsDiarization || needsWordTimestamps || style === 'verbatim') {
+    if (needsDiarization || needsWordTimestamps || style === "verbatim") {
       config.mode = AudioTranscriptionConfigMode.VERBATIM;
     } else {
       config.mode = AudioTranscriptionConfigMode.SMART;
@@ -119,7 +123,7 @@ Follow these strict output and formatting standards regardless of default model 
 
 export function getSystemInstruction(style: string): string {
   switch (style) {
-    case 'combined':
+    case "combined":
       return `${BASE_TRANSCRIPTION_STANDARDS}
 
 ---
@@ -141,7 +145,7 @@ export function getSystemInstruction(style: string): string {
 
 [01:15] **Speaker B**: Exactly. We have four points today...`;
 
-    case 'timestamped':
+    case "timestamped":
       return `${BASE_TRANSCRIPTION_STANDARDS}
 
 ---
@@ -152,7 +156,7 @@ export function getSystemInstruction(style: string): string {
 3. **DIVIDER:** Add a horizontal rule "---" on its own line below the title/hosts header, followed by a blank line.
 4. **TIMESTAMPS:** Add clear macro timestamps in the format "[MM:SS]" or "[HH:MM:SS]" at the beginning of each natural paragraph or major topic shift. Place each timestamped paragraph on its own line separated by a blank line. Do not summarize or skip content.`;
 
-    case 'verbatim':
+    case "verbatim":
       return `${BASE_TRANSCRIPTION_STANDARDS}
 
 ---
@@ -163,7 +167,7 @@ export function getSystemInstruction(style: string): string {
 3. **DIVIDER:** Add a horizontal rule "---" on its own line below the title/hosts header, followed by a blank line.
 4. **SPEAKER TURNS:** Infer speaker names from conversational context or use consistent IDs (e.g. "**Mark Horstman**:", "**Speaker A**:"). Group continuous speech into cohesive paragraphs. Insert a blank line between speaker turns.`;
 
-    case 'clean':
+    case "clean":
     default:
       return `${BASE_TRANSCRIPTION_STANDARDS}
 
@@ -182,10 +186,16 @@ export function getSystemInstruction(style: string): string {
  * This model natively performs disfluency removal, multi-speaker diarization, and timestamping.
  * The prompt focuses on precise Markdown schema, speaker attribution, and clean layout.
  */
-export function buildTranscribeModelPrompt(promptStyle: string, customPrompt?: string, customVocabulary?: string[] | string): string {
+export function buildTranscribeModelPrompt(
+  promptStyle: string,
+  customPrompt?: string,
+  customVocabulary?: string[] | string
+): string {
   let vocabInstruction = "";
   if (customVocabulary) {
-    const terms = Array.isArray(customVocabulary) ? customVocabulary.filter(Boolean).join(", ") : customVocabulary.trim();
+    const terms = Array.isArray(customVocabulary)
+      ? customVocabulary.filter(Boolean).join(", ")
+      : customVocabulary.trim();
     if (terms) {
       vocabInstruction = `\n\nDomain Glossary & Vocabulary Hints:\nPlease accurately transcribe and prioritize spelling for these key terms, host/guest names, and domain vocabulary: ${terms}.`;
     }
@@ -201,7 +211,7 @@ Output Format Requirements:
   }
 
   switch (promptStyle) {
-    case 'combined':
+    case "combined":
       return `Transcribe this audio recording into a clean, publication-ready Markdown transcript.${vocabInstruction}
 
 Document Layout:
@@ -221,7 +231,7 @@ Formatting Rules:
 4. Group continuous speech into cohesive paragraphs. Insert a blank line between speaker turns.
 5. Return pure Markdown directly with no preambles, meta-commentary, or markdown code-block fences.`;
 
-    case 'timestamped':
+    case "timestamped":
       return `Transcribe this audio recording into a clean, publication-ready Markdown transcript with paragraph timestamps.${vocabInstruction}
 
 Document Layout:
@@ -241,7 +251,7 @@ Formatting Rules:
 4. Do not include speaker names in this mode.
 5. Return pure Markdown directly with no preambles or commentary.`;
 
-    case 'verbatim':
+    case "verbatim":
       return `Transcribe this audio recording into a clean, publication-ready Markdown transcript with speaker identification.${vocabInstruction}
 
 Document Layout:
@@ -261,7 +271,7 @@ Formatting Rules:
 4. Group continuous speech into cohesive paragraphs separated by blank lines. Do not include timestamps in this mode.
 5. Return pure Markdown directly with no preambles or commentary.`;
 
-    case 'clean':
+    case "clean":
     default:
       return `Transcribe this audio recording into a clean, publication-ready Markdown transcript.${vocabInstruction}
 
@@ -287,22 +297,32 @@ Formatting Rules:
  * Prompt generator for general reasoning fallback models (gemini-3.7-flash, gemini-3.6-flash, etc.).
  * Paired with getSystemInstruction() for comprehensive clean-verbatim rules.
  */
-export function buildTranscriptionPrompt(promptStyle: string, customPrompt?: string, customVocabulary?: string[] | string): string {
+export function buildTranscriptionPrompt(
+  promptStyle: string,
+  customPrompt?: string,
+  customVocabulary?: string[] | string
+): string {
   let basePrompt = "";
   if (customPrompt && customPrompt.trim()) {
     basePrompt = customPrompt.trim();
-  } else if (promptStyle === 'combined') {
-    basePrompt = "Please transcribe this audio recording into clean, publication-ready Markdown starting with exactly ONE H1 title line (# Title), followed by the identified hosts (**Hosts:** *Name 1, Name 2*), a horizontal divider (---), and timestamped speaker turns ([MM:SS] **Speaker Name**:), adhering strictly to the clean verbatim standards.";
-  } else if (promptStyle === 'timestamped') {
-    basePrompt = "Please transcribe this recording in Markdown format starting with exactly ONE H1 title line (# Title), followed by macro timestamps [MM:SS] or [HH:MM:SS] at natural paragraph breaks, adhering strictly to the polished clean verbatim transcription standards.";
-  } else if (promptStyle === 'verbatim') {
-    basePrompt = "Please transcribe this recording in Markdown format starting with exactly ONE H1 title line (# Title), with clearly identified speaker turns, adhering strictly to the polished clean verbatim transcription standards.";
+  } else if (promptStyle === "combined") {
+    basePrompt =
+      "Please transcribe this audio recording into clean, publication-ready Markdown starting with exactly ONE H1 title line (# Title), followed by the identified hosts (**Hosts:** *Name 1, Name 2*), a horizontal divider (---), and timestamped speaker turns ([MM:SS] **Speaker Name**:), adhering strictly to the clean verbatim standards.";
+  } else if (promptStyle === "timestamped") {
+    basePrompt =
+      "Please transcribe this recording in Markdown format starting with exactly ONE H1 title line (# Title), followed by macro timestamps [MM:SS] or [HH:MM:SS] at natural paragraph breaks, adhering strictly to the polished clean verbatim transcription standards.";
+  } else if (promptStyle === "verbatim") {
+    basePrompt =
+      "Please transcribe this recording in Markdown format starting with exactly ONE H1 title line (# Title), with clearly identified speaker turns, adhering strictly to the polished clean verbatim transcription standards.";
   } else {
-    basePrompt = "Please transcribe this entire recording following the strict polished clean verbatim standards. Do not summarize or skip spoken content.";
+    basePrompt =
+      "Please transcribe this entire recording following the strict polished clean verbatim standards. Do not summarize or skip spoken content.";
   }
 
   if (customVocabulary) {
-    const terms = Array.isArray(customVocabulary) ? customVocabulary.filter(Boolean).join(", ") : customVocabulary.trim();
+    const terms = Array.isArray(customVocabulary)
+      ? customVocabulary.filter(Boolean).join(", ")
+      : customVocabulary.trim();
     if (terms) {
       basePrompt += `\n\nDomain Glossary & Vocabulary Hints:\nPlease prioritize accuracy for these domain terms, proper nouns, and technical keywords: ${terms}.`;
     }
@@ -316,7 +336,11 @@ export function buildTranscriptionPrompt(promptStyle: string, customPrompt?: str
  * Supports timestamped lines [MM:SS] **Speaker Name**:, verbatim lines **Speaker Name**:,
  * and the **Hosts:** *Host 1, Host 2* line.
  */
-export function renameSpeakerInTranscript(transcript: string, oldName: string, newName: string): string {
+export function renameSpeakerInTranscript(
+  transcript: string,
+  oldName: string,
+  newName: string
+): string {
   if (!transcript || !oldName || !newName || oldName.trim() === newName.trim()) {
     return transcript || "";
   }
@@ -327,7 +351,10 @@ export function renameSpeakerInTranscript(transcript: string, oldName: string, n
   let updated = transcript;
 
   // 1. Replace timestamped speaker tags: [MM:SS] **Old Name**: -> [MM:SS] **New Name**:
-  const timestampRegex = new RegExp(`(\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]\\s*\\*\\*)${escapedOld}(\\*\\*:)`, "g");
+  const timestampRegex = new RegExp(
+    `(\\[\\d{1,2}:\\d{2}(?::\\d{2})?\\]\\s*\\*\\*)${escapedOld}(\\*\\*:)`,
+    "g"
+  );
   updated = updated.replace(timestampRegex, `$1${cleanNew}$2`);
 
   // 2. Replace non-timestamped speaker tags: **Old Name**: -> **New Name**:
@@ -338,7 +365,9 @@ export function renameSpeakerInTranscript(transcript: string, oldName: string, n
   const hostsRegex = /(\*\*Hosts:\*\*\s*\*?)([^\n*]+)(\*?)/gi;
   updated = updated.replace(hostsRegex, (match, prefix, namesStr, suffix) => {
     const names = namesStr.split(",").map((n: string) => n.trim());
-    const newNames = names.map((n: string) => (n.toLowerCase() === cleanOld.toLowerCase() ? cleanNew : n));
+    const newNames = names.map((n: string) =>
+      n.toLowerCase() === cleanOld.toLowerCase() ? cleanNew : n
+    );
     return `${prefix}${newNames.join(", ")}${suffix}`;
   });
 
@@ -374,7 +403,10 @@ export function extractSpeakersFromTranscript(transcript: string): string[] {
   // Extract from Hosts line if present
   const hostsMatch = transcript.match(/\*\*Hosts:\*\*\s*\*?([^\n*]+)\*?/i);
   if (hostsMatch && hostsMatch[1]) {
-    const names = hostsMatch[1].split(",").map(n => n.trim()).filter(Boolean);
+    const names = hostsMatch[1]
+      .split(",")
+      .map((n) => n.trim())
+      .filter(Boolean);
     for (const name of names) {
       if (name && !speakersSet.has(name)) {
         speakersSet.add(name);
@@ -397,7 +429,7 @@ export const DEFAULT_DOWNSTREAM_MODELS = [
   "gemini-3.1-flash-lite",
   "gemini-3.7-flash",
   "gemini-3.5-flash",
-  "gemini-3.5-flash-lite"
+  "gemini-3.5-flash-lite",
 ];
 
 export const DEFAULT_TRANSCRIPTION_MODELS = [
@@ -409,21 +441,16 @@ export const DEFAULT_TRANSCRIPTION_MODELS = [
   "gemini-3.1-flash-lite",
   "gemini-3.7-flash",
   "gemini-3.5-flash",
-  "gemini-3.5-flash-lite"
+  "gemini-3.5-flash-lite",
 ];
 
 export const DEFAULT_ANALYSIS_MODELS = [...DEFAULT_DOWNSTREAM_MODELS];
 
 /** Frontier-class reasoning models available for opt-in prioritization or deep synthesis (requires paid API key). */
-export const FRONTIER_MODELS = [
-  "gemini-4-argon"
-];
+export const FRONTIER_MODELS = ["gemini-4-argon"];
 
 /** All models that can be custom selected or prioritized by users in ScribeNode. */
-export const ALLOWED_SELECTABLE_MODELS = [
-  ...DEFAULT_TRANSCRIPTION_MODELS,
-  ...FRONTIER_MODELS
-];
+export const ALLOWED_SELECTABLE_MODELS = [...DEFAULT_TRANSCRIPTION_MODELS, ...FRONTIER_MODELS];
 
 export interface AvailableModelItem {
   name: string;
@@ -456,7 +483,7 @@ export async function queryAvailableGenAIModels(aiClient: GoogleGenAI): Promise<
           displayName: m.displayName || formatModelDisplayName(cleanName),
           supportedActions: actions,
           isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(cleanName),
-          isFrontier: FRONTIER_MODELS.includes(cleanName)
+          isFrontier: FRONTIER_MODELS.includes(cleanName),
         });
       }
     }
@@ -474,21 +501,21 @@ export async function queryAvailableGenAIModels(aiClient: GoogleGenAI): Promise<
     return {
       models,
       configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
-      timestamp: Date.now()
+      timestamp: Date.now(),
     };
   } catch (err) {
     console.warn("[Gemini API] Failed to query live models via aiClient.models.list():", err);
     return {
-      models: ALLOWED_SELECTABLE_MODELS.map(m => ({
+      models: ALLOWED_SELECTABLE_MODELS.map((m) => ({
         name: m,
         rawName: `models/${m}`,
         displayName: formatModelDisplayName(m),
         supportedActions: ["generateContent"],
         isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(m),
-        isFrontier: FRONTIER_MODELS.includes(m)
+        isFrontier: FRONTIER_MODELS.includes(m),
       })),
       configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
-      timestamp: Date.now()
+      timestamp: Date.now(),
     };
   }
 }
@@ -536,7 +563,10 @@ export function getTranscriptionModelsForJob(duration?: string | number | null):
  */
 export function normalizeModelId(modelId?: string): string {
   if (!modelId || typeof modelId !== "string") return PRIMARY_TRANSCRIPTION_MODEL;
-  const clean = modelId.trim().toLowerCase().replace(/^models\//, "");
+  const clean = modelId
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//, "");
   if (clean === "gemini-2.5-flash" || clean === "gemini-2.5-flash-lite") {
     return "gemini-3.5-flash-lite";
   }
@@ -579,14 +609,12 @@ export function formatModelDisplayName(modelId?: string): string {
     default:
       return modelId
         .split("-")
-        .map(w => w.charAt(0).toUpperCase() + w.slice(1))
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
         .join(" ");
   }
 }
 
-const ALLOWED_GENAI_HOSTS: readonly string[] = [
-  "generativelanguage.googleapis.com",
-];
+const ALLOWED_GENAI_HOSTS: readonly string[] = ["generativelanguage.googleapis.com"];
 
 export function isGenerativeLanguageHost(hostname: string): boolean {
   if (!hostname || typeof hostname !== "string") return false;
@@ -619,16 +647,23 @@ export function containsGenerativeLanguageEndpoint(text: string): boolean {
 
   // Check for contextual API text identifiers without raw domain substring checks
   const lower = text.toLowerCase();
-  return (
-    lower.includes("generative language api") ||
-    lower.includes("generativelanguage api")
-  );
+  return lower.includes("generative language api") || lower.includes("generativelanguage api");
 }
 
 export function categorizeModelError(err: any): {
   friendlyMessage: string;
   shortBadge: string;
-  category: 'high_demand' | 'rate_limit' | 'config_error' | 'auth_error' | 'timeout' | 'not_found' | 'duration_limit' | 'empty_response' | 'continuation' | 'general';
+  category:
+    | "high_demand"
+    | "rate_limit"
+    | "config_error"
+    | "auth_error"
+    | "timeout"
+    | "not_found"
+    | "duration_limit"
+    | "empty_response"
+    | "continuation"
+    | "general";
 } {
   const msg = typeof err === "string" ? err : err?.message || String(err || "");
   const lower = msg.toLowerCase();
@@ -648,7 +683,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Model demand too high, try again later",
       shortBadge: "Demand too high (503)",
-      category: "high_demand"
+      category: "high_demand",
     };
   }
 
@@ -664,7 +699,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Model rate limit or quota reached, try again later",
       shortBadge: "Rate limit (429)",
-      category: "rate_limit"
+      category: "rate_limit",
     };
   }
 
@@ -684,7 +719,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "API key invalid or Generative Language API disabled in Google Cloud",
       shortBadge: "API key / 403 issue",
-      category: "auth_error"
+      category: "auth_error",
     };
   }
 
@@ -702,7 +737,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Model not correctly configured for requested parameters",
       shortBadge: "Config error (400)",
-      category: "config_error"
+      category: "config_error",
     };
   }
 
@@ -719,7 +754,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Model response timed out, try again later",
       shortBadge: "Timed out (504)",
-      category: "timeout"
+      category: "timeout",
     };
   }
 
@@ -728,16 +763,20 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Model not found or unsupported in current region",
       shortBadge: "Model not found (404)",
-      category: "not_found"
+      category: "not_found",
     };
   }
 
   // 7. Duration limit
-  if (lower.includes("59m") || lower.includes("duration") || lower.includes("exceeds model limit")) {
+  if (
+    lower.includes("59m") ||
+    lower.includes("duration") ||
+    lower.includes("exceeds model limit")
+  ) {
     return {
       friendlyMessage: "Audio exceeds 59-minute duration limit for this model",
       shortBadge: "Exceeds 59m limit",
-      category: "duration_limit"
+      category: "duration_limit",
     };
   }
 
@@ -754,7 +793,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Model returned empty or malformed response, automated failover active",
       shortBadge: "Empty/malformed",
-      category: "empty_response"
+      category: "empty_response",
     };
   }
 
@@ -769,7 +808,7 @@ export function categorizeModelError(err: any): {
     return {
       friendlyMessage: "Output exceeded single-request decode limit, automated continuation active",
       shortBadge: "Continuation required",
-      category: "continuation"
+      category: "continuation",
     };
   }
 
@@ -777,7 +816,7 @@ export function categorizeModelError(err: any): {
   return {
     friendlyMessage: "Model temporarily unavailable, try again later",
     shortBadge: "Model unavailable",
-    category: "general"
+    category: "general",
   };
 }
 
@@ -808,7 +847,10 @@ export function formatFallbackReason(fromModel: string, toModel: string, rawErro
   }
 }
 
-export function formatAllModelsFailedMessage(lastError?: any, errorsByModel?: Record<string, string>): string {
+export function formatAllModelsFailedMessage(
+  lastError?: any,
+  errorsByModel?: Record<string, string>
+): string {
   const errCat = categorizeModelError(lastError);
   if (errCat.category === "auth_error") {
     return `Generative Language API is disabled or API key is invalid: Please verify your GEMINI_API_KEY in Settings or Google Cloud Console.`;
@@ -824,7 +866,11 @@ export function formatAllModelsFailedMessage(lastError?: any, errorsByModel?: Re
 
 export function formatGeminiErrorMessage(err: any): string {
   const msg = typeof err === "string" ? err : err?.message || String(err || "");
-  if (containsGenerativeLanguageEndpoint(msg) || msg.includes("has not been used in project") || msg.includes("is disabled")) {
+  if (
+    containsGenerativeLanguageEndpoint(msg) ||
+    msg.includes("has not been used in project") ||
+    msg.includes("is disabled")
+  ) {
     return `Generative Language API is disabled: Please enable 'generativelanguage.googleapis.com' in your Google Cloud Project (https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com).`;
   }
   if (msg.includes("API_KEY_INVALID") || msg.includes("API key not valid")) {
@@ -833,7 +879,7 @@ export function formatGeminiErrorMessage(err: any): string {
   if (msg.includes("PERMISSION_DENIED") || msg.includes("403")) {
     return `Google Cloud Permission Denied (403): Ensure the 'Generative Language API' (generativelanguage.googleapis.com) is enabled for your project in Google Cloud Console.`;
   }
-  
+
   const categorized = categorizeModelError(err);
   if (categorized.category === "high_demand") {
     return `Model demand too high across Gemini transcription endpoints. Please wait a few moments and try again later.`;
@@ -847,7 +893,7 @@ export function formatGeminiErrorMessage(err: any): string {
   if (categorized.category === "empty_response") {
     return `Model returned empty response. Automated failover was attempted.`;
   }
-  
+
   return msg;
 }
 
@@ -861,9 +907,9 @@ export function formatSecondsToTimestamp(seconds: number): string {
   const mins = Math.floor((total % 3600) / 60);
   const secs = total % 60;
   if (hrs > 0) {
-    return `[${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}]`;
+    return `[${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}]`;
   }
-  return `[${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}]`;
+  return `[${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}]`;
 }
 
 /**
@@ -883,9 +929,12 @@ export function parseOffsetToSeconds(offset?: string | number): number {
 export function splitIntoParagraphs(text: string, targetSentencesPerPara: number = 3): string[] {
   if (!text || !text.trim()) return [];
   const trimmed = text.trim();
-  
+
   // If text already has distinct paragraphs, return them
-  const existingParas = trimmed.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const existingParas = trimmed
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean);
   if (existingParas.length > 1) {
     return existingParas;
   }
@@ -946,21 +995,33 @@ export function inferSpeakerNamesFromTranscript(
     const text = turn.text;
 
     // Self identification: "I'm <Name>" or "I am <Name>" or "My name is <Name>"
-    const selfMatch = text.match(/\b(?:I'm|I am|My name is|This is)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/);
+    const selfMatch = text.match(
+      /\b(?:I'm|I am|My name is|This is)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/
+    );
     if (selfMatch && selfMatch[1] && !nameMap.has(turn.speakerId)) {
       const candidateName = selfMatch[1].trim();
-      if (!/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(candidateName)) {
+      if (
+        !/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(
+          candidateName
+        )
+      ) {
         nameMap.set(turn.speakerId, candidateName);
       }
     }
 
     // Co-host identification: "co-host <Name>", "with <Name>", "joined by <Name>"
-    const coHostMatch = text.match(/\b(?:co-host|joined by|with me is|with)\s*[:,\.]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/);
+    const coHostMatch = text.match(
+      /\b(?:co-host|joined by|with me is|with)\s*[:,\.]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/
+    );
     if (coHostMatch && coHostMatch[1]) {
       const coHostName = coHostMatch[1].trim();
-      const otherTurn = turns.find(t => t.speakerId !== turn.speakerId);
+      const otherTurn = turns.find((t) => t.speakerId !== turn.speakerId);
       if (otherTurn && !nameMap.has(otherTurn.speakerId)) {
-        if (!/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(coHostName)) {
+        if (
+          !/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(
+            coHostName
+          )
+        ) {
           nameMap.set(otherTurn.speakerId, coHostName);
         }
       }
@@ -982,32 +1043,37 @@ export interface TranscriptionTurn {
  */
 export function formatTurnsToMarkdown(
   turns: TranscriptionTurn[],
-  promptStyle: string = 'combined',
+  promptStyle: string = "combined",
   title?: string
 ): string {
   if (!turns || turns.length === 0) return "";
 
-  const uniqueSpeakers = Array.from(new Set(turns.map(t => t.speakerName).filter(Boolean)));
+  const uniqueSpeakers = Array.from(new Set(turns.map((t) => t.speakerName).filter(Boolean)));
   const cleanTitle = title || "Audio Transcript";
 
   let header = `# ${cleanTitle}\n`;
-  if ((promptStyle === 'combined' || promptStyle === 'verbatim') && uniqueSpeakers.length > 0) {
+  if ((promptStyle === "combined" || promptStyle === "verbatim") && uniqueSpeakers.length > 0) {
     header += `**Hosts:** *${uniqueSpeakers.join(", ")}*\n\n---\n\n`;
   } else {
     header += `\n---\n\n`;
   }
 
-  if (promptStyle === 'combined') {
-    const body = turns.map(t => `${formatSecondsToTimestamp(t.startTimeSeconds)} **${t.speakerName}**: ${t.text}`).join("\n\n");
+  if (promptStyle === "combined") {
+    const body = turns
+      .map((t) => `${formatSecondsToTimestamp(t.startTimeSeconds)} **${t.speakerName}**: ${t.text}`)
+      .join("\n\n");
     return `${header}${body}`.trim();
-  } else if (promptStyle === 'timestamped') {
-    const body = turns.map(t => `${formatSecondsToTimestamp(t.startTimeSeconds)} ${t.text}`).join("\n\n");
+  } else if (promptStyle === "timestamped") {
+    const body = turns
+      .map((t) => `${formatSecondsToTimestamp(t.startTimeSeconds)} ${t.text}`)
+      .join("\n\n");
     return `${header}${body}`.trim();
-  } else if (promptStyle === 'verbatim') {
-    const body = turns.map(t => `**${t.speakerName}**: ${t.text}`).join("\n\n");
+  } else if (promptStyle === "verbatim") {
+    const body = turns.map((t) => `**${t.speakerName}**: ${t.text}`).join("\n\n");
     return `${header}${body}`.trim();
-  } else { // 'clean' or 'custom'
-    const body = turns.map(t => t.text).join("\n\n");
+  } else {
+    // 'clean' or 'custom'
+    const body = turns.map((t) => t.text).join("\n\n");
     return `${header}${body}`.trim();
   }
 }
@@ -1019,7 +1085,7 @@ export function formatTurnsToMarkdown(
  */
 export function buildStructuringPrompt(
   rawTranscript: string,
-  promptStyle: string = 'combined',
+  promptStyle: string = "combined",
   audioTitle?: string,
   customPrompt?: string
 ): string {
@@ -1033,7 +1099,7 @@ You are an expert audio transcriptionist and podcast editor. Transform the raw s
 
 ### CRITICAL REQUIREMENTS:
 1. **Accurate Title & Hosts:**
-   - Infer a concise, professional episode title (e.g. "# Strategy Mid-Course Corrections") based on the actual discussion topic, or use "# ${audioTitle || 'Audio Transcript'}".
+   - Infer a concise, professional episode title (e.g. "# Strategy Mid-Course Corrections") based on the actual discussion topic, or use "# ${audioTitle || "Audio Transcript"}".
    - Identify the actual names of the podcast hosts and speakers from their conversational self-introductions and cues (e.g. "I'm Johna Till Johnson, CEO of Nemertes, and I'm here with my co-host John Burke, CTO of Nemertes").
    - List ONLY the identified human host names on the Hosts line: "**Hosts:** *Johna Till Johnson, John Burke*". Never list more hosts than actually speak.
 2. **True Speaker Turns & Diarization:**
@@ -1047,7 +1113,7 @@ You are an expert audio transcriptionist and podcast editor. Transform the raw s
 4. **Sponsor & Intro Layout:**
    - Format sponsor reads and intro announcements into clean, distinct paragraphs under the appropriate speaker.
 
-${customPrompt ? `### CUSTOM INSTRUCTIONS:\n${customPrompt}\n` : ''}
+${customPrompt ? `### CUSTOM INSTRUCTIONS:\n${customPrompt}\n` : ""}
 
 ### RAW TRANSCRIPT:
 ${rawTranscript}
@@ -1059,7 +1125,7 @@ ${rawTranscript}
  */
 export function cleanFallbackTranscript(
   text: string,
-  promptStyle: string = 'combined',
+  promptStyle: string = "combined",
   title?: string
 ): string {
   if (!text || !text.trim()) return "";
@@ -1074,17 +1140,30 @@ export function cleanFallbackTranscript(
 
   // Try to infer host names from introductory remarks
   const hostNames: string[] = [];
-  const selfMatch = cleanedText.match(/\b(?:I'm|I am|My name is|This is)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/);
+  const selfMatch = cleanedText.match(
+    /\b(?:I'm|I am|My name is|This is)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/
+  );
   if (selfMatch && selfMatch[1]) {
     const name = selfMatch[1].trim();
-    if (!/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(name)) {
+    if (
+      !/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(
+        name
+      )
+    ) {
       hostNames.push(name);
     }
   }
-  const coHostMatch = cleanedText.match(/\b(?:co-host|joined by|with me is)\s*[:,\.]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/);
+  const coHostMatch = cleanedText.match(
+    /\b(?:co-host|joined by|with me is)\s*[:,\.]?\s*([A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,2})/
+  );
   if (coHostMatch && coHostMatch[1]) {
     const name = coHostMatch[1].trim();
-    if (!/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(name) && !hostNames.includes(name)) {
+    if (
+      !/^(Here|Listening|Going|Looking|Talking|Thinking|Starting|Welcome|Very|Good|Happy)/i.test(
+        name
+      ) &&
+      !hostNames.includes(name)
+    ) {
       hostNames.push(name);
     }
   }
@@ -1112,19 +1191,27 @@ export async function refineTranscriptWithLLM(params: {
   customPrompt?: string;
   modelsToTry?: string[];
 }): Promise<string> {
-  const { aiClient, rawTranscript, promptStyle = 'combined', audioTitle, customPrompt } = params;
+  const { aiClient, rawTranscript, promptStyle = "combined", audioTitle, customPrompt } = params;
   if (!rawTranscript || !rawTranscript.trim()) return "";
 
   // If already structured markdown with title, divider and host or speaker tags, return immediately
-  const isAlreadyStructured = rawTranscript.startsWith("# ") && 
-    rawTranscript.includes("---") && 
-    (rawTranscript.includes("**Hosts:**") || /\[\d{2}:\d{2}\]\s+\*\*/.test(rawTranscript) || /\*\*[A-Z][a-z]+.*?\*\*:/.test(rawTranscript));
-  
+  const isAlreadyStructured =
+    rawTranscript.startsWith("# ") &&
+    rawTranscript.includes("---") &&
+    (rawTranscript.includes("**Hosts:**") ||
+      /\[\d{2}:\d{2}\]\s+\*\*/.test(rawTranscript) ||
+      /\*\*[A-Z][a-z]+.*?\*\*:/.test(rawTranscript));
+
   if (isAlreadyStructured) {
     return rawTranscript.trim();
   }
 
-  const structuringPrompt = buildStructuringPrompt(rawTranscript, promptStyle, audioTitle, customPrompt);
+  const structuringPrompt = buildStructuringPrompt(
+    rawTranscript,
+    promptStyle,
+    audioTitle,
+    customPrompt
+  );
   const models = params.modelsToTry || DEFAULT_DOWNSTREAM_MODELS;
 
   for (const model of models) {
@@ -1134,9 +1221,9 @@ export async function refineTranscriptWithLLM(params: {
         model,
         contents: [
           {
-            text: structuringPrompt
-          }
-        ]
+            text: structuringPrompt,
+          },
+        ],
       });
 
       const refined = extractResponseText(response);
@@ -1163,7 +1250,12 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
   // 1. Direct string response
   if (typeof response === "string" && response.trim().length > 0) {
     const trimmed = response.trim();
-    if (!promptStyle || trimmed.startsWith("# ") || trimmed.startsWith("[00:") || (trimmed.startsWith("**") && trimmed.includes("\n\n"))) {
+    if (
+      !promptStyle ||
+      trimmed.startsWith("# ") ||
+      trimmed.startsWith("[00:") ||
+      (trimmed.startsWith("**") && trimmed.includes("\n\n"))
+    ) {
       return trimmed;
     }
     return cleanFallbackTranscript(trimmed, promptStyle, title);
@@ -1179,7 +1271,7 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
 
         for (const part of candidate.content.parts) {
           if (!part) continue;
-          
+
           // Skip thought / internal reasoning parts
           if (part.thought === true) continue;
 
@@ -1200,7 +1292,7 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
             hasAudioTranscription = true;
             const at = part.audioTranscription;
             const speakerId = at.speakerLabel || "spk_0";
-            
+
             let text = "";
             if (typeof at === "string" && at.trim()) {
               text = at.trim();
@@ -1225,7 +1317,7 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
               rawTurns.push({
                 speakerId,
                 text,
-                startTimeSeconds: startSeconds
+                startTimeSeconds: startSeconds,
               });
             }
           }
@@ -1239,7 +1331,10 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
           }
 
           if (!promptStyle) {
-            return rawTurns.map(t => t.text).join(" ").trim();
+            return rawTurns
+              .map((t) => t.text)
+              .join(" ")
+              .trim();
           }
 
           // Normalize speaker mapping (e.g. spk_0 -> Speaker 1)
@@ -1267,11 +1362,11 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
             speakerMap.set(spkId, humanName);
           }
 
-          const turns: TranscriptionTurn[] = rawTurns.map(t => ({
+          const turns: TranscriptionTurn[] = rawTurns.map((t) => ({
             speakerId: t.speakerId,
             speakerName: speakerMap.get(t.speakerId) || "Speaker 1",
             startTimeSeconds: t.startTimeSeconds,
-            text: t.text
+            text: t.text,
           }));
 
           return formatTurnsToMarkdown(turns, promptStyle, title);
@@ -1279,8 +1374,16 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
 
         // If standard text parts were found
         if (rawTextParts.length > 0) {
-          const joined = rawTextParts.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
-          if (!promptStyle || joined.startsWith("# ") || joined.startsWith("[00:") || (joined.startsWith("**") && joined.includes("\n\n"))) {
+          const joined = rawTextParts
+            .join("\n\n")
+            .replace(/\n{3,}/g, "\n\n")
+            .trim();
+          if (
+            !promptStyle ||
+            joined.startsWith("# ") ||
+            joined.startsWith("[00:") ||
+            (joined.startsWith("**") && joined.includes("\n\n"))
+          ) {
             return joined;
           }
           return cleanFallbackTranscript(joined, promptStyle, title);
@@ -1344,7 +1447,10 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
 
   // Strip candidateCount / candidate_count on Gemini 4 models (unsupported parameter)
   // and strip candidateCount > 1 on Gemini 3.5 Flash-Lite / other modern models (HTTP 400).
-  if (sanitized.candidate_count !== undefined && (isGemini4Model || sanitized.candidate_count > 1)) {
+  if (
+    sanitized.candidate_count !== undefined &&
+    (isGemini4Model || sanitized.candidate_count > 1)
+  ) {
     delete sanitized.candidate_count;
   }
   if (sanitized.candidateCount !== undefined && (isGemini4Model || sanitized.candidateCount > 1)) {
@@ -1390,7 +1496,8 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
   ) {
     sanitized.thinkingConfig = {
       ...sanitized.thinkingConfig,
-      thinkingLevel: sanitized.thinkingConfig.thinkingLevel === "MINIMAL" ? ThinkingLevel.LOW : "low"
+      thinkingLevel:
+        sanitized.thinkingConfig.thinkingLevel === "MINIMAL" ? ThinkingLevel.LOW : "low",
     };
   }
 
@@ -1405,7 +1512,8 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
   ) {
     sanitized.thinkingConfig = {
       ...sanitized.thinkingConfig,
-      thinkingLevel: sanitized.thinkingConfig.thinkingLevel === "XHIGH" ? ThinkingLevel.HIGH : "high"
+      thinkingLevel:
+        sanitized.thinkingConfig.thinkingLevel === "XHIGH" ? ThinkingLevel.HIGH : "high",
     };
   }
 
@@ -1424,7 +1532,13 @@ export async function generateContentWithFallback(params: {
   customVocabulary?: string[];
   languageCodes?: string[];
   onModelSelected?: (model: string) => void;
-  onFallbackTransition?: (fromModel: string, toModel: string, reason: string, friendlyReason?: string, rawError?: any) => void;
+  onFallbackTransition?: (
+    fromModel: string,
+    toModel: string,
+    reason: string,
+    friendlyReason?: string,
+    rawError?: any
+  ) => void;
   onModelError?: (model: string, rawError: any, friendlyError: string, shortBadge: string) => void;
   modelsToTry?: string[];
   maxRetries?: number;
@@ -1442,13 +1556,15 @@ export async function generateContentWithFallback(params: {
     // When retries are not explicitly configured:
     // If fallback models exist, limit to 1 retry (2 attempts max) to fail over swiftly and avoid proxy timeouts.
     // Only the final model gets up to 2 retries (3 attempts).
-    const maxRetries = hasExplicitRetries ? params.maxRetries! : (hasNextModel ? 1 : 2);
+    const maxRetries = hasExplicitRetries ? params.maxRetries! : hasNextModel ? 1 : 2;
     let delay = params.initialDelayMs ?? (hasExplicitRetries ? 1000 : 500);
-    
+
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         if (attempt > 0) {
-          console.log(`[Gemini API] Retrying model: ${model} (attempt ${attempt}/${maxRetries}) after delay of ${delay}ms...`);
+          console.log(
+            `[Gemini API] Retrying model: ${model} (attempt ${attempt}/${maxRetries}) after delay of ${delay}ms...`
+          );
           await new Promise((resolve) => setTimeout(resolve, delay));
           delay *= 2; // exponential backoff
         } else {
@@ -1462,7 +1578,7 @@ export async function generateContentWithFallback(params: {
             console.error("Error in onModelSelected callback:", err);
           }
         }
-        
+
         const isTranscribeModel = model.includes("transcribe");
         let modelConfig = params.config ? { ...params.config } : {};
         let modelContents = params.contents;
@@ -1472,31 +1588,35 @@ export async function generateContentWithFallback(params: {
           if (isTranscribeModel) {
             // Transcribe models: NEVER pass developer systemInstruction (avoids HTTP 400 parameter errors)
             delete modelConfig.systemInstruction;
-            
+
             // Inject audioTranscriptionConfig for transcribe model
             modelConfig = {
               ...modelConfig,
               audioTranscriptionConfig: buildAudioTranscriptionConfig({
                 promptStyle: params.promptStyle,
                 customVocabulary: params.customVocabulary,
-                languageCodes: params.languageCodes
-              })
+                languageCodes: params.languageCodes,
+              }),
             };
 
             if (Object.keys(modelConfig).length === 0) {
               modelConfig = undefined;
             }
-            
+
             modelContents = [
               {
                 fileData: {
                   fileUri: params.fileUri,
-                  mimeType: params.mimeType || "audio/mp3"
-                }
+                  mimeType: params.mimeType || "audio/mp3",
+                },
               },
               {
-                text: buildTranscribeModelPrompt(params.promptStyle, params.customPrompt, params.customVocabulary)
-              }
+                text: buildTranscribeModelPrompt(
+                  params.promptStyle,
+                  params.customPrompt,
+                  params.customVocabulary
+                ),
+              },
             ];
           } else {
             // Non-transcribe models (gemini-4-hydrogen, gemini-3.8-flash, gemini-3.7-flash, gemini-3.6-flash, etc.):
@@ -1506,18 +1626,22 @@ export async function generateContentWithFallback(params: {
             // 2. Inject comprehensive developer system instruction
             modelConfig = {
               systemInstruction: getSystemInstruction(params.promptStyle),
-              ...modelConfig
+              ...modelConfig,
             };
             modelContents = [
               {
                 fileData: {
                   fileUri: params.fileUri,
-                  mimeType: params.mimeType || "audio/mp3"
-                }
+                  mimeType: params.mimeType || "audio/mp3",
+                },
               },
               {
-                text: buildTranscriptionPrompt(params.promptStyle, params.customPrompt, params.customVocabulary)
-              }
+                text: buildTranscriptionPrompt(
+                  params.promptStyle,
+                  params.customPrompt,
+                  params.customVocabulary
+                ),
+              },
             ];
           }
         } else {
@@ -1525,9 +1649,10 @@ export async function generateContentWithFallback(params: {
           if (isTranscribeModel) {
             // Sanitize systemInstruction for transcribe models
             if (modelConfig?.systemInstruction) {
-              const sysInstruction = typeof modelConfig.systemInstruction === "string"
-                ? modelConfig.systemInstruction
-                : modelConfig.systemInstruction?.parts?.map((p: any) => p.text).join("\n") || "";
+              const sysInstruction =
+                typeof modelConfig.systemInstruction === "string"
+                  ? modelConfig.systemInstruction
+                  : modelConfig.systemInstruction?.parts?.map((p: any) => p.text).join("\n") || "";
 
               delete modelConfig.systemInstruction;
 
@@ -1594,7 +1719,11 @@ export async function generateContentWithFallback(params: {
           const candidate = response?.candidates?.[0];
           const finishReason = candidate?.finishReason;
           const blockReason = response?.promptFeedback?.blockReason;
-          const reasonInfo = finishReason ? ` (finishReason: ${finishReason})` : blockReason ? ` (blockReason: ${blockReason})` : '';
+          const reasonInfo = finishReason
+            ? ` (finishReason: ${finishReason})`
+            : blockReason
+              ? ` (blockReason: ${blockReason})`
+              : "";
           throw new Error(`Model ${model} returned empty or blank text response${reasonInfo}.`);
         }
 
@@ -1608,7 +1737,7 @@ export async function generateContentWithFallback(params: {
               promptStyle: params.promptStyle,
               audioTitle: params.audioTitle,
               customPrompt: params.customPrompt,
-              modelsToTry: DEFAULT_DOWNSTREAM_MODELS
+              modelsToTry: DEFAULT_DOWNSTREAM_MODELS,
             });
             if (refined && refined.trim().length > 0) {
               finalTranscript = refined;
@@ -1621,33 +1750,45 @@ export async function generateContentWithFallback(params: {
         return { response, model, text: finalTranscript };
       } catch (error: any) {
         const errorMsg = error?.message || String(error);
-        const isHighDemand = errorMsg.includes("high demand") || 
-                             errorMsg.includes("Overloaded") || 
-                             errorMsg.includes("UNAVAILABLE") ||
-                             errorMsg.includes("503");
-        const isQuota = errorMsg.includes("429") || 
-                        errorMsg.includes("Resource exhausted") || 
-                        errorMsg.includes("RESOURCE_EXHAUSTED");
-        const isTransient = isHighDemand || 
-                            isQuota || 
-                            errorMsg.includes("rate limit") || 
-                            errorMsg.includes("temp") ||
-                            errorMsg.includes("timed out");
-        
-        console.warn(`[Gemini API] Model ${model} failed (attempt ${attempt + 1}/${maxRetries + 1}):`, errorMsg);
+        const isHighDemand =
+          errorMsg.includes("high demand") ||
+          errorMsg.includes("Overloaded") ||
+          errorMsg.includes("UNAVAILABLE") ||
+          errorMsg.includes("503");
+        const isQuota =
+          errorMsg.includes("429") ||
+          errorMsg.includes("Resource exhausted") ||
+          errorMsg.includes("RESOURCE_EXHAUSTED");
+        const isTransient =
+          isHighDemand ||
+          isQuota ||
+          errorMsg.includes("rate limit") ||
+          errorMsg.includes("temp") ||
+          errorMsg.includes("timed out");
+
+        console.warn(
+          `[Gemini API] Model ${model} failed (attempt ${attempt + 1}/${maxRetries + 1}):`,
+          errorMsg
+        );
         lastError = error;
         recordedErrors[model] = errorMsg;
 
         // When not explicitly configured for high retry counts, don't waste time repeating attempts on an
         // overloaded model if there is a healthy fallback model waiting in the cascade.
-        const shouldFastFailover = !hasExplicitRetries && hasNextModel && (isHighDemand || isQuota) && attempt >= 1;
+        const shouldFastFailover =
+          !hasExplicitRetries && hasNextModel && (isHighDemand || isQuota) && attempt >= 1;
 
         // If it's not a transient error, or we reached max retries, or should fast failover, don't retry this model, fall back to next model
         if (!isTransient || attempt === maxRetries || shouldFastFailover) {
           const categorized = categorizeModelError(error);
           if (params.onModelError) {
             try {
-              params.onModelError(model, error, categorized.friendlyMessage, categorized.shortBadge);
+              params.onModelError(
+                model,
+                error,
+                categorized.friendlyMessage,
+                categorized.shortBadge
+              );
             } catch (errCb) {
               console.error("Error in onModelError callback:", errCb);
             }
@@ -1669,7 +1810,9 @@ export async function generateContentWithFallback(params: {
   }
 
   const friendlyFinalMsg = formatAllModelsFailedMessage(lastError, recordedErrors);
-  const finalError = new Error(`${friendlyFinalMsg} (Root cause: ${lastError?.message || String(lastError || 'Unknown error')})`);
+  const finalError = new Error(
+    `${friendlyFinalMsg} (Root cause: ${lastError?.message || String(lastError || "Unknown error")})`
+  );
   (finalError as any).friendlyMessage = friendlyFinalMsg;
   (finalError as any).rawError = lastError;
   throw finalError;
