@@ -27,9 +27,9 @@ updates:
       # Maintain TypeScript within stable major version line to prevent compiler regressions
       - dependency-name: "typescript"
         update-types: ["version-update:semver-major"]
-      # Hold oxfmt at 0.79.0 until upstream ships a release containing the Oxc #30164 mimalloc x86-64-v2 fix (0.80.0 emits unguarded BMI2 rorx/bzhi/shlx instructions causing SIGILL on Xeon E5-2660 v2 runners)
+      # Hold oxfmt at 0.79.0 until upstream ships a release containing the Oxc #30164 mimalloc x86-64-v2 fix (0.80.0 and 0.81.0 linux-x64-gnu emit unguarded BMI2 rorx/bzhi/shlx/shrx instructions causing SIGILL on Xeon E5-2660 v2 runners)
       - dependency-name: "oxfmt"
-        versions: ["0.80.0"]
+        versions: ["0.80.0", "0.81.0"]
 
   # Track Dockerfile base image updates
   - package-ecosystem: "docker"
