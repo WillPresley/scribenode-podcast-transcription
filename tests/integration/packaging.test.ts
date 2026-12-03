@@ -84,6 +84,7 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     const workflow = fs.readFileSync(giteaWorkflowPath, "utf-8");
     expect(workflow).toContain("actions/checkout@v4");
     expect(workflow).toContain("actions/setup-node@v4");
+    expect(workflow).toContain("actions/cache@v4");
     expect(workflow).toContain("npm ci --no-fund");
     expect(workflow).toContain("npm run format:check");
     expect(workflow).toContain("npm run lint");
