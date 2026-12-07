@@ -23,8 +23,8 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "jszip": "^3.10.2",
-    "lucide-react": "^1.87.0",
-    "motion": "^14.13.0",
+    "lucide-react": "^1.88.0",
+    "motion": "^15.0.1",
     "multer": "^2.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
