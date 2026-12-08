@@ -18,13 +18,13 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@google/genai": "^3.7.0",
+    "@google/genai": "^3.8.0",
     "dotenv": "^18.0.9",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.5",
     "jszip": "^3.10.2",
-    "lucide-react": "^1.88.0",
-    "motion": "^15.0.1",
+    "lucide-react": "^1.89.0",
+    "motion": "^15.0.2",
     "multer": "^2.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -45,7 +45,7 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
