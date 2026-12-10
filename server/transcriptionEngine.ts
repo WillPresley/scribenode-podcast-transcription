@@ -1424,12 +1424,35 @@ export function extractResponseText(response: any, promptStyle?: string, title?:
 }
 
 /**
+ * Normalizes string thinking levels (e.g. "minimal", "low", "medium", "high", "xhigh")
+ * to strict uppercase @google/genai ThinkingLevel enum members expected by generateContent.
+ */
+function normalizeThinkingLevel(level: unknown): unknown {
+  if (typeof level !== "string") return level;
+  switch (level.trim().toLowerCase()) {
+    case "minimal":
+      return ThinkingLevel.MINIMAL;
+    case "low":
+      return ThinkingLevel.LOW;
+    case "medium":
+      return ThinkingLevel.MEDIUM;
+    case "high":
+      return ThinkingLevel.HIGH;
+    case "xhigh":
+      return ThinkingLevel.XHIGH;
+    default:
+      return level;
+  }
+}
+
+/**
  * Sanitizes model generation configuration according to modern Gemini API guidelines:
  * - Strips deprecated sampling parameters (temperature, top_p, top_k, topP, topK)
  *   to avoid 400 INVALID_ARGUMENT errors as Google enforces model defaults across Gemini 3+ and upcoming models.
  * - Migrates deprecated thinking_budget / thinkingBudget to thinkingConfig.thinkingLevel or removes it.
- * - Ensures thinkingLevel is placed properly in thinkingConfig.
- * - Enforces model-specific thinking level constraints (e.g. gemini-4-hydrogen and gemini-4-argon do not support minimal).
+ * - Normalizes thinkingLevel to strict uppercase ThinkingLevel enum members for generateContent.
+ * - Enforces model-specific thinking level constraints (e.g. gemini-4-hydrogen and gemini-4-argon do not support minimal;
+ *   ThinkingLevel.XHIGH is exclusive to gemini-4-hydrogen and gemini-4-neon).
  */
 export function sanitizeGenerationConfig(config?: any, model?: string): any {
   if (!config || typeof config !== "object") return config;
@@ -1466,11 +1489,11 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
     // Translate budget heuristically if thinkingConfig is not yet defined
     if (!sanitized.thinkingConfig) {
       if (typeof budget === "number" && budget <= 0) {
-        sanitized.thinkingConfig = { thinkingLevel: "minimal" };
+        sanitized.thinkingConfig = { thinkingLevel: ThinkingLevel.MINIMAL };
       } else if (typeof budget === "number" && budget > 0 && budget <= 1024) {
-        sanitized.thinkingConfig = { thinkingLevel: "low" };
+        sanitized.thinkingConfig = { thinkingLevel: ThinkingLevel.LOW };
       } else if (typeof budget === "number" && budget > 1024) {
-        sanitized.thinkingConfig = { thinkingLevel: "high" };
+        sanitized.thinkingConfig = { thinkingLevel: ThinkingLevel.HIGH };
       }
     }
   }
@@ -1483,21 +1506,27 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
     if (!sanitized.thinkingConfig) {
       sanitized.thinkingConfig = { thinkingLevel: level };
     } else if (!sanitized.thinkingConfig.thinkingLevel) {
-      sanitized.thinkingConfig.thinkingLevel = level;
+      sanitized.thinkingConfig = { ...sanitized.thinkingConfig, thinkingLevel: level };
+    }
+  }
+
+  // Normalize thinkingConfig.thinkingLevel to uppercase ThinkingLevel enum members without mutating caller object
+  if (sanitized.thinkingConfig && typeof sanitized.thinkingConfig.thinkingLevel === "string") {
+    const normalizedLevel = normalizeThinkingLevel(sanitized.thinkingConfig.thinkingLevel);
+    if (normalizedLevel !== sanitized.thinkingConfig.thinkingLevel) {
+      sanitized.thinkingConfig = {
+        ...sanitized.thinkingConfig,
+        thinkingLevel: normalizedLevel,
+      };
     }
   }
 
   // Model-specific optimizations:
-  // 1. Gemini 4 models (gemini-4-hydrogen, gemini-4-neon, gemini-4-argon, gemini-4-carbon) do not support "minimal" thinking level
-  if (
-    isGemini4Model &&
-    typeof sanitized.thinkingConfig?.thinkingLevel === "string" &&
-    sanitized.thinkingConfig.thinkingLevel.toLowerCase() === "minimal"
-  ) {
+  // 1. Gemini 4 models (gemini-4-hydrogen, gemini-4-neon, gemini-4-argon, gemini-4-carbon) do not support MINIMAL thinking level
+  if (isGemini4Model && sanitized.thinkingConfig?.thinkingLevel === ThinkingLevel.MINIMAL) {
     sanitized.thinkingConfig = {
       ...sanitized.thinkingConfig,
-      thinkingLevel:
-        sanitized.thinkingConfig.thinkingLevel === "MINIMAL" ? ThinkingLevel.LOW : "low",
+      thinkingLevel: ThinkingLevel.LOW,
     };
   }
 
@@ -1507,13 +1536,11 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
     model &&
     model !== "gemini-4-hydrogen" &&
     model !== "gemini-4-neon" &&
-    typeof sanitized.thinkingConfig?.thinkingLevel === "string" &&
-    sanitized.thinkingConfig.thinkingLevel.toLowerCase() === "xhigh"
+    sanitized.thinkingConfig?.thinkingLevel === ThinkingLevel.XHIGH
   ) {
     sanitized.thinkingConfig = {
       ...sanitized.thinkingConfig,
-      thinkingLevel:
-        sanitized.thinkingConfig.thinkingLevel === "XHIGH" ? ThinkingLevel.HIGH : "high",
+      thinkingLevel: ThinkingLevel.HIGH,
     };
   }
 
@@ -1691,18 +1718,30 @@ export async function generateContentWithFallback(params: {
         // Apply global sanitization (strip deprecated temperature/top_p/top_k and remap thinking_budget)
         modelConfig = sanitizeGenerationConfig(modelConfig, model);
 
-        let responsePromise = params.aiClient.models.generateContent({
+        const hasTimeout = Boolean(params.timeoutMs && params.timeoutMs > 0);
+        const abortController = hasTimeout ? new AbortController() : undefined;
+        const requestConfig = abortController
+          ? { ...(modelConfig || {}), abortSignal: abortController.signal }
+          : modelConfig;
+
+        const responsePromise = params.aiClient.models.generateContent({
           model,
           contents: modelContents,
-          config: modelConfig,
+          config: requestConfig,
         });
 
         let response: any;
-        if (params.timeoutMs && params.timeoutMs > 0) {
+        if (hasTimeout && abortController) {
+          // Guard against late async rejections if the underlying SDK fetch rejects after timeout wins the race
+          responsePromise.catch(() => {});
           let timer: any;
           const timeoutPromise = new Promise((_, reject) => {
             timer = setTimeout(() => {
-              reject(new Error(`Model ${model} request timed out after ${params.timeoutMs}ms.`));
+              const timeoutError = new Error(
+                `Model ${model} request timed out after ${params.timeoutMs}ms.`
+              );
+              reject(timeoutError);
+              abortController.abort(timeoutError);
             }, params.timeoutMs);
           });
           try {

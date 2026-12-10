@@ -618,13 +618,26 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(recordedErrors[0].badge).toBe("Demand too high (503)");
     });
 
-    it("aborts stalled model requests and fails over when timeoutMs is exceeded", async () => {
+    it("aborts stalled model requests via native config.abortSignal and fails over when timeoutMs is exceeded", async () => {
+      const capturedSignals: Array<AbortSignal | undefined> = [];
+
       const mockGenerateContent = vi
         .fn()
-        .mockImplementationOnce(
-          () => new Promise((resolve) => setTimeout(() => resolve({ text: "slow" }), 200))
-        )
-        .mockResolvedValueOnce({ text: "Fast fallback output" });
+        .mockImplementationOnce((req: any) => {
+          const signal: AbortSignal | undefined = req?.config?.abortSignal;
+          capturedSignals.push(signal);
+          return new Promise((resolve, reject) => {
+            const timer = setTimeout(() => resolve({ text: "slow" }), 200);
+            signal?.addEventListener("abort", () => {
+              clearTimeout(timer);
+              reject(new DOMException("The operation was aborted.", "AbortError"));
+            });
+          });
+        })
+        .mockImplementationOnce((req: any) => {
+          capturedSignals.push(req?.config?.abortSignal);
+          return Promise.resolve({ text: "Fast fallback output" });
+        });
 
       const mockAiClient: any = {
         models: {
@@ -632,17 +645,30 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
       };
 
+      const callerConfig = { systemInstruction: "Keep clean" };
+      const recordedErrors: Array<{ model: string; badge: string }> = [];
+
       const result = await generateContentWithFallback({
         aiClient: mockAiClient,
         contents: [{ text: "test" }],
+        config: callerConfig,
         modelsToTry: ["gemini-3.7-flash", "gemini-3.6-flash"],
         maxRetries: 0,
-        timeoutMs: 50,
+        timeoutMs: 40,
         initialDelayMs: 1,
+        onModelError: (model, _rawErr, _friendlyError, shortBadge) =>
+          recordedErrors.push({ model, badge: shortBadge }),
       });
 
       expect(result.model).toBe("gemini-3.6-flash");
       expect(result.response.text).toBe("Fast fallback output");
+      expect(capturedSignals.length).toBe(2);
+      expect(capturedSignals[0]).toBeInstanceOf(AbortSignal);
+      expect(capturedSignals[0]?.aborted).toBe(true);
+      expect(capturedSignals[1]).toBeInstanceOf(AbortSignal);
+      expect(capturedSignals[1]?.aborted).toBe(false);
+      expect(recordedErrors[0]?.badge).toBe("Timed out (504)");
+      expect((callerConfig as any).abortSignal).toBeUndefined();
     });
 
     it("performs fast failover to subsequent models when high demand 503 error occurs without explicit retries", async () => {
@@ -1172,31 +1198,44 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(result).toBeUndefined();
     });
 
-    it("migrates deprecated thinking_budget to thinkingConfig.thinkingLevel", () => {
+    it("migrates deprecated thinking_budget to uppercase ThinkingLevel enums", () => {
       const input = {
         thinking_budget: 0,
         systemInstruction: "Keep instructions",
       };
       const result = sanitizeGenerationConfig(input, "gemini-3.8-flash");
       expect(result.thinking_budget).toBeUndefined();
-      expect(result.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+      expect(result.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
+
+      const inputLow = {
+        thinkingBudget: 512,
+      };
+      const resultLow = sanitizeGenerationConfig(inputLow, "gemini-3.8-flash");
+      expect(resultLow.thinkingBudget).toBeUndefined();
+      expect(resultLow.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
 
       const inputHigh = {
         thinkingBudget: 2048,
       };
       const resultHigh = sanitizeGenerationConfig(inputHigh, "gemini-3.8-flash");
       expect(resultHigh.thinkingBudget).toBeUndefined();
-      expect(resultHigh.thinkingConfig).toEqual({ thinkingLevel: "high" });
+      expect(resultHigh.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.HIGH });
     });
 
-    it("places top-level thinking_level into thinkingConfig.thinkingLevel", () => {
+    it("places top-level thinking_level into thinkingConfig.thinkingLevel as uppercase ThinkingLevel enum", () => {
       const input = {
         thinking_level: "high",
         systemInstruction: "Solve riddle",
       };
       const result = sanitizeGenerationConfig(input, "gemini-3.8-flash");
       expect(result.thinking_level).toBeUndefined();
-      expect(result.thinkingConfig).toEqual({ thinkingLevel: "high" });
+      expect(result.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.HIGH });
+
+      const mediumInput = { thinkingConfig: { thinkingLevel: "medium" } };
+      const mediumResult = sanitizeGenerationConfig(mediumInput, "gemini-4-hydrogen");
+      expect(mediumResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MEDIUM });
+      // Caller thinkingConfig object must not be mutated
+      expect(mediumInput.thinkingConfig.thinkingLevel).toBe("medium");
     });
 
     it("handles null and undefined configurations gracefully", () => {
@@ -1204,13 +1243,13 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(sanitizeGenerationConfig(null)).toBeNull();
     });
 
-    it("promotes minimal thinking level to low across the Gemini 4 model family", () => {
+    it("promotes minimal thinking level to ThinkingLevel.LOW across the Gemini 4 model family", () => {
       const input = {
         thinkingConfig: { thinkingLevel: "minimal" },
         systemInstruction: "Argon prompt",
       };
       const result = sanitizeGenerationConfig(input, "gemini-4-argon");
-      expect(result.thinkingConfig).toEqual({ thinkingLevel: "low" });
+      expect(result.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
 
       const resultHydrogen = sanitizeGenerationConfig(
         {
@@ -1219,7 +1258,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-hydrogen"
       );
-      expect(resultHydrogen.thinkingConfig).toEqual({ thinkingLevel: "low" });
+      expect(resultHydrogen.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
 
       const resultHydrogenUpper = sanitizeGenerationConfig(
         {
@@ -1227,7 +1266,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-hydrogen"
       );
-      expect(resultHydrogenUpper.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+      expect(resultHydrogenUpper.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
 
       const resultNeon = sanitizeGenerationConfig(
         {
@@ -1235,7 +1274,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-neon"
       );
-      expect(resultNeon.thinkingConfig).toEqual({ thinkingLevel: "LOW" });
+      expect(resultNeon.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
 
       const resultCarbon = sanitizeGenerationConfig(
         {
@@ -1243,17 +1282,17 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-carbon"
       );
-      expect(resultCarbon.thinkingConfig).toEqual({ thinkingLevel: "low" });
+      expect(resultCarbon.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.LOW });
 
-      // Non-Gemini-4 models retain minimal
+      // Non-Gemini-4 models retain MINIMAL normalized to uppercase ThinkingLevel enum
       const resultFlash = sanitizeGenerationConfig(
         { thinkingConfig: { thinkingLevel: "minimal" } },
         "gemini-3.1-flash-lite"
       );
-      expect(resultFlash.thinkingConfig).toEqual({ thinkingLevel: "minimal" });
+      expect(resultFlash.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
     });
 
-    it("preserves XHIGH on gemini-4-hydrogen and gemini-4-neon and clamps XHIGH to HIGH on other models (@google/genai v3.6.1)", () => {
+    it("preserves XHIGH on gemini-4-hydrogen and gemini-4-neon and clamps XHIGH to HIGH on other models (@google/genai v3.9.0)", () => {
       expect(ThinkingLevel.XHIGH).toBe("XHIGH");
       expect(FinishReason.MALFORMED_RESPONSE).toBe("MALFORMED_RESPONSE");
       expect(FinishReason.MISSING_THOUGHT_SIGNATURE).toBe("MISSING_THOUGHT_SIGNATURE");
@@ -1269,7 +1308,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-hydrogen"
       );
-      expect(hydrogenResult.thinkingConfig).toEqual({ thinkingLevel: "XHIGH" });
+      expect(hydrogenResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.XHIGH });
 
       const neonResult = sanitizeGenerationConfig(
         {
@@ -1278,7 +1317,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-neon"
       );
-      expect(neonResult.thinkingConfig).toEqual({ thinkingLevel: "XHIGH" });
+      expect(neonResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.XHIGH });
 
       const argonResult = sanitizeGenerationConfig(
         {
@@ -1287,7 +1326,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-argon"
       );
-      expect(argonResult.thinkingConfig).toEqual({ thinkingLevel: "HIGH" });
+      expect(argonResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.HIGH });
 
       const carbonResult = sanitizeGenerationConfig(
         {
@@ -1295,7 +1334,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-4-carbon"
       );
-      expect(carbonResult.thinkingConfig).toEqual({ thinkingLevel: "HIGH" });
+      expect(carbonResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.HIGH });
 
       const flashResult = sanitizeGenerationConfig(
         {
@@ -1303,7 +1342,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         },
         "gemini-3.8-flash"
       );
-      expect(flashResult.thinkingConfig).toEqual({ thinkingLevel: "high" });
+      expect(flashResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.HIGH });
 
       // Caller thinkingConfig object must not be mutated
       expect(callerThinking.thinkingLevel).toBe("XHIGH");
