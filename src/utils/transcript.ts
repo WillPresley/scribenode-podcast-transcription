@@ -421,6 +421,8 @@ export const formatModelDisplayName = (modelId?: string): string => {
       return "Gemini 4 Hydrogen";
     case "gemini-4-argon":
       return "Gemini 4 Argon";
+    case "gemini-transcribe-1":
+      return "Gemini Transcribe 1";
     case "gemini-3.8-flash":
       return "Gemini 3.8 Flash";
     case "gemini-3.7-flash":

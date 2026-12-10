@@ -30,8 +30,12 @@ export function mapPromptStyleToTranscriptionMode(
   }
 }
 
+export const MAX_TRANSCRIBE_MODEL_DURATION_SECONDS = 8 * 60 * 60; // 8 hours = 28800 seconds (gemini-transcribe-1)
+export const MAX_TRANSCRIBE_DIARIZATION_DURATION_SECONDS = 15 * 60; // 15 minutes = 900 seconds (native diarization ceiling)
+
 /**
- * Helper to construct a structured AudioTranscriptionConfig object for speech recognition.
+ * Helper to construct a structured AudioTranscriptionConfig object for speech recognition
+ * (e.g. gemini-transcribe-1).
  */
 export function buildAudioTranscriptionConfig(options?: {
   promptStyle?: string;
@@ -39,15 +43,22 @@ export function buildAudioTranscriptionConfig(options?: {
   customVocabulary?: string[];
   diarization?: boolean;
   wordTimestamp?: boolean;
+  audioDurationSeconds?: number | null;
 }): AudioTranscriptionConfig {
   const config: AudioTranscriptionConfig = {};
   const style = options?.promptStyle;
 
-  // Determine if diarization is requested (Combined or Verbatim default to true)
+  const exceedsNativeDiarizationLimit =
+    options?.audioDurationSeconds != null &&
+    options.audioDurationSeconds > MAX_TRANSCRIBE_DIARIZATION_DURATION_SECONDS;
+
+  // Determine if diarization is requested (Combined or Verbatim default to true,
+  // unless audio duration exceeds gemini-transcribe-1's 15-minute native diarization ceiling
+  // and the caller did not explicitly force diarization)
   const needsDiarization =
     options?.diarization !== undefined
       ? options.diarization
-      : style === "combined" || style === "verbatim";
+      : (style === "combined" || style === "verbatim") && !exceedsNativeDiarizationLimit;
 
   // Determine if word timestamps are requested (Combined or Timestamped default to true)
   const needsWordTimestamps =
@@ -76,7 +87,8 @@ export function buildAudioTranscriptionConfig(options?: {
     config.languageCodes = options.languageCodes;
   }
   if (options?.customVocabulary && options.customVocabulary.length > 0) {
-    config.customVocabulary = options.customVocabulary;
+    // gemini-transcribe-1 supports up to 1,000 custom vocabulary biasing terms
+    config.customVocabulary = options.customVocabulary.slice(0, 1000);
   }
   return config;
 }
@@ -182,9 +194,8 @@ export function getSystemInstruction(style: string): string {
 }
 
 /**
- * Dedicated prompt generator for gemini-3.5-transcribe.
- * This model natively performs disfluency removal, multi-speaker diarization, and timestamping.
- * The prompt focuses on precise Markdown schema, speaker attribution, and clean layout.
+ * Dedicated prompt generator for specialized speech-to-text models (gemini-transcribe-1).
+ * Paired with AudioTranscriptionConfig and followed by ScribeNode's LLM structuring pass.
  */
 export function buildTranscribeModelPrompt(
   promptStyle: string,
@@ -449,8 +460,15 @@ export const DEFAULT_ANALYSIS_MODELS = [...DEFAULT_DOWNSTREAM_MODELS];
 /** Frontier-class reasoning models available for opt-in prioritization or deep synthesis (requires paid API key). */
 export const FRONTIER_MODELS = ["gemini-4-argon"];
 
+/** Dedicated speech-to-text (ASR) models available for opt-in prioritization (never part of default analysis or fallback cascade). */
+export const DEDICATED_SPEECH_MODELS = ["gemini-transcribe-1"];
+
 /** All models that can be custom selected or prioritized by users in ScribeNode. */
-export const ALLOWED_SELECTABLE_MODELS = [...DEFAULT_TRANSCRIPTION_MODELS, ...FRONTIER_MODELS];
+export const ALLOWED_SELECTABLE_MODELS = [
+  ...DEFAULT_TRANSCRIPTION_MODELS,
+  ...FRONTIER_MODELS,
+  ...DEDICATED_SPEECH_MODELS,
+];
 
 export interface AvailableModelItem {
   name: string;
@@ -459,6 +477,7 @@ export interface AvailableModelItem {
   supportedActions: string[];
   isConfiguredInCascade: boolean;
   isFrontier?: boolean;
+  isDedicatedSpeech?: boolean;
 }
 
 /**
@@ -484,6 +503,7 @@ export async function queryAvailableGenAIModels(aiClient: GoogleGenAI): Promise<
           supportedActions: actions,
           isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(cleanName),
           isFrontier: FRONTIER_MODELS.includes(cleanName),
+          isDedicatedSpeech: DEDICATED_SPEECH_MODELS.includes(cleanName),
         });
       }
     }
@@ -513,14 +533,13 @@ export async function queryAvailableGenAIModels(aiClient: GoogleGenAI): Promise<
         supportedActions: ["generateContent"],
         isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(m),
         isFrontier: FRONTIER_MODELS.includes(m),
+        isDedicatedSpeech: DEDICATED_SPEECH_MODELS.includes(m),
       })),
       configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
       timestamp: Date.now(),
     };
   }
 }
-
-export const MAX_TRANSCRIBE_MODEL_DURATION_SECONDS = 59 * 60; // 59 minutes = 3540 seconds
 
 export function parseDurationToSeconds(duration?: string | number | null): number | null {
   if (duration === null || duration === undefined) return null;
@@ -557,9 +576,9 @@ export function getTranscriptionModelsForJob(duration?: string | number | null):
 }
 
 /**
- * Normalizes model IDs and automatically migrates deprecated model strings.
- * Gemini 2.5 Flash (gemini-2.5-flash) and Gemini 2.5 Flash Lite are deprecated
- * by Google AI Studio and automatically upgraded to gemini-3.5-flash-lite.
+ * Normalizes model IDs and automatically migrates deprecated/superseded model strings.
+ * - Gemini 2.5 Flash / Flash-Lite -> gemini-3.5-flash-lite
+ * - Legacy gemini-3.5-transcribe -> gemini-transcribe-1
  */
 export function normalizeModelId(modelId?: string): string {
   if (!modelId || typeof modelId !== "string") return PRIMARY_TRANSCRIPTION_MODEL;
@@ -569,6 +588,9 @@ export function normalizeModelId(modelId?: string): string {
     .replace(/^models\//, "");
   if (clean === "gemini-2.5-flash" || clean === "gemini-2.5-flash-lite") {
     return "gemini-3.5-flash-lite";
+  }
+  if (clean === "gemini-3.5-transcribe") {
+    return "gemini-transcribe-1";
   }
   return clean;
 }
@@ -584,6 +606,8 @@ export function formatModelDisplayName(modelId?: string): string {
       return "Gemini 4 Argon";
     case "gemini-4-carbon":
       return "Gemini 4 Carbon";
+    case "gemini-transcribe-1":
+      return "Gemini Transcribe 1";
     case "gemini-3.8-flash":
       return "Gemini 3.8 Flash";
     case "gemini-3.7-flash":
@@ -770,12 +794,13 @@ export function categorizeModelError(err: any): {
   // 7. Duration limit
   if (
     lower.includes("59m") ||
+    lower.includes("8h") ||
     lower.includes("duration") ||
     lower.includes("exceeds model limit")
   ) {
     return {
-      friendlyMessage: "Audio exceeds 59-minute duration limit for this model",
-      shortBadge: "Exceeds 59m limit",
+      friendlyMessage: "Audio exceeds maximum duration limit for this model",
+      shortBadge: "Duration limit exceeded",
       category: "duration_limit",
     };
   }
@@ -837,7 +862,7 @@ export function formatFallbackReason(fromModel: string, toModel: string, rawErro
     case "timeout":
       return `Response timed out on ${fromName} – automated failover to ${toName} active.`;
     case "duration_limit":
-      return `Audio duration exceeds limit on ${fromName} (>59m) – routed to ${toName}.`;
+      return `Audio duration exceeds limit on ${fromName} – routed to ${toName}.`;
     case "empty_response":
       return `Empty response from ${fromName} – automated failover to ${toName} active.`;
     case "continuation":
@@ -1556,6 +1581,7 @@ export async function generateContentWithFallback(params: {
   fileUri?: string;
   mimeType?: string;
   audioTitle?: string;
+  audioDurationSeconds?: number | null;
   customVocabulary?: string[];
   languageCodes?: string[];
   onModelSelected?: (model: string) => void;
@@ -1616,13 +1642,14 @@ export async function generateContentWithFallback(params: {
             // Transcribe models: NEVER pass developer systemInstruction (avoids HTTP 400 parameter errors)
             delete modelConfig.systemInstruction;
 
-            // Inject audioTranscriptionConfig for transcribe model
+            // Inject audioTranscriptionConfig for dedicated ASR model (gemini-transcribe-1)
             modelConfig = {
               ...modelConfig,
               audioTranscriptionConfig: buildAudioTranscriptionConfig({
                 promptStyle: params.promptStyle,
                 customVocabulary: params.customVocabulary,
                 languageCodes: params.languageCodes,
+                audioDurationSeconds: params.audioDurationSeconds,
               }),
             };
 

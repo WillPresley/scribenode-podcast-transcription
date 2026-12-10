@@ -98,6 +98,8 @@ export interface AvailableModelItem {
   displayName: string;
   supportedActions: string[];
   isConfiguredInCascade: boolean;
+  isFrontier?: boolean;
+  isDedicatedSpeech?: boolean;
 }
 
 export interface ModelStatusInfo {
@@ -111,6 +113,7 @@ export interface ModelStatusInfo {
   modelErrors?: Record<string, ModelErrorDetails>;
   isCustomSelection?: boolean;
   isFrontierSelection?: boolean;
+  isDedicatedSpeechSelection?: boolean;
   availableLiveModels?: AvailableModelItem[];
   liveModelsVerifiedAt?: number;
 }

@@ -99,7 +99,10 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                         modelStatus.status === "optimal"
                           ? modelStatus.isFrontierSelection
                             ? "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                            : modelStatus.isDedicatedSpeechSelection ||
+                                modelStatus.activeModel === "gemini-transcribe-1"
+                              ? "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                           : modelStatus.status === "fallback_active"
                             ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                             : "border-red-200 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950/60 dark:text-red-300"
@@ -108,7 +111,10 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                       {modelStatus.status === "optimal"
                         ? modelStatus.isFrontierSelection
                           ? "Frontier Tier"
-                          : "Optimal Tier"
+                          : modelStatus.isDedicatedSpeechSelection ||
+                              modelStatus.activeModel === "gemini-transcribe-1"
+                            ? "Dedicated ASR"
+                            : "Optimal Tier"
                         : modelStatus.status === "fallback_active"
                           ? "Failover Engaged"
                           : "High Demand"}
@@ -134,6 +140,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                     </label>
                     {(modelStatus.isCustomSelection ||
                       modelStatus.isFrontierSelection ||
+                      modelStatus.isDedicatedSpeechSelection ||
                       modelStatus.activeModel !== modelStatus.primaryModel) && (
                       <button
                         type="button"
@@ -155,6 +162,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                     >
                       {allModels.map((m) => {
                         const isFrontier = m === "gemini-4-argon";
+                        const isDedicatedSpeech = m === "gemini-transcribe-1";
                         const isPrimary = m === modelStatus.primaryModel;
                         return (
                           <option
@@ -167,7 +175,9 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                               ? "★ (Flagship Default)"
                               : isFrontier
                                 ? "⚡ (Frontier Model - Paid Tier)"
-                                : ""}
+                                : isDedicatedSpeech
+                                  ? "— Dedicated ASR (Opt-In)"
+                                  : ""}
                           </option>
                         );
                       })}
@@ -181,44 +191,74 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                 </div>
 
                 {/* Notice / Reason banner if applicable */}
-                {modelStatus.lastFallbackReason && (
-                  <div
-                    className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${
-                      modelStatus.status === "degraded"
-                        ? "border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-                        : modelStatus.isFrontierSelection
-                          ? "border-purple-200 bg-purple-50/90 text-purple-900 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300"
-                          : modelStatus.isCustomSelection
-                            ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
-                            : "border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
-                    }`}
-                  >
-                    <AlertCircle
-                      className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                        modelStatus.status === "degraded"
-                          ? "text-red-600 dark:text-red-400"
-                          : modelStatus.isFrontierSelection
-                            ? "text-purple-600 dark:text-purple-400"
-                            : modelStatus.isCustomSelection
-                              ? "text-indigo-600 dark:text-indigo-400"
-                              : "text-amber-600 dark:text-amber-400"
-                      }`}
-                    />
+                {(modelStatus.isDedicatedSpeechSelection ||
+                  modelStatus.activeModel === "gemini-transcribe-1") &&
+                modelStatus.status === "optimal" ? (
+                  <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-[11px] text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
                     <div className="min-w-0 leading-snug">
-                      <div className="text-[11px] font-bold">
-                        {modelStatus.status === "degraded"
-                          ? "High Demand Notice"
-                          : modelStatus.isFrontierSelection
-                            ? "Frontier Priority Active"
-                            : modelStatus.isCustomSelection
-                              ? "Custom Priority Active"
-                              : "Failover Status"}
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-slate-700 dark:text-slate-300">
-                        {modelStatus.lastFallbackReason}
+                      <div className="text-[11px] font-bold">Dedicated ASR Trade-Offs</div>
+                      <div className="mt-1 space-y-1 text-[10px] text-slate-700 dark:text-slate-300">
+                        <p>
+                          <span className="font-semibold text-teal-800 dark:text-teal-300">
+                            Best for:
+                          </span>{" "}
+                          Up to 8h audio, noisy/accented speech, word-level timestamps, and
+                          1,000-term glossary biasing.
+                        </p>
+                        <p>
+                          <span className="font-semibold text-amber-900 dark:text-amber-300">
+                            Drawbacks:
+                          </span>{" "}
+                          Native speaker diarization only works on clips under 15 min, SMART mode
+                          cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM
+                          pass for Markdown & host names (extra latency & output tokens). Keep{" "}
+                          <span className="font-semibold">Gemini 4 Hydrogen</span> for most
+                          podcasts.
+                        </p>
                       </div>
                     </div>
                   </div>
+                ) : (
+                  modelStatus.lastFallbackReason && (
+                    <div
+                      className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${
+                        modelStatus.status === "degraded"
+                          ? "border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+                          : modelStatus.isFrontierSelection
+                            ? "border-purple-200 bg-purple-50/90 text-purple-900 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300"
+                            : modelStatus.isCustomSelection
+                              ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
+                              : "border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
+                      }`}
+                    >
+                      <AlertCircle
+                        className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                          modelStatus.status === "degraded"
+                            ? "text-red-600 dark:text-red-400"
+                            : modelStatus.isFrontierSelection
+                              ? "text-purple-600 dark:text-purple-400"
+                              : modelStatus.isCustomSelection
+                                ? "text-indigo-600 dark:text-indigo-400"
+                                : "text-amber-600 dark:text-amber-400"
+                        }`}
+                      />
+                      <div className="min-w-0 leading-snug">
+                        <div className="text-[11px] font-bold">
+                          {modelStatus.status === "degraded"
+                            ? "High Demand Notice"
+                            : modelStatus.isFrontierSelection
+                              ? "Frontier Priority Active"
+                              : modelStatus.isCustomSelection
+                                ? "Custom Priority Active"
+                                : "Failover Status"}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-slate-700 dark:text-slate-300">
+                          {modelStatus.lastFallbackReason}
+                        </div>
+                      </div>
+                    </div>
+                  )
                 )}
 
                 {/* Footer Links in Left Column on Desktop */}
@@ -303,6 +343,11 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                                   {m === "gemini-4-argon" && (
                                     <span className="py-0.2 rounded border border-purple-200/60 bg-purple-100 px-1 text-[8px] font-bold text-purple-700 uppercase dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
                                       Frontier
+                                    </span>
+                                  )}
+                                  {m === "gemini-transcribe-1" && (
+                                    <span className="py-0.2 rounded border border-teal-200/60 bg-teal-100 px-1 text-[8px] font-bold text-teal-700 uppercase dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                                      Dedicated ASR
                                     </span>
                                   )}
                                 </div>

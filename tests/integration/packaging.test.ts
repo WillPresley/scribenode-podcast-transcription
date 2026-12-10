@@ -174,7 +174,9 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(gitignore).toContain("bun.lock");
     expect(gitignore).toContain("uploads/*");
     expect(gitignore).toContain("!uploads/.gitkeep");
-    expect(fs.existsSync(path.join(rootDir, "uploads/.gitkeep"))).toBe(true);
+    const gitkeepPath = path.join(rootDir, "uploads/.gitkeep");
+    expect(fs.existsSync(gitkeepPath)).toBe(true);
+    expect(fs.readFileSync(gitkeepPath, "utf-8").trim().length).toBeGreaterThan(0);
   });
 
   it("validates CHANGELOG.md exists and documents current release back to 1.0.0", () => {

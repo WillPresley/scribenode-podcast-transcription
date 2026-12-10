@@ -215,6 +215,7 @@ describe("Transcript Formatting & Parsing Engine", () => {
     it("formats recognized model IDs into clean human-readable titles", () => {
       expect(formatModelDisplayName("gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
       expect(formatModelDisplayName("gemini-4-argon")).toBe("Gemini 4 Argon");
+      expect(formatModelDisplayName("gemini-transcribe-1")).toBe("Gemini Transcribe 1");
       expect(formatModelDisplayName("gemini-3.8-flash")).toBe("Gemini 3.8 Flash");
       expect(formatModelDisplayName("gemini-3.7-flash")).toBe("Gemini 3.7 Flash");
       expect(formatModelDisplayName("gemini-3.5-transcribe")).toBe("Gemini 3.5 Transcribe");

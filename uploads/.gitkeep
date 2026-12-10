@@ -1,0 +1,2 @@
+# Keep this directory tracked in Git for persistent ScribeNode uploads, jobs.json, and backups.
+# Non-empty content prevents workspace snapshot tools (such as AI Studio) from pruning 0-byte dotfiles.

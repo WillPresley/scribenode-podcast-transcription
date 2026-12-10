@@ -176,6 +176,36 @@ describe("API Integration & Route Endpoints", () => {
       expect(resetRes.body.modelStatus.isFrontierSelection).toBe(false);
     });
 
+    it("allows selecting dedicated ASR model gemini-transcribe-1 with trade-off notice and migrates legacy gemini-3.5-transcribe", async () => {
+      const app = createApp({ storage, skipVite: true });
+
+      const selectRes = await request(app)
+        .post("/api/model-status")
+        .send({ model: "gemini-transcribe-1" });
+      expect(selectRes.status).toBe(200);
+      expect(selectRes.body.success).toBe(true);
+      expect(selectRes.body.modelStatus.activeModel).toBe("gemini-transcribe-1");
+      expect(selectRes.body.modelStatus.isDedicatedSpeechSelection).toBe(true);
+      expect(selectRes.body.modelStatus.isCustomSelection).toBe(true);
+      expect(selectRes.body.modelStatus.fallbackModels[0]).toBe("gemini-transcribe-1");
+      expect(selectRes.body.modelStatus.fallbackModels[1]).toBe("gemini-4-hydrogen");
+      expect(selectRes.body.modelStatus.lastFallbackReason).toContain("<15 min");
+
+      // Legacy gemini-3.5-transcribe normalizes cleanly to gemini-transcribe-1
+      const legacyRes = await request(app)
+        .post("/api/model-status")
+        .send({ model: "gemini-3.5-transcribe" });
+      expect(legacyRes.status).toBe(200);
+      expect(legacyRes.body.modelStatus.activeModel).toBe("gemini-transcribe-1");
+      expect(legacyRes.body.modelStatus.isDedicatedSpeechSelection).toBe(true);
+
+      // Reset clears dedicated speech selection cleanly
+      const resetRes = await request(app).post("/api/model-status").send({ reset: true });
+      expect(resetRes.status).toBe(200);
+      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
+      expect(resetRes.body.modelStatus.isDedicatedSpeechSelection).toBe(false);
+    });
+
     it("automatically migrates deprecated gemini-2.5-flash to gemini-3.5-flash-lite on POST /api/model-status", async () => {
       const app = createApp({ storage, skipVite: true });
 

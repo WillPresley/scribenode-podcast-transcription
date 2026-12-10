@@ -31,8 +31,10 @@ import {
   DEFAULT_TRANSCRIPTION_MODELS,
   DEFAULT_ANALYSIS_MODELS,
   FRONTIER_MODELS,
+  DEDICATED_SPEECH_MODELS,
   ALLOWED_SELECTABLE_MODELS,
   normalizeModelId,
+  parseDurationToSeconds,
   getTranscriptionModelsForJob,
   queryAvailableGenAIModels,
   AvailableModelItem,
@@ -117,9 +119,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
         `Automated failover active from ${formatModelDisplayName(primaryOrChosen)} to ${formatModelDisplayName(selectedModel)}`;
     } else {
       modelStatus.status = "optimal";
-      modelStatus.lastFallbackReason = modelStatus.isCustomSelection
-        ? `Custom selection: ${formatModelDisplayName(selectedModel)} prioritized first with automatic fallback cascade.`
-        : undefined;
+      if (!modelStatus.isCustomSelection) {
+        modelStatus.lastFallbackReason = undefined;
+      } else if (modelStatus.isDedicatedSpeechSelection) {
+        modelStatus.lastFallbackReason = `Dedicated ASR active (${formatModelDisplayName(selectedModel)}): up to 8h audio, word timestamps, noisy/accented speech & 1,000-term glossary biasing. Trade-offs: native speaker diarization is capped at <15 min clips, SMART mode cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM pass for Markdown/host formatting (added latency & output tokens).`;
+      } else if (modelStatus.isFrontierSelection) {
+        modelStatus.lastFallbackReason = `Frontier model prioritized (${formatModelDisplayName(selectedModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`;
+      } else {
+        modelStatus.lastFallbackReason = `Custom selection: ${formatModelDisplayName(selectedModel)} prioritized first with automatic fallback cascade.`;
+      }
       // If primary/chosen model succeeded, clear any recorded error on it
       if (modelStatus.modelErrors?.[selectedModel]) {
         delete modelStatus.modelErrors[selectedModel];
@@ -367,6 +375,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
             supportedActions: ["generateContent"],
             isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(m),
             isFrontier: FRONTIER_MODELS.includes(m),
+            isDedicatedSpeech: DEDICATED_SPEECH_MODELS.includes(m),
           })),
           configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
           timestamp: Date.now(),
@@ -391,6 +400,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
           supportedActions: ["generateContent"],
           isConfiguredInCascade: DEFAULT_TRANSCRIPTION_MODELS.includes(m),
           isFrontier: FRONTIER_MODELS.includes(m),
+          isDedicatedSpeech: DEDICATED_SPEECH_MODELS.includes(m),
         })),
         configuredCascade: [...DEFAULT_TRANSCRIPTION_MODELS],
         timestamp: Date.now(),
@@ -426,6 +436,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       modelStatus.lastFallbackReason = undefined;
       modelStatus.isCustomSelection = false;
       modelStatus.isFrontierSelection = false;
+      modelStatus.isDedicatedSpeechSelection = false;
       return res.json({ success: true, modelStatus });
     }
 
@@ -438,6 +449,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       }
 
       const isFrontier = FRONTIER_MODELS.includes(targetModel);
+      const isDedicatedSpeech = DEDICATED_SPEECH_MODELS.includes(targetModel);
       modelStatus.activeModel = targetModel;
       modelStatus.fallbackModels = [
         targetModel,
@@ -447,12 +459,15 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const isDefault = targetModel === DEFAULT_TRANSCRIPTION_MODELS[0];
       modelStatus.isCustomSelection = !isDefault;
       modelStatus.isFrontierSelection = isFrontier;
+      modelStatus.isDedicatedSpeechSelection = isDedicatedSpeech;
       modelStatus.status = "optimal";
       modelStatus.lastFallbackReason = isDefault
         ? undefined
-        : isFrontier
-          ? `Frontier model prioritized (${formatModelDisplayName(targetModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`
-          : `Custom selection: ${formatModelDisplayName(targetModel)} prioritized first with automatic fallback cascade.`;
+        : isDedicatedSpeech
+          ? `Dedicated ASR active (${formatModelDisplayName(targetModel)}): up to 8h audio, word timestamps, noisy/accented speech & 1,000-term glossary biasing. Trade-offs: native speaker diarization is capped at <15 min clips, SMART mode cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM pass for Markdown/host formatting (added latency & output tokens).`
+          : isFrontier
+            ? `Frontier model prioritized (${formatModelDisplayName(targetModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`
+            : `Custom selection: ${formatModelDisplayName(targetModel)} prioritized first with automatic fallback cascade.`;
 
       return res.json({ success: true, modelStatus });
     }
@@ -600,6 +615,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         customPrompt,
         customVocabulary: vocabList,
         audioTitle,
+        audioDurationSeconds: parseDurationToSeconds(job.duration),
         fileUri: file.uri,
         mimeType: file.mimeType,
         onModelSelected: (selectedModel) => {

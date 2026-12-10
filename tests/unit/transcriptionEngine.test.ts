@@ -7,6 +7,7 @@ import {
   DEFAULT_ANALYSIS_MODELS,
   DEFAULT_DOWNSTREAM_MODELS,
   MAX_TRANSCRIBE_MODEL_DURATION_SECONDS,
+  MAX_TRANSCRIBE_DIARIZATION_DURATION_SECONDS,
   parseDurationToSeconds,
   getTranscriptionModelsForJob,
   getSystemInstruction,
@@ -34,6 +35,7 @@ import {
   queryAvailableGenAIModels,
   sanitizeGenerationConfig,
   FRONTIER_MODELS,
+  DEDICATED_SPEECH_MODELS,
   ALLOWED_SELECTABLE_MODELS,
   normalizeModelId,
   formatModelDisplayName,
@@ -63,21 +65,27 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(DEFAULT_ANALYSIS_MODELS[1]).toBe("gemini-3.8-flash");
       expect(DEFAULT_ANALYSIS_MODELS[2]).toBe("gemini-3.6-flash");
       expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-3.5-transcribe");
+      expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-transcribe-1");
       expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-2.5-flash-lite");
       expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-2.5-flash");
+      expect(DEFAULT_TRANSCRIPTION_MODELS).not.toContain("gemini-transcribe-1");
     });
 
-    it("defines FRONTIER_MODELS with gemini-4-argon and includes gemini-4-hydrogen in selectable models", () => {
+    it("defines FRONTIER_MODELS, DEDICATED_SPEECH_MODELS, and includes them in ALLOWED_SELECTABLE_MODELS", () => {
       expect(FRONTIER_MODELS).toContain("gemini-4-argon");
+      expect(DEDICATED_SPEECH_MODELS).toContain("gemini-transcribe-1");
       expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-4-argon");
+      expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-transcribe-1");
       expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-4-hydrogen");
       expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-3.8-flash");
       expect(formatModelDisplayName("gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
       expect(formatModelDisplayName("gemini-4-argon")).toBe("Gemini 4 Argon");
+      expect(formatModelDisplayName("gemini-transcribe-1")).toBe("Gemini Transcribe 1");
     });
 
-    it("sets MAX_TRANSCRIBE_MODEL_DURATION_SECONDS to 59 minutes (3540 seconds)", () => {
-      expect(MAX_TRANSCRIBE_MODEL_DURATION_SECONDS).toBe(3540);
+    it("sets MAX_TRANSCRIBE_MODEL_DURATION_SECONDS to 8 hours (28800s) and diarization cap to 15 minutes (900s)", () => {
+      expect(MAX_TRANSCRIBE_MODEL_DURATION_SECONDS).toBe(28800);
+      expect(MAX_TRANSCRIBE_DIARIZATION_DURATION_SECONDS).toBe(900);
     });
   });
 
@@ -863,6 +871,73 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(smartConfig.mode).toBe(AudioTranscriptionConfigMode.SMART);
       expect(smartConfig.languageCodes).toBeUndefined();
     });
+
+    it("auto-disables native diarization for recordings >15 minutes on gemini-transcribe-1 while preserving word timestamps", () => {
+      const shortConfig = buildAudioTranscriptionConfig({
+        promptStyle: "combined",
+        audioDurationSeconds: 600, // 10 minutes <= 15m cap
+      });
+      expect(shortConfig.diarization).toBe(true);
+      expect(shortConfig.wordTimestamp).toBe(true);
+      expect(shortConfig.mode).toBe(AudioTranscriptionConfigMode.VERBATIM);
+
+      const longConfig = buildAudioTranscriptionConfig({
+        promptStyle: "combined",
+        audioDurationSeconds: 2400, // 40 minutes > 15m cap
+      });
+      expect(longConfig.diarization).toBe(false);
+      expect(longConfig.wordTimestamp).toBe(true);
+      expect(longConfig.mode).toBe(AudioTranscriptionConfigMode.VERBATIM);
+
+      // Caps customVocabulary cleanly to gemini-transcribe-1's 1,000-term limit
+      const oversizedVocab = Array.from({ length: 1200 }, (_, i) => `Term${i}`);
+      const cappedConfig = buildAudioTranscriptionConfig({
+        promptStyle: "clean",
+        customVocabulary: oversizedVocab,
+      });
+      expect(cappedConfig.customVocabulary?.length).toBe(1000);
+    });
+
+    it("routes gemini-transcribe-1 through audioTranscriptionConfig without systemInstruction and respects 15m diarization cap", async () => {
+      const mockGenerateContent = vi
+        .fn()
+        .mockResolvedValueOnce({
+          text: "Hello and welcome to the show.",
+        })
+        .mockResolvedValueOnce({
+          text: "# Tech Deep Dive\n**Hosts:** *Alex*\n\n---\n\n[00:00] **Alex**: Hello and welcome to the show.",
+        });
+
+      const mockAiClient: any = {
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const result = await generateContentWithFallback({
+        aiClient: mockAiClient,
+        modelsToTry: ["gemini-transcribe-1", "gemini-4-hydrogen"],
+        fileUri: "https://generativelanguage.googleapis.com/v1beta/files/audio123",
+        mimeType: "audio/mp3",
+        promptStyle: "combined",
+        audioTitle: "Tech Deep Dive",
+        audioDurationSeconds: 2400,
+        customVocabulary: ["ScribeNode", "Kubernetes"],
+      });
+
+      expect(result.model).toBe("gemini-transcribe-1");
+      expect(mockGenerateContent).toHaveBeenCalledTimes(2);
+      const asrCall = mockGenerateContent.mock.calls[0][0];
+      expect(asrCall.model).toBe("gemini-transcribe-1");
+      expect(asrCall.config.systemInstruction).toBeUndefined();
+      expect(asrCall.config.audioTranscriptionConfig).toEqual({
+        mode: AudioTranscriptionConfigMode.VERBATIM,
+        diarization: false,
+        wordTimestamp: true,
+        customVocabulary: ["ScribeNode", "Kubernetes"],
+      });
+      // Refinement pass used gemini-4-hydrogen
+      expect(mockGenerateContent.mock.calls[1][0].model).toBe("gemini-4-hydrogen");
+      expect(result.text).toContain("# Tech Deep Dive");
+    });
   });
 
   describe("Audio Transcription Formatting & Helper Utilities", () => {
@@ -1385,12 +1460,19 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(normalizeModelId("models/gemini-2.5-flash-lite")).toBe("gemini-3.5-flash-lite");
     });
 
+    it("migrates legacy gemini-3.5-transcribe to gemini-transcribe-1", () => {
+      expect(normalizeModelId("gemini-3.5-transcribe")).toBe("gemini-transcribe-1");
+      expect(normalizeModelId("models/gemini-3.5-transcribe")).toBe("gemini-transcribe-1");
+      expect(normalizeModelId("GEMINI-3.5-TRANSCRIBE")).toBe("gemini-transcribe-1");
+    });
+
     it("preserves valid active model IDs unchanged", () => {
       expect(normalizeModelId("gemini-4-hydrogen")).toBe("gemini-4-hydrogen");
       expect(normalizeModelId("gemini-3.8-flash")).toBe("gemini-3.8-flash");
       expect(normalizeModelId("gemini-3.6-flash")).toBe("gemini-3.6-flash");
       expect(normalizeModelId("gemini-3.5-flash-lite")).toBe("gemini-3.5-flash-lite");
       expect(normalizeModelId("gemini-4-argon")).toBe("gemini-4-argon");
+      expect(normalizeModelId("gemini-transcribe-1")).toBe("gemini-transcribe-1");
     });
 
     it("defaults to primary model for undefined or null inputs", () => {
