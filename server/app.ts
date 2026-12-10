@@ -1,6 +1,6 @@
 import "dotenv/config";
 import express, { Express } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import path from "path";
 import fs from "fs";
 import os from "os";
@@ -137,7 +137,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const apiLimiter = rateLimit({
     windowMs: baseWindowMs,
-    max: defaultRateLimitMax,
     limit: defaultRateLimitMax,
     standardHeaders: true,
     legacyHeaders: false,
@@ -147,7 +146,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const uploadLimiter = rateLimit({
     windowMs: baseWindowMs,
-    max: isTest ? 1000 : 100,
     limit: isTest ? 1000 : 100,
     standardHeaders: true,
     legacyHeaders: false,
@@ -159,7 +157,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const audioStreamLimiter = rateLimit({
     windowMs: baseWindowMs,
-    max: isTest ? 10000 : 1500,
     limit: isTest ? 10000 : 1500,
     standardHeaders: true,
     legacyHeaders: false,
@@ -169,7 +166,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const jobActionLimiter = rateLimit({
     windowMs: baseWindowMs,
-    max: isTest ? 2000 : 300,
     limit: isTest ? 2000 : 300,
     standardHeaders: true,
     legacyHeaders: false,
@@ -179,7 +175,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const retranscribeLimiter = rateLimit({
     windowMs: baseWindowMs,
-    max: isTest ? 1000 : 100,
     limit: isTest ? 1000 : 100,
     standardHeaders: true,
     legacyHeaders: false,
@@ -199,7 +194,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
   const backupLimiter = rateLimit({
     windowMs: baseWindowMs,
-    max: isTest ? 1000 : 100,
     limit: isTest ? 1000 : 100,
     standardHeaders: true,
     legacyHeaders: false,

@@ -103,9 +103,15 @@ describe("Build, Packaging & Release Configuration Verification", () => {
 
     const serverContent = fs.readFileSync(serverPath, "utf-8");
     expect(serverContent).toMatch(/import\s+['"]dotenv\/config['"];?/);
+    expect(serverContent).toMatch(
+      /import\s+\{\s*rateLimit\s*\}\s+from\s+['"]express-rate-limit['"]/
+    );
     expect(serverContent).toMatch(/host:\s*['"]0\.0\.0\.0['"]/);
     expect(serverContent).toContain("allowedHosts: true");
     expect(serverContent).toContain("vite.transformIndexHtml");
+
+    const appContent = fs.readFileSync(path.join(rootDir, "server/app.ts"), "utf-8");
+    expect(appContent).toMatch(/import\s+\{\s*rateLimit\s*\}\s+from\s+['"]express-rate-limit['"]/);
   });
 
   it("validates metadata.json application settings and capabilities", () => {

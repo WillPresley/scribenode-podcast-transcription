@@ -1,7 +1,7 @@
 import "dotenv/config";
 import path from "path";
 import fs from "fs";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { createApp } from "./server/app";
 import { JobsStorage } from "./server/storage";
 import { printStartupBanner } from "./server/banner";
@@ -87,7 +87,6 @@ function expressStaticMiddleware(distPath: string) {
   const router = express.Router();
   const staticLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 3000,
     limit: 3000,
     standardHeaders: true,
     legacyHeaders: false,
