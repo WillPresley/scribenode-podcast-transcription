@@ -101,6 +101,9 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(backfill).toContain("default: true");
     expect(backfill).toContain("include_patches:");
     expect(backfill).toContain("version_commit_overrides:");
+    expect(backfill).toContain("BACKFILL_RELEASE_TOKEN || secrets.GITHUB_TOKEN");
+    expect(backfill).toContain("refs/tags/");
+    expect(backfill).toContain("--verify-tag");
     expect(backfill).toContain("node --input-type=module");
     expect(backfill).toContain("./scripts/release-notes.mjs");
     expect(backfill).toContain("SHA256SUMS.txt");

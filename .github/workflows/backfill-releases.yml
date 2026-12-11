@@ -34,7 +34,8 @@ jobs:
     permissions:
       contents: write
     env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ secrets.BACKFILL_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      USING_CUSTOM_TOKEN: ${{ secrets.BACKFILL_RELEASE_TOKEN != '' }}
       DRY_RUN: ${{ inputs.dry_run }}
       INCLUDE_PATCHES: ${{ inputs.include_patches }}
       DRAFT_RELEASES: ${{ inputs.draft_releases }}
@@ -44,6 +45,8 @@ jobs:
         run: |
           git config --global init.defaultBranch main
           git config --global advice.detachedHead false
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git init -b main
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
           git fetch --tags origin main
@@ -70,6 +73,7 @@ jobs:
           const dryRun = process.env.DRY_RUN !== "false";
           const includePatches = process.env.INCLUDE_PATCHES === "true";
           const draftReleases = process.env.DRAFT_RELEASES === "true";
+          const usingCustomToken = process.env.USING_CUSTOM_TOKEN === "true";
           const summaryPath = process.env.GITHUB_STEP_SUMMARY;
 
           let overrides = {};
@@ -86,10 +90,30 @@ jobs:
           const runRaw = (cmd, args) =>
             execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
 
+          const extractErrorDetail = (err) => {
+            const stderr = err?.stderr ? String(err.stderr).trim() : "";
+            const stdout = err?.stdout ? String(err.stdout).trim() : "";
+            return stderr || stdout || err?.message || String(err);
+          };
+
           // 1. Scan full git history oldest -> newest and map each package.json version to its first & last commit
           const commitsOldestFirst = run("git", ["rev-list", "--reverse", "HEAD"])
             .split("\n")
             .filter(Boolean);
+
+          const rootCommitSha = commitsOldestFirst[0] || "";
+          let rootCommitDate = "";
+          let rootPkgVersion = "";
+          if (rootCommitSha) {
+            try {
+              rootCommitDate = run("git", ["show", "-s", "--format=%cs", rootCommitSha]);
+              rootPkgVersion = String(
+                JSON.parse(run("git", ["show", `${rootCommitSha}:package.json`])).version || ""
+              ).trim();
+            } catch {
+              // Root commit may predate package.json
+            }
+          }
 
           const versionCommits = new Map();
           for (const sha of commitsOldestFirst) {
@@ -126,9 +150,17 @@ jobs:
           const summaryRows = [
             `## Historical GitHub Release Backfill (${dryRun ? "DRY RUN" : "LIVE RUN"})`,
             "",
+            `Token source: \`${usingCustomToken ? "BACKFILL_RELEASE_TOKEN" : "GITHUB_TOKEN"}\``,
+            "",
             "| Version | Tag | Codename | Target Commit | Commit Date | Status |",
             "| :--- | :--- | :--- | :--- | :--- | :--- |",
           ];
+
+          const writeSummary = () => {
+            if (summaryPath) {
+              fs.appendFileSync(summaryPath, summaryRows.join("\n") + "\n", "utf-8");
+            }
+          };
 
           let previousTag = "";
           let previousSha = "";
@@ -160,8 +192,16 @@ jobs:
             }
 
             if (!targetSha) {
-              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | _Not found in git history_ | — | SKIPPED (no matching commit) |`);
-              console.log(`[SKIP] ${tag}: No historical commit found with package.json version ${ver}. Use version_commit_overrides if needed.`);
+              const rootHint =
+                ver === "1.0.0" && rootCommitSha
+                  ? ` (Tip: initial commit is \`${rootCommitSha.slice(0, 7)}\`${rootCommitDate ? ` on ${rootCommitDate}` : ""}${rootPkgVersion ? `, package.json v${rootPkgVersion}` : ""} — pass \`{"1.0.0":"${rootCommitSha.slice(0, 7)}"}\` in \`version_commit_overrides\` to tag it)`
+                  : "";
+              summaryRows.push(
+                `| ${ver} | \`${tag}\` | ${codename} | _Not found in git history_ | — | SKIPPED (no matching commit)${rootHint} |`
+              );
+              console.log(
+                `[SKIP] ${tag}: No historical commit found with package.json version ${ver}.${rootHint ? ` ${rootHint.replace(/`/g, "")}` : " Use version_commit_overrides if needed."}`
+              );
               continue;
             }
 
@@ -169,7 +209,9 @@ jobs:
             const commitDate = run("git", ["show", "-s", "--format=%cs", targetSha]);
 
             if (exists) {
-              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | SKIPPED (release already exists) |`);
+              summaryRows.push(
+                `| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | SKIPPED (release already exists) |`
+              );
               console.log(`[SKIP] ${tag} (${shortSha}): Release already exists.`);
               previousTag = tag;
               previousSha = targetSha;
@@ -192,17 +234,76 @@ jobs:
               commitsRaw = "";
             }
 
-            // Request GitHub auto-generated PR notes when live-backfilling after a created previousTag
+            // Only include GHCR SemVer pull instructions on v1.8.0+ (where SemVer GHCR tags are published)
+            const [maj, min] = ver.split(".").map((n) => Number.parseInt(n, 10));
+            const includeDockerBlock = maj > 1 || (maj === 1 && min >= 8);
+
+            if (dryRun) {
+              const { title } = buildReleaseBody({
+                version: ver,
+                changelogMarkdown,
+                repo,
+                previousTag,
+                currentTag: tag,
+                commits: parseGitLogLines(commitsRaw),
+                prNotes: "",
+                includeDockerBlock,
+              });
+              summaryRows.push(
+                `| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | WOULD CREATE (\`${title}\`) |`
+              );
+              console.log(`[DRY RUN] Would create ${tag} at ${shortSha} (${commitDate}) -> "${title}"`);
+              previousTag = tag;
+              previousSha = targetSha;
+              continue;
+            }
+
+            // Pre-push lightweight git tag to origin BEFORE calling `gh release create --verify-tag`.
+            // GitHub's POST /releases API rejects GITHUB_TOKEN with HTTP 403 ("Resource not accessible by integration")
+            // when creating a new tag via `--target <historical-sha>` whose tree differs on `.github/workflows/`.
+            // Pushing the tag ref directly to an already-existing commit on `main` sends 0 new commit objects and
+            // lets `gh release create --verify-tag` attach the release cleanly to the existing remote tag.
+            try {
+              const remoteTagLine = run("git", ["ls-remote", "--tags", "origin", `refs/tags/${tag}`]);
+              if (!remoteTagLine) {
+                run("git", ["tag", "-f", tag, targetSha]);
+                run("git", ["push", "origin", `refs/tags/${tag}`]);
+                console.log(`[TAGGED] Pushed ${tag} -> ${shortSha}`);
+              } else {
+                const remoteTagSha = remoteTagLine.split(/\s+/)[0] || "";
+                if (remoteTagSha && remoteTagSha !== targetSha) {
+                  console.log(
+                    `[WARN] Remote tag ${tag} already points to ${remoteTagSha.slice(0, 7)} (expected ${shortSha}); reusing existing tag.`
+                  );
+                } else {
+                  console.log(`[TAGGED] Remote tag ${tag} already exists at ${shortSha}; reusing.`);
+                }
+              }
+            } catch (err) {
+              const detail = extractErrorDetail(err);
+              summaryRows.push(
+                `| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | FAILED (tag push error) |`
+              );
+              writeSummary();
+              console.error(`[ERROR] Failed to push git tag ${tag} -> ${shortSha}:\n${detail}`);
+              if (!usingCustomToken && /403|workflow|protected|denied|integration/i.test(detail)) {
+                console.error(
+                  "Hint: GitHub blocked GITHUB_TOKEN from pushing a historical tag (e.g. due to a tag ruleset or workflow-file check). " +
+                    "Add a temporary repo secret named BACKFILL_RELEASE_TOKEN (Fine-Grained PAT with Contents: Read and write for this repo) and re-run."
+                );
+              }
+              process.exit(1);
+            }
+
+            // Request GitHub auto-generated PR notes now that the remote tag exists
             let prNotes = "";
-            if (!dryRun && previousTag) {
+            if (previousTag) {
               try {
                 prNotes = run("gh", [
                   "api",
                   `repos/${repo}/releases/generate-notes`,
                   "-f",
                   `tag_name=${tag}`,
-                  "-f",
-                  `target_commitish=${targetSha}`,
                   "-f",
                   `previous_tag_name=${previousTag}`,
                   "--jq",
@@ -212,10 +313,6 @@ jobs:
                 prNotes = "";
               }
             }
-
-            // Only include GHCR SemVer pull instructions on v1.8.0+ (where SemVer GHCR tags are published)
-            const [maj, min] = ver.split(".").map((n) => Number.parseInt(n, 10));
-            const includeDockerBlock = maj > 1 || (maj === 1 && min >= 8);
 
             const { title, body } = buildReleaseBody({
               version: ver,
@@ -227,14 +324,6 @@ jobs:
               prNotes,
               includeDockerBlock,
             });
-
-            if (dryRun) {
-              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | WOULD CREATE (\`${title}\`) |`);
-              console.log(`[DRY RUN] Would create ${tag} at ${shortSha} (${commitDate}) -> "${title}"`);
-              previousTag = tag;
-              previousSha = targetSha;
-              continue;
-            }
 
             // Stage authentic historical Option A assets from targetSha (preserving exact blob bytes)
             const workDir = fs.mkdtempSync(path.join(os.tmpdir(), `scribenode-${ver}-`));
@@ -267,8 +356,7 @@ jobs:
                 ...assetFiles,
                 "--repo",
                 repo,
-                "--target",
-                targetSha,
+                "--verify-tag",
                 "--title",
                 title,
                 "--notes-file",
@@ -280,8 +368,24 @@ jobs:
               }
 
               run("gh", ghArgs);
-              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | CREATED${draftReleases ? " (draft)" : ""} |`);
+              summaryRows.push(
+                `| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | CREATED${draftReleases ? " (draft)" : ""} |`
+              );
               console.log(`[CREATED] ${tag} at ${shortSha} -> "${title}"`);
+            } catch (err) {
+              const detail = extractErrorDetail(err);
+              summaryRows.push(
+                `| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | FAILED (release create error) |`
+              );
+              writeSummary();
+              console.error(`[ERROR] Failed to create GitHub Release ${tag} at ${shortSha}:\n${detail}`);
+              if (!usingCustomToken && /403|not accessible by integration|protected/i.test(detail)) {
+                console.error(
+                  "Hint: Check Settings -> Actions -> General -> Workflow permissions (Read and write) and any Tag Rulesets, " +
+                    "or add a temporary repo secret named BACKFILL_RELEASE_TOKEN (Fine-Grained PAT with Contents: Read and write) and re-run."
+                );
+              }
+              process.exit(1);
             } finally {
               fs.rmSync(workDir, { recursive: true, force: true });
             }
@@ -290,7 +394,5 @@ jobs:
             previousSha = targetSha;
           }
 
-          if (summaryPath) {
-            fs.appendFileSync(summaryPath, summaryRows.join("\n") + "\n", "utf-8");
-          }
+          writeSummary();
           NODE_SCRIPT
