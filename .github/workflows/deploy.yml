@@ -1,4 +1,4 @@
-name: CI/CD Build and GHCR Container Publish
+name: CI/CD Build, GHCR Publish & GitHub Releases
 
 on:
   push:
@@ -12,6 +12,16 @@ on:
         required: false
         type: boolean
         default: true
+      publish_release:
+        description: 'Publish GitHub Release if current package.json version tag does not exist yet'
+        required: false
+        type: boolean
+        default: true
+      draft_release:
+        description: 'Stage GitHub Release as a draft instead of publishing live immediately'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -60,7 +70,7 @@ jobs:
         run: npm run build
 
   # AUTOMATED CONTAINER PUBLISH: GitHub Container Registry (GHCR)
-  # Automatically builds and publishes the Docker image to ghcr.io/owner/scribenode-podcast-transcription:latest
+  # Builds and pushes Docker images with :latest, SemVer (:vX.Y.Z, :X.Y, :X), and :<sha> tags
   publish-container:
     name: Build & Publish Container Image (GHCR)
     needs: build-and-test
@@ -101,14 +111,117 @@ jobs:
         run: |
           REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
           IMAGE="ghcr.io/${REPO_LOWER}"
+          APP_VERSION=$(jq -r '.version' package.json)
+          MINOR_TAG=$(echo "$APP_VERSION" | awk -F. '{print $1"."$2}')
+          MAJOR_TAG=$(echo "$APP_VERSION" | awk -F. '{print $1}')
           docker buildx build \
             --platform linux/amd64 \
             --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
             --label "org.opencontainers.image.description=ScribeNode - AI Speech & Transcript Engine" \
+            --label "org.opencontainers.image.version=${APP_VERSION}" \
             --label "org.opencontainers.image.licenses=MIT" \
             --tag "${IMAGE}:latest" \
+            --tag "${IMAGE}:v${APP_VERSION}" \
+            --tag "${IMAGE}:${MINOR_TAG}" \
+            --tag "${IMAGE}:${MAJOR_TAG}" \
             --tag "${IMAGE}:${{ github.sha }}" \
             --push .
+
+  # AUTOMATED GITHUB RELEASES: Native gh CLI (Zero Third-Party Actions)
+  # Publishes a new GitHub Release whenever package.json advances to an untagged SemVer version on main
+  publish-release:
+    name: Publish GitHub Release
+    needs: [ build-and-test, publish-container ]
+    if: >-
+      always() &&
+      needs.build-and-test.result == 'success' &&
+      (needs.publish-container.result == 'success' || needs.publish-container.result == 'skipped') &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_dispatch' || inputs.publish_release)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout Full History & Tags (Native Git)
+        run: |
+          git config --global init.defaultBranch main
+          git config --global advice.detachedHead false
+          git init -b main
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch --tags origin main
+          git checkout --quiet "${{ github.sha }}"
+
+      - name: Publish Release if New Version Detected
+        run: |
+          set -euo pipefail
+          APP_VERSION=$(jq -r '.version' package.json)
+          TAG="v${APP_VERSION}"
+
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "GitHub Release ${TAG} already exists — skipping."
+            exit 0
+          fi
+
+          PREV_TAG=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$TAG" | head -n 1 || true)
+          WORK_DIR=$(mktemp -d)
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          # Collect commits since previous tag (or recent commits for first release)
+          if [ -n "$PREV_TAG" ]; then
+            git log --no-merges -n 100 --pretty=format:$'%H\t%h\t%s\t%an' "${PREV_TAG}..HEAD" > "$WORK_DIR/commits.tsv" || true
+          else
+            git log --no-merges -n 50 --pretty=format:$'%H\t%h\t%s\t%an' HEAD > "$WORK_DIR/commits.tsv" || true
+          fi
+
+          # Request GitHub's native auto-generated PR notes (optional; safe if direct pushes only)
+          PR_NOTES_FILE="$WORK_DIR/pr-notes.md"
+          : > "$PR_NOTES_FILE"
+          if [ -n "$PREV_TAG" ]; then
+            gh api "repos/${{ github.repository }}/releases/generate-notes" \
+              -f tag_name="$TAG" \
+              -f target_commitish="${{ github.sha }}" \
+              -f previous_tag_name="$PREV_TAG" \
+              --jq '.body' > "$PR_NOTES_FILE" 2>/dev/null || true
+          fi
+
+          # Stage Option A homelab starter assets & generate SHA256SUMS.txt
+          ASSET_DIR="$WORK_DIR/assets"
+          mkdir -p "$ASSET_DIR"
+          cp docker-compose.yml "$ASSET_DIR/docker-compose.yml"
+          cp .env.example "$ASSET_DIR/.env.example"
+
+          node scripts/release-notes.mjs \
+            --version "$APP_VERSION" \
+            --repo "${{ github.repository }}" \
+            --changelog "CHANGELOG.md" \
+            --previous-tag "$PREV_TAG" \
+            --current-tag "$TAG" \
+            --commits-file "$WORK_DIR/commits.tsv" \
+            --pr-notes-file "$PR_NOTES_FILE" \
+            --out-title "$WORK_DIR/title.txt" \
+            --out-body "$WORK_DIR/body.md" \
+            --sha256-files "$ASSET_DIR/docker-compose.yml,$ASSET_DIR/.env.example" \
+            --out-sha256 "$ASSET_DIR/SHA256SUMS.txt"
+
+          RELEASE_TITLE=$(cat "$WORK_DIR/title.txt")
+          DRAFT_FLAG=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.draft_release }}" = "true" ]; then
+            DRAFT_FLAG="--draft"
+          fi
+
+          echo "Publishing GitHub Release ${TAG}: ${RELEASE_TITLE}"
+          gh release create "$TAG" \
+            "$ASSET_DIR/docker-compose.yml" \
+            "$ASSET_DIR/.env.example" \
+            "$ASSET_DIR/SHA256SUMS.txt" \
+            --repo "${{ github.repository }}" \
+            --target "${{ github.sha }}" \
+            --title "$RELEASE_TITLE" \
+            --notes-file "$WORK_DIR/body.md" \
+            --latest \
+            $DRAFT_FLAG
 
   # OPTIONAL DEPLOYMENT JOB: GCP Cloud Run (Private Access)
   # deploy-cloud-run:

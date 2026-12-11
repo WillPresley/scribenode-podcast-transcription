@@ -4,6 +4,22 @@ All notable changes to **ScribeNode** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.0] - 2026-12-11 — Dedicated ASR, Smart Prompt Caching, Auto-Generated Insights & Model-Aware Accents
+
+### Added
+- **Opt-In Dedicated ASR Engine (`gemini-transcribe-1`)**: Added Google's dedicated speech-to-text model (`gemini-transcribe-1`) as an opt-in selector in Model Orchestration supporting up to 8-hour audio, word-level timestamps, noisy/accented speech, and 1,000-term glossary biasing via `audioTranscriptionConfig` (omitting developer `systemInstruction`), paired with an in-app trade-off callout noting its `<15m` native diarization cap and 2nd-pass LLM Markdown formatting.
+- **Pre-Transcription Auto-Generated Insights (`AUTO_GENERATE_ASSETS`)**: Added pre-transcription toggles (`AutoAssetsSelector`) and environment/Docker Compose controls (`AUTO_GENERATE_ASSETS`, defaulting to `summary,key_takeaways`) executing sequentially ("prime-then-run") right after transcription completes—persisting the completed transcript immediately (`status: "generating_assets"`), isolating asset errors as non-fatal, and keeping the `All (4)` preset scoped strictly to the 4 standard `gemini-4-hydrogen` assets while keeping paid Frontier (`deep_synthesis` / `gemini-4-argon`) explicit per-session opt-in.
+- **Model-Aware Accent Theming Across Light & Dark Modes**: Introduced `MODEL_ACCENT_THEMES`, `FRONTIER_THEME_TOKENS`, and `DEDICATED_ASR_THEME_TOKENS` (`src/utils/uiTokens.ts`) so the model selector, orchestration modal, active workflow controls, progress rings, queue items, Quick Preview, and per-transcript review workspace dynamically adapt to **Purple** for Frontier (`gemini-4-argon`) and warm **Orange** for Dedicated ASR (`gemini-transcribe-1`) across Light and Dark themes while keeping ScribeNode's core app branding blue.
+
+### Changed
+- **Gemini 4 Prompt Caching Cost Hygiene (`cacheControl`)**: Ahead of Gemini 4's January 12, 2027 paid cache-write pricing (`1.25x` write / `0.05x` read, 5-minute TTL), configured single-turn unique-input workloads (audio transcription, ASR formatting/refinement, and `deep_synthesis`) to send `cacheControl: { mode: "OFF" }` and stay at the `1.0x` base input rate, while preserving automatic 5-minute prefix caching across the 4 shared `gemini-4-hydrogen` analysis tabs (configurable via `GEMINI_ANALYSIS_CACHE_WRITES=true`) and stripping `cacheControl` on Gemini 3, alias, and ASR fallback models inside `sanitizeGenerationConfig`.
+- **Dependency & Supply Chain Hardening**: Upgraded `@google/genai` (`^3.9.0`), `express` (`^5.3.0`), `express-rate-limit` (`^8.7.6`), `lucide-react` (`^1.90.0`), `motion` (`^15.0.2`), `react` / `react-dom` (`^19.3.1`), `vite` (`^8.4.2`), `tailwindcss` / `@tailwindcss/vite` (`^4.3.5`), `esbuild` (`^0.28.2`), and transitive security overrides (`body-parser`, `deepmerge`, `fast-uri`, `glob`, `ip-address`, `minimatch`, `qs`, `serialize-javascript`, `terser`, `ws`), while verifying `x86-64-v2` homelab CPU compatibility across native binaries.
+
+### Fixed
+- **Persistent `uploads/.gitkeep` Preservation**: Converted `uploads/.gitkeep` into a non-empty documented placeholder and added automated packaging test verification (`tests/integration/packaging.test.ts`) so empty-file cleanup routines never prune the tracked directory marker.
+
+---
+
 ## [1.7.0] - 2026-11-13 — Gemini 4 Hydrogen Flagship & Homelab CI Hardening
 
 ### Added

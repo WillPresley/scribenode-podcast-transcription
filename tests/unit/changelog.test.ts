@@ -54,7 +54,7 @@ describe("CHANGELOG.md Parser & Version History Integrity", () => {
     const changelogRaw = fs.readFileSync(path.join(rootDir, "CHANGELOG.md"), "utf-8");
 
     const releases = parseChangelog(changelogRaw);
-    expect(releases.length).toBeGreaterThanOrEqual(8);
+    expect(releases.length).toBeGreaterThanOrEqual(9);
     expect(releases[0].version).toBe(pkg.version);
     expect(releases[releases.length - 1].version).toBe("1.0.0");
 

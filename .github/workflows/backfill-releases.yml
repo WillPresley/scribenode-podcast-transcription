@@ -1,0 +1,289 @@
+name: Backfill Historical GitHub Releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview matched historical commits and release titles without creating releases'
+        required: true
+        type: boolean
+        default: true
+      include_patches:
+        description: 'Also backfill patch releases (e.g. 1.5.1, 1.5.5) in addition to X.Y.0 milestones'
+        required: false
+        type: boolean
+        default: false
+      draft_releases:
+        description: 'Create backfilled releases as drafts for manual review'
+        required: false
+        type: boolean
+        default: false
+      version_commit_overrides:
+        description: 'Optional JSON map of version -> commit SHA overrides, e.g. {"1.0.0":"abc1234"}'
+        required: false
+        type: string
+        default: '{}'
+
+permissions:
+  contents: read
+
+jobs:
+  backfill-releases:
+    name: Backfill Historical Releases (Chronological)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      INCLUDE_PATCHES: ${{ inputs.include_patches }}
+      DRAFT_RELEASES: ${{ inputs.draft_releases }}
+      VERSION_COMMIT_OVERRIDES: ${{ inputs.version_commit_overrides }}
+    steps:
+      - name: Checkout Full Git History & Tags (Native Git)
+        run: |
+          git config --global init.defaultBranch main
+          git config --global advice.detachedHead false
+          git init -b main
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch --tags origin main
+          git checkout --quiet FETCH_HEAD
+
+      - name: Match Historical Commits & Backfill Releases
+        run: |
+          set -euo pipefail
+
+          node --input-type=module - <<'NODE_SCRIPT'
+          import { execFileSync } from "node:child_process";
+          import fs from "node:fs";
+          import os from "node:os";
+          import path from "node:path";
+          import {
+            buildReleaseBody,
+            generateSha256Sums,
+            getReleaseCodename,
+            parseChangelogSections,
+            parseGitLogLines,
+          } from "./scripts/release-notes.mjs";
+
+          const repo = process.env.GITHUB_REPOSITORY;
+          const dryRun = process.env.DRY_RUN !== "false";
+          const includePatches = process.env.INCLUDE_PATCHES === "true";
+          const draftReleases = process.env.DRAFT_RELEASES === "true";
+          const summaryPath = process.env.GITHUB_STEP_SUMMARY;
+
+          let overrides = {};
+          try {
+            overrides = JSON.parse(process.env.VERSION_COMMIT_OVERRIDES || "{}");
+          } catch (err) {
+            console.error("Invalid JSON in version_commit_overrides:", err.message);
+            process.exit(1);
+          }
+
+          const run = (cmd, args, opts = {}) =>
+            execFileSync(cmd, args, { encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"], ...opts }).trim();
+
+          const runRaw = (cmd, args) =>
+            execFileSync(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
+
+          // 1. Scan full git history oldest -> newest and map each package.json version to its first & last commit
+          const commitsOldestFirst = run("git", ["rev-list", "--reverse", "HEAD"])
+            .split("\n")
+            .filter(Boolean);
+
+          const versionCommits = new Map();
+          for (const sha of commitsOldestFirst) {
+            let pkgRaw = "";
+            try {
+              pkgRaw = run("git", ["show", `${sha}:package.json`]);
+            } catch {
+              continue;
+            }
+            let ver = "";
+            try {
+              ver = String(JSON.parse(pkgRaw).version || "").trim();
+            } catch {
+              continue;
+            }
+            if (!ver) continue;
+            if (!versionCommits.has(ver)) {
+              versionCommits.set(ver, { firstSha: sha, lastSha: sha });
+            } else {
+              versionCommits.get(ver).lastSha = sha;
+            }
+          }
+
+          // 2. Load CHANGELOG.md entries oldest -> newest
+          const changelogMarkdown = fs.readFileSync("CHANGELOG.md", "utf-8");
+          const allEntries = parseChangelogSections(changelogMarkdown)
+            .filter((entry) => includePatches || /^\d+\.\d+\.0$/.test(entry.version))
+            .reverse();
+
+          const latestVersion = allEntries[allEntries.length - 1]?.version || "";
+          const summaryRows = [
+            `## Historical GitHub Release Backfill (${dryRun ? "DRY RUN" : "LIVE RUN"})`,
+            "",
+            "| Version | Tag | Codename | Target Commit | Commit Date | Status |",
+            "| :--- | :--- | :--- | :--- | :--- | :--- |",
+          ];
+
+          let previousTag = "";
+          let previousSha = "";
+
+          for (const entry of allEntries) {
+            const ver = entry.version;
+            const tag = `v${ver}`;
+            const codename = getReleaseCodename(ver) || "—";
+
+            // Resolve commit SHA (manual override takes priority over first commit matching package.json version)
+            let targetSha = "";
+            if (overrides[ver]) {
+              targetSha = run("git", ["rev-parse", overrides[ver]]);
+            } else if (versionCommits.has(ver)) {
+              targetSha = versionCommits.get(ver).firstSha;
+            }
+
+            // Check whether release already exists on GitHub
+            let exists = false;
+            try {
+              run("gh", ["release", "view", tag, "--repo", repo]);
+              exists = true;
+            } catch {
+              exists = false;
+            }
+
+            if (!targetSha) {
+              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | _Not found in git history_ | — | SKIPPED (no matching commit) |`);
+              console.log(`[SKIP] ${tag}: No historical commit found with package.json version ${ver}. Use version_commit_overrides if needed.`);
+              continue;
+            }
+
+            const shortSha = targetSha.slice(0, 7);
+            const commitDate = run("git", ["show", "-s", "--format=%cs", targetSha]);
+
+            if (exists) {
+              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | SKIPPED (release already exists) |`);
+              console.log(`[SKIP] ${tag} (${shortSha}): Release already exists.`);
+              previousTag = tag;
+              previousSha = targetSha;
+              continue;
+            }
+
+            // Gather commits between previous released commit and this release commit
+            const logRange = previousSha ? `${previousSha}..${targetSha}` : targetSha;
+            let commitsRaw = "";
+            try {
+              commitsRaw = run("git", [
+                "log",
+                "--no-merges",
+                "-n",
+                "100",
+                "--pretty=format:%H\t%h\t%s\t%an",
+                logRange,
+              ]);
+            } catch {
+              commitsRaw = "";
+            }
+
+            // Request GitHub auto-generated PR notes when live-backfilling after a created previousTag
+            let prNotes = "";
+            if (!dryRun && previousTag) {
+              try {
+                prNotes = run("gh", [
+                  "api",
+                  `repos/${repo}/releases/generate-notes`,
+                  "-f",
+                  `tag_name=${tag}`,
+                  "-f",
+                  `target_commitish=${targetSha}`,
+                  "-f",
+                  `previous_tag_name=${previousTag}`,
+                  "--jq",
+                  ".body",
+                ]);
+              } catch {
+                prNotes = "";
+              }
+            }
+
+            // Only include GHCR SemVer pull instructions on v1.8.0+ (where SemVer GHCR tags are published)
+            const [maj, min] = ver.split(".").map((n) => Number.parseInt(n, 10));
+            const includeDockerBlock = maj > 1 || (maj === 1 && min >= 8);
+
+            const { title, body } = buildReleaseBody({
+              version: ver,
+              changelogMarkdown,
+              repo,
+              previousTag,
+              currentTag: tag,
+              commits: parseGitLogLines(commitsRaw),
+              prNotes,
+              includeDockerBlock,
+            });
+
+            if (dryRun) {
+              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | WOULD CREATE (\`${title}\`) |`);
+              console.log(`[DRY RUN] Would create ${tag} at ${shortSha} (${commitDate}) -> "${title}"`);
+              previousTag = tag;
+              previousSha = targetSha;
+              continue;
+            }
+
+            // Stage authentic historical Option A assets from targetSha (preserving exact blob bytes)
+            const workDir = fs.mkdtempSync(path.join(os.tmpdir(), `scribenode-${ver}-`));
+            try {
+              const assetFiles = [];
+              for (const fileName of ["docker-compose.yml", ".env.example"]) {
+                try {
+                  const contentBuf = runRaw("git", ["show", `${targetSha}:${fileName}`]);
+                  const dest = path.join(workDir, fileName);
+                  fs.writeFileSync(dest, contentBuf);
+                  assetFiles.push(dest);
+                } catch {
+                  // File did not exist at this historical commit
+                }
+              }
+
+              if (assetFiles.length > 0) {
+                const sumsPath = path.join(workDir, "SHA256SUMS.txt");
+                fs.writeFileSync(sumsPath, generateSha256Sums(assetFiles), "utf-8");
+                assetFiles.push(sumsPath);
+              }
+
+              const notesPath = path.join(workDir, "notes.md");
+              fs.writeFileSync(notesPath, body, "utf-8");
+
+              const ghArgs = [
+                "release",
+                "create",
+                tag,
+                ...assetFiles,
+                "--repo",
+                repo,
+                "--target",
+                targetSha,
+                "--title",
+                title,
+                "--notes-file",
+                notesPath,
+                ver === latestVersion ? "--latest" : "--latest=false",
+              ];
+              if (draftReleases) {
+                ghArgs.push("--draft");
+              }
+
+              run("gh", ghArgs);
+              summaryRows.push(`| ${ver} | \`${tag}\` | ${codename} | \`${shortSha}\` | ${commitDate} | CREATED${draftReleases ? " (draft)" : ""} |`);
+              console.log(`[CREATED] ${tag} at ${shortSha} -> "${title}"`);
+            } finally {
+              fs.rmSync(workDir, { recursive: true, force: true });
+            }
+
+            previousTag = tag;
+            previousSha = targetSha;
+          }
+
+          if (summaryPath) {
+            fs.appendFileSync(summaryPath, summaryRows.join("\n") + "\n", "utf-8");
+          }
+          NODE_SCRIPT

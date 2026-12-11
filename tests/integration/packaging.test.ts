@@ -60,7 +60,7 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(compose).toContain("uploads:/app/uploads");
   });
 
-  it("validates GitHub Actions workflow includes lint, test, and build stages with native runner CLI", () => {
+  it("validates GitHub Actions workflow includes lint, test, build, SemVer GHCR tags, and native GitHub Releases", () => {
     const workflowPath = path.join(rootDir, ".github/workflows/deploy.yml");
     expect(fs.existsSync(workflowPath)).toBe(true);
 
@@ -78,8 +78,32 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(workflow).toContain("npm run build");
     expect(workflow).toContain("workflow_dispatch:");
     expect(workflow).toContain("publish_container:");
+    expect(workflow).toContain("publish_release:");
+    expect(workflow).toContain("draft_release:");
     expect(workflow).toContain("Authenticate to GitHub Container Registry");
     expect(workflow).toContain("docker buildx create --use");
+    expect(workflow).toContain('--tag "${IMAGE}:v${APP_VERSION}"');
+    expect(workflow).toContain("publish-release:");
+    expect(workflow).toContain("contents: write");
+    expect(workflow).toContain("node scripts/release-notes.mjs");
+    expect(workflow).toContain("gh release create");
+    expect(workflow).toContain("SHA256SUMS.txt");
+  });
+
+  it("validates historical GitHub Release backfill workflow defaults to safe dry_run mode", () => {
+    const backfillPath = path.join(rootDir, ".github/workflows/backfill-releases.yml");
+    expect(fs.existsSync(backfillPath)).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "scripts/release-notes.mjs"))).toBe(true);
+
+    const backfill = fs.readFileSync(backfillPath, "utf-8");
+    expect(backfill).toContain("workflow_dispatch:");
+    expect(backfill).toContain("dry_run:");
+    expect(backfill).toContain("default: true");
+    expect(backfill).toContain("include_patches:");
+    expect(backfill).toContain("version_commit_overrides:");
+    expect(backfill).toContain("node --input-type=module");
+    expect(backfill).toContain("./scripts/release-notes.mjs");
+    expect(backfill).toContain("SHA256SUMS.txt");
   });
 
   it("validates Gitea Actions workflow includes format, lint, test, and build stages without GitHub-specific dependencies", () => {
@@ -99,6 +123,7 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     // Ensure no GitHub-exclusive steps are included
     expect(workflow).not.toContain("ghcr.io");
     expect(workflow).not.toContain("publish-container");
+    expect(workflow).not.toContain("publish-release");
     expect(workflow).not.toContain("Dependabot");
   });
 

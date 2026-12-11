@@ -1,8 +1,8 @@
 # <img src="public/logos/scribenode-logo-color.svg" alt="ScribeNode Logo" width="38" height="38" valign="middle" /> ScribeNode — AI Speech & Transcript Engine
 
-[![Version](https://img.shields.io/badge/version-1.7.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.8.0-blue.svg)](CHANGELOG.md)
 [![Node](https://img.shields.io/badge/node-v24_LTS_%7C_v26-brightgreen.svg)](package.json)
-[![Docker](https://img.shields.io/badge/docker-v1.7.0-blue.svg)](Dockerfile)
+[![Docker](https://img.shields.io/badge/docker-v1.8.0-blue.svg)](Dockerfile)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 **ScribeNode** is a full-stack, high-throughput AI audio transcription and speech intelligence web application. Powered by Google's specialized Gemini 4 & Gemini 3 Flash AI model suite (`gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash`), ScribeNode transforms raw podcast recordings, meeting audio, interviews, and voice notes into polished clean-verbatim transcripts, structured chapters, executive summaries, and actionable key takeaways.
@@ -147,7 +147,7 @@ MAX_UPLOAD_SIZE_MB=100
 ALLOWED_REMOTE_DOMAINS=""
 
 # 🤖 OPTIONAL: Custom Gemini API User-Agent Telemetry Header
-# Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.7.0").
+# Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.8.0").
 GEMINI_USER_AGENT="aistudio-build"
 
 # 💾 OPTIONAL: Gemini 4 Prompt Caching for Multi-Tab Analysis
@@ -393,17 +393,20 @@ npm run start
 
 ---
 
-## GitHub Actions CI/CD Pipeline
+## GitHub Actions CI/CD Pipeline & Automated Releases
 
-The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml`) that automatically:
-- Validates type safety (`tsc --noEmit`) and lints code with zero warnings.
-- Runs the comprehensive Vitest unit and integration test suite.
+The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml`) using native CLI tooling (zero third-party marketplace actions) that automatically:
+- Validates formatting (`npm run format:check`), type safety (`tsc --noEmit`), and runs the full Vitest unit & integration test suite.
 - Builds the client bundle and bundles the server entry point via `esbuild`.
-- Compiles and publishes a multi-platform Docker container image to **GitHub Container Registry (GHCR)** on every push to `main` (or on-demand via **manual `workflow_dispatch`** with an optional container push toggle).
-- Embeds OpenContainer (OCI) metadata annotations linking the image directly back to the public repository.
+- Publishes the Docker container image to **GitHub Container Registry (GHCR)** on every push to `main` with `:latest`, SemVer tags (`:vX.Y.Z`, `:X.Y`, `:X`), `:<sha>`, and OpenContainer (OCI) metadata annotations.
+- **Automated GitHub Releases (`publish-release`)**: Whenever `package.json` advances to an untagged SemVer version on `main`, automatically publishes a GitHub Release via the native `gh` CLI using `scripts/release-notes.mjs`:
+  - Applies the **Major-Version Chelsea FC Legend Codename** (`v1.x` = *Zola*, `v2.x` = *di Matteo*, `v3.x` = *Wise*, `v4.x` = *Poyet*, `v5.x` = *Terry*, `v6.x` = *Lampard*, `v7.x` = *Drogba*, `v8.x` = *Cech*, `v9.x` = *Cole*, `v10.x` = *Essien*, `v11.x` = *Makelele*, `v12.x` = *Hazard*, `v13.x` = *Azpi*, `v14.x` = *Kante*).
+  - Combines the curated `CHANGELOG.md` entry, GHCR pull commands, GitHub auto-generated PR highlights, a collapsible linked commit log since the prior tag, and the `Full Changelog` compare URL.
+  - Attaches homelab starter assets (`docker-compose.yml`, `.env.example`, and `SHA256SUMS.txt`) alongside GitHub's automatic source archives.
 
-### Manual Workflow Dispatch & Dependabot Scans
-- **Manual CI/CD & Image Publish**: Navigate to **Actions** $\rightarrow$ **CI/CD Build and GHCR Container Publish** $\rightarrow$ **Run workflow** to manually trigger validation and container builds on `main`.
+### Manual Workflow Dispatch, Historical Backfill & Dependabot Scans
+- **Manual CI/CD, Image & Release Publish**: Navigate to **Actions** $\rightarrow$ **CI/CD Build, GHCR Publish & GitHub Releases** $\rightarrow$ **Run workflow** to trigger validation, container publishing, or stage a draft release (`draft_release: true`).
+- **One-Time Historical Release Backfill**: Navigate to **Actions** $\rightarrow$ **Backfill Historical GitHub Releases** (`.github/workflows/backfill-releases.yml`) $\rightarrow$ **Run workflow**. Leave `dry_run: true` first to inspect the matched historical commits in the Job Summary table, then re-run with `dry_run: false` to publish historical releases chronologically at their true commits.
 - **On-Demand Dependabot Scan**: To trigger an immediate Dependabot update scan without waiting for the scheduled Monday run:
   1. Go to **Insights** $\rightarrow$ **Dependency graph** $\rightarrow$ **Dependabot** (`/network/updates`).
   2. Click **"Check for updates"** on any package ecosystem (`npm`, `docker`, `github-actions`).
@@ -422,7 +425,7 @@ For mirrored repositories and private homelab Gitea instances, ScribeNode provid
 
 ## Changelog & Release History
 
-See [`CHANGELOG.md`](CHANGELOG.md) for the complete version history from `v1.0.0` through `v1.7.0`.
+See [`CHANGELOG.md`](CHANGELOG.md) for the complete version history from `v1.0.0` through `v1.8.0`.
 
 ---
 
