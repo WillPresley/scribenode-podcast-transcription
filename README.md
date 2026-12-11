@@ -35,8 +35,6 @@
 
 ## Screenshots
 
-> Screenshots automatically adapt to your GitHub Light or Dark theme and are refreshed via [`.github/workflows/update-screenshots.yml`](.github/workflows/update-screenshots.yml).
-
 ### Desktop (`1440×900`)
 
 | Upload & Transcript Queue | Single Transcript Review |

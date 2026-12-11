@@ -189,21 +189,23 @@ async function resetScrollPositions(page) {
  * @param {import("playwright").Page} page
  */
 async function openSampleTranscript(page) {
-  const reviewBtn = page.getByRole("button", { name: "Review", exact: true }).first();
-  if ((await reviewBtn.count()) > 0) {
-    await reviewBtn.scrollIntoViewIfNeeded();
-    await reviewBtn.click();
+  const visibleReviewBtn = page.locator("button:visible", { hasText: /^\s*Review\s*$/ }).first();
+  if ((await visibleReviewBtn.count()) > 0) {
+    await visibleReviewBtn.scrollIntoViewIfNeeded();
+    await visibleReviewBtn.click();
   } else {
-    const menuBtn = page.locator('button[aria-label="Open navigation menu"]').first();
-    if ((await menuBtn.count()) > 0 && (await menuBtn.isVisible())) {
+    const menuBtn = page.locator('button[aria-label="Open navigation menu"]:visible').first();
+    if ((await menuBtn.count()) > 0) {
       await menuBtn.click();
     }
-    const sampleBtn = page.getByText("Interview_Sarah_Drabner_Final.mp3", { exact: false }).first();
+    const sampleBtn = page
+      .locator("text=Interview_Sarah_Drabner_Final.mp3 >> visible=true")
+      .first();
     await sampleBtn.waitFor({ state: "visible", timeout: 15000 });
     await sampleBtn.click();
   }
 
-  await page.getByText("SPEAKER A", { exact: false }).first().waitFor({
+  await page.locator("text=SPEAKER A >> visible=true").first().waitFor({
     state: "visible",
     timeout: 15000,
   });
@@ -285,7 +287,7 @@ async function runCli() {
           await page.goto(baseUrl, { waitUntil: "networkidle", timeout: 30000 });
           await page.evaluate(() => document.fonts.ready);
           await page
-            .getByText("Interview_Sarah_Drabner_Final.mp3", { exact: false })
+            .locator("text=Interview_Sarah_Drabner_Final.mp3 >> visible=true")
             .first()
             .waitFor({ state: "visible", timeout: 15000 });
 
