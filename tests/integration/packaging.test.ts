@@ -138,6 +138,25 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(workflow).not.toContain("Dependabot");
   });
 
+  it("validates Gitea release mirror workflow triggers on v* tags and manual dispatch with safe dry_run default", () => {
+    const syncWorkflowPath = path.join(rootDir, ".gitea/workflows/sync-releases.yml");
+    expect(fs.existsSync(syncWorkflowPath)).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "scripts/sync-gitea-releases.mjs"))).toBe(true);
+
+    const workflow = fs.readFileSync(syncWorkflowPath, "utf-8");
+    expect(workflow).toContain("tags:");
+    expect(workflow).toContain("'v*'");
+    expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("dry_run:");
+    expect(workflow).toContain("default: true");
+    expect(workflow).toContain("include_assets:");
+    expect(workflow).toContain("overwrite_existing:");
+    expect(workflow).toContain("GITEA_RELEASE_TOKEN || secrets.GITHUB_TOKEN");
+    expect(workflow).toContain("node scripts/sync-gitea-releases.mjs");
+    expect(workflow).not.toContain("ghcr.io");
+    expect(workflow).not.toContain("gh release create");
+  });
+
   it("validates server.ts loads dotenv/config and configures Vite middleware with allowedHosts and 0.0.0.0 binding", () => {
     const serverPath = path.join(rootDir, "server.ts");
     expect(fs.existsSync(serverPath)).toBe(true);

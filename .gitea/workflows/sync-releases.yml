@@ -1,0 +1,69 @@
+name: Sync Releases from GitHub
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Preview which GitHub releases would be mirrored to Gitea without creating them'
+        required: true
+        type: boolean
+        default: true
+      upstream_repo:
+        description: 'Upstream GitHub repository (owner/repo) to copy releases from'
+        required: false
+        type: string
+        default: 'WillPresley/scribenode-podcast-transcription'
+      include_assets:
+        description: 'Download and attach GitHub release assets (docker-compose.yml, .env.example, SHA256SUMS.txt)'
+        required: false
+        type: boolean
+        default: true
+      overwrite_existing:
+        description: 'Update title/body and upload missing assets on releases that already exist in Gitea'
+        required: false
+        type: boolean
+        default: false
+
+env:
+  NODE_OPTIONS: "--disable-warning=DEP0040"
+
+jobs:
+  sync-releases:
+    name: Mirror GitHub Releases to Gitea
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Sync Releases & Assets from GitHub
+        env:
+          GITEA_SERVER_URL: ${{ github.server_url }}
+          GITEA_REPOSITORY: ${{ github.repository }}
+          GITEA_TOKEN: ${{ secrets.GITEA_RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_READ_TOKEN: ${{ secrets.GITHUB_READ_TOKEN }}
+          UPSTREAM_REPO: ${{ inputs.upstream_repo || 'WillPresley/scribenode-podcast-transcription' }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          INPUT_INCLUDE_ASSETS: ${{ inputs.include_assets }}
+          INPUT_OVERWRITE_EXISTING: ${{ inputs.overwrite_existing }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            export DRY_RUN="${INPUT_DRY_RUN:-true}"
+            export INCLUDE_ASSETS="${INPUT_INCLUDE_ASSETS:-true}"
+            export OVERWRITE_EXISTING="${INPUT_OVERWRITE_EXISTING:-false}"
+          else
+            export DRY_RUN="false"
+            export INCLUDE_ASSETS="true"
+            export OVERWRITE_EXISTING="false"
+          fi
+          node scripts/sync-gitea-releases.mjs

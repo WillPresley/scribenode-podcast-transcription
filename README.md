@@ -422,6 +422,12 @@ For mirrored repositories and private homelab Gitea instances, ScribeNode provid
 - **`verify-container-build`** *(opt-in via `workflow_dispatch`)*: Builds the Dockerfile locally on runners with Docker enabled (`verify_container: true`) without pushing to any registry and cleans up the temporary image automatically.
 - Automatically triggers on pushes and pull requests across both `main` and `master` branches, plus manual `workflow_dispatch`—with zero GitHub-exclusive dependencies (no GHCR publishing, no `gh` CLI, no Dependabot/CodeQL).
 
+### Mirroring GitHub Releases & Assets into Gitea (`.gitea/workflows/sync-releases.yml`)
+Because Gitea's native pull mirror syncs Git branches and tags but does not mirror GitHub Release notes or uploaded assets, ScribeNode includes a dedicated Gitea Actions workflow (`.gitea/workflows/sync-releases.yml` backed by `scripts/sync-gitea-releases.mjs`):
+- **Automatic Sync on New Releases**: Automatically triggers on `push: tags: ['v*']` whenever a new GitHub release tag mirrors into Gitea, copying the exact release title, markdown notes, and attached assets (`docker-compose.yml`, `.env.example`, `SHA256SUMS.txt`).
+- **On-Demand Historical Backfill**: Trigger **Actions** $\rightarrow$ **Sync Releases from GitHub** $\rightarrow$ **Run workflow** with `dry_run: true` to preview missing releases chronologically (`v1.0.0` $\rightarrow$ latest), then run with `dry_run: false` to backfill them all in order.
+- **Auth**: Uses the runner's built-in token automatically, with optional `GITEA_RELEASE_TOKEN` (Gitea PAT with `write:repository`) fallback if your Gitea instance restricts Actions writes on pull-mirror repositories.
+
 ---
 
 ## Changelog & Release History
