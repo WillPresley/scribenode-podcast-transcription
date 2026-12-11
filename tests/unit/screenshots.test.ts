@@ -53,13 +53,15 @@ describe("Automated UI Screenshot Capture Matrix (scripts/capture-screenshots.mj
     );
   });
 
-  it("references all 12 expected screenshot paths in README.md", () => {
+  it("references all 12 expected screenshot paths with matching full-size raw links in README.md", () => {
     const readme = fs.readFileSync(path.join(process.cwd(), "README.md"), "utf-8");
     const matrix = getScreenshotMatrix();
 
     for (const spec of matrix) {
-      expect(readme).toContain(`docs/images/screenshots/${spec.filename}`);
+      expect(readme).toContain(
+        `href="docs/images/screenshots/${spec.filename}?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/${spec.filename}"`
+      );
     }
-    expect(readme).toContain("prefers-color-scheme: dark");
+    expect(readme).not.toContain("<picture>");
   });
 });

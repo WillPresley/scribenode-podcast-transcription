@@ -141,6 +141,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    outputs:
+      released: ${{ steps.release.outputs.released }}
+      tag: ${{ steps.release.outputs.tag }}
+      is_draft: ${{ steps.release.outputs.is_draft }}
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -154,13 +158,17 @@ jobs:
           git checkout --quiet "${{ github.sha }}"
 
       - name: Publish Release if New Version Detected
+        id: release
         run: |
           set -euo pipefail
           APP_VERSION=$(jq -r '.version' package.json)
           TAG="v${APP_VERSION}"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
 
           if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
             echo "GitHub Release ${TAG} already exists — skipping."
+            echo "released=false" >> "$GITHUB_OUTPUT"
+            echo "is_draft=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -212,8 +220,10 @@ jobs:
 
           RELEASE_TITLE=$(cat "$WORK_DIR/title.txt")
           DRAFT_FLAG=""
+          IS_DRAFT="false"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.draft_release }}" = "true" ]; then
             DRAFT_FLAG="--draft"
+            IS_DRAFT="true"
           fi
 
           echo "Publishing GitHub Release ${TAG}: ${RELEASE_TITLE}"
@@ -227,6 +237,22 @@ jobs:
             --notes-file "$WORK_DIR/body.md" \
             --latest \
             $DRAFT_FLAG
+
+          echo "released=true" >> "$GITHUB_OUTPUT"
+          echo "is_draft=${IS_DRAFT}" >> "$GITHUB_OUTPUT"
+
+  # CHAINED SCREENSHOT REFRESH: Automatically refreshes README screenshots after a newly published release
+  # (GITHUB_TOKEN release events do not trigger other workflows, so we chain via reusable workflow_call)
+  update-screenshots:
+    name: Refresh README Screenshots
+    needs: [ publish-release ]
+    if: >-
+      needs.publish-release.result == 'success' &&
+      needs.publish-release.outputs.released == 'true' &&
+      needs.publish-release.outputs.is_draft != 'true'
+    uses: ./.github/workflows/update-screenshots.yml
+    permissions:
+      contents: write
 
   # OPTIONAL DEPLOYMENT JOB: GCP Cloud Run (Private Access)
   # deploy-cloud-run:

@@ -2,8 +2,13 @@ name: Update README Screenshots
 
 on:
   workflow_dispatch:
+  workflow_call:
   release:
     types: [ published ]
+
+concurrency:
+  group: update-screenshots
+  cancel-in-progress: false
 
 permissions:
   contents: write

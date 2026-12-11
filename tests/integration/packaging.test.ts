@@ -88,6 +88,9 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(workflow).toContain("node scripts/release-notes.mjs");
     expect(workflow).toContain("gh release create");
     expect(workflow).toContain("SHA256SUMS.txt");
+    expect(workflow).toContain("update-screenshots:");
+    expect(workflow).toContain("needs.publish-release.outputs.released == 'true'");
+    expect(workflow).toContain("uses: ./.github/workflows/update-screenshots.yml");
   });
 
   it("validates historical GitHub Release backfill workflow defaults to safe dry_run mode", () => {
@@ -109,19 +112,43 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(backfill).toContain("SHA256SUMS.txt");
   });
 
-  it("validates automated README screenshot workflow installs Playwright ephemerally and commits with [skip ci]", () => {
+  it("validates automated README screenshot workflow installs Playwright ephemerally, supports workflow_call chaining, and links full-size PNGs in README", () => {
     const workflowPath = path.join(rootDir, ".github/workflows/update-screenshots.yml");
     expect(fs.existsSync(workflowPath)).toBe(true);
     expect(fs.existsSync(path.join(rootDir, "scripts/capture-screenshots.mjs"))).toBe(true);
 
     const workflow = fs.readFileSync(workflowPath, "utf-8");
     expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("workflow_call:");
     expect(workflow).toContain("types: [ published ]");
+    expect(workflow).toContain("group: update-screenshots");
     expect(workflow).toContain("contents: write");
     expect(workflow).toContain('playwright" install chromium --with-deps');
     expect(workflow).toContain("node scripts/capture-screenshots.mjs");
     expect(workflow).toContain("docs/images/screenshots");
     expect(workflow).toContain("[skip ci]");
+
+    // Verify README links every screenshot directly to its matching full-size raw PNG
+    const readme = fs.readFileSync(path.join(rootDir, "README.md"), "utf-8");
+    const expectedFiles = [
+      "desktop-queue-light.png",
+      "desktop-queue-dark.png",
+      "desktop-transcript-light.png",
+      "desktop-transcript-dark.png",
+      "tablet-queue-light.png",
+      "tablet-queue-dark.png",
+      "tablet-transcript-light.png",
+      "tablet-transcript-dark.png",
+      "mobile-queue-light.png",
+      "mobile-queue-dark.png",
+      "mobile-transcript-light.png",
+      "mobile-transcript-dark.png",
+    ];
+    for (const file of expectedFiles) {
+      expect(readme).toContain(
+        `href="docs/images/screenshots/${file}?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/${file}"`
+      );
+    }
 
     // Keep playwright out of package.json so homelab/Gitea runners and Docker builds stay lean
     const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"));

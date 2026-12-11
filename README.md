@@ -37,32 +37,26 @@
 
 ### Desktop (`1440×900`)
 
-| Upload & Transcript Queue | Single Transcript Review |
+| Upload & Queue (Light) | Upload & Queue (Dark) |
 | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/desktop-queue-dark.png"><img src="docs/images/screenshots/desktop-queue-light.png" alt="ScribeNode Desktop Upload & Queue" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/desktop-transcript-dark.png"><img src="docs/images/screenshots/desktop-transcript-light.png" alt="ScribeNode Desktop Transcript Review" width="100%"></picture> |
+| <a href="docs/images/screenshots/desktop-queue-light.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/desktop-queue-light.png" alt="ScribeNode Desktop Upload & Queue (Light)" width="100%"></a> | <a href="docs/images/screenshots/desktop-queue-dark.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/desktop-queue-dark.png" alt="ScribeNode Desktop Upload & Queue (Dark)" width="100%"></a> |
+
+| Single Transcript Review (Light) | Single Transcript Review (Dark) |
+| :---: | :---: |
+| <a href="docs/images/screenshots/desktop-transcript-light.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/desktop-transcript-light.png" alt="ScribeNode Desktop Transcript Review (Light)" width="100%"></a> | <a href="docs/images/screenshots/desktop-transcript-dark.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/desktop-transcript-dark.png" alt="ScribeNode Desktop Transcript Review (Dark)" width="100%"></a> |
 
 ### Tablet (`834×1194`) & Mobile (`390×844`)
 
-| Tablet — Queue | Tablet — Transcript | Mobile — Queue | Mobile — Transcript |
+| Tablet — Queue (Dark) | Tablet — Transcript (Dark) | Mobile — Queue (Dark) | Mobile — Transcript (Dark) |
 | :---: | :---: | :---: | :---: |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-queue-dark.png"><img src="docs/images/screenshots/tablet-queue-light.png" alt="ScribeNode Tablet Upload & Queue" width="220"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-transcript-dark.png"><img src="docs/images/screenshots/tablet-transcript-light.png" alt="ScribeNode Tablet Transcript Review" width="220"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/mobile-queue-dark.png"><img src="docs/images/screenshots/mobile-queue-light.png" alt="ScribeNode Mobile Upload & Queue" width="160"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/mobile-transcript-dark.png"><img src="docs/images/screenshots/mobile-transcript-light.png" alt="ScribeNode Mobile Transcript Review" width="160"></picture> |
+| <a href="docs/images/screenshots/tablet-queue-dark.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/tablet-queue-dark.png" alt="ScribeNode Tablet Upload & Queue (Dark)" width="220"></a> | <a href="docs/images/screenshots/tablet-transcript-dark.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/tablet-transcript-dark.png" alt="ScribeNode Tablet Transcript Review (Dark)" width="220"></a> | <a href="docs/images/screenshots/mobile-queue-dark.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/mobile-queue-dark.png" alt="ScribeNode Mobile Upload & Queue (Dark)" width="160"></a> | <a href="docs/images/screenshots/mobile-transcript-dark.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/mobile-transcript-dark.png" alt="ScribeNode Mobile Transcript Review (Dark)" width="160"></a> |
 
 <details>
-<summary><strong>Browse All Light &amp; Dark Captures Side-by-Side</strong></summary>
+<summary><strong>View Tablet &amp; Mobile in Light Mode</strong></summary>
 
-#### Desktop — Light vs. Dark
-| Queue (Light) | Queue (Dark) |
-| :---: | :---: |
-| <img src="docs/images/screenshots/desktop-queue-light.png" alt="Desktop Queue Light" width="100%"> | <img src="docs/images/screenshots/desktop-queue-dark.png" alt="Desktop Queue Dark" width="100%"> |
-
-| Transcript (Light) | Transcript (Dark) |
-| :---: | :---: |
-| <img src="docs/images/screenshots/desktop-transcript-light.png" alt="Desktop Transcript Light" width="100%"> | <img src="docs/images/screenshots/desktop-transcript-dark.png" alt="Desktop Transcript Dark" width="100%"> |
-
-#### Tablet &amp; Mobile — Light vs. Dark
-| Tablet Queue (Light / Dark) | Tablet Transcript (Light / Dark) | Mobile Queue (Light / Dark) | Mobile Transcript (Light / Dark) |
+| Tablet — Queue (Light) | Tablet — Transcript (Light) | Mobile — Queue (Light) | Mobile — Transcript (Light) |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/images/screenshots/tablet-queue-light.png" alt="Tablet Queue Light" width="180"><br><img src="docs/images/screenshots/tablet-queue-dark.png" alt="Tablet Queue Dark" width="180"> | <img src="docs/images/screenshots/tablet-transcript-light.png" alt="Tablet Transcript Light" width="180"><br><img src="docs/images/screenshots/tablet-transcript-dark.png" alt="Tablet Transcript Dark" width="180"> | <img src="docs/images/screenshots/mobile-queue-light.png" alt="Mobile Queue Light" width="140"><br><img src="docs/images/screenshots/mobile-queue-dark.png" alt="Mobile Queue Dark" width="140"> | <img src="docs/images/screenshots/mobile-transcript-light.png" alt="Mobile Transcript Light" width="140"><br><img src="docs/images/screenshots/mobile-transcript-dark.png" alt="Mobile Transcript Dark" width="140"> |
+| <a href="docs/images/screenshots/tablet-queue-light.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/tablet-queue-light.png" alt="ScribeNode Tablet Upload & Queue (Light)" width="220"></a> | <a href="docs/images/screenshots/tablet-transcript-light.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/tablet-transcript-light.png" alt="ScribeNode Tablet Transcript Review (Light)" width="220"></a> | <a href="docs/images/screenshots/mobile-queue-light.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/mobile-queue-light.png" alt="ScribeNode Mobile Upload & Queue (Light)" width="160"></a> | <a href="docs/images/screenshots/mobile-transcript-light.png?raw=true" target="_blank" rel="noopener noreferrer"><img src="docs/images/screenshots/mobile-transcript-light.png" alt="ScribeNode Mobile Transcript Review (Light)" width="160"></a> |
 
 </details>
 
@@ -438,11 +432,12 @@ The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml
   - Applies the **Sequential Chelsea FC Legend Codename** per `X.Y` release series (`1.0.x` = *Zola*, `1.1.x` = *di Matteo*, `1.2.x` = *Wise*, `1.3.x` = *Poyet*, `1.4.x` = *Terry*, `1.5.x` = *Lampard*, `1.6.x` = *Drogba*, `1.7.x` = *Cech*, `1.8.x` = *Cole*, followed by *Essien*, *Makelele*, *Hazard*, *Azpi*, *Kante* as future `1.9.x`, `1.10.x`, or `2.0.x` releases land).
   - Combines the curated `CHANGELOG.md` entry, GHCR pull commands, GitHub auto-generated PR highlights, a collapsible linked commit log since the prior tag, and the `Full Changelog` compare URL.
   - Attaches homelab starter assets (`docker-compose.yml`, `.env.example`, and `SHA256SUMS.txt`) alongside GitHub's automatic source archives.
+- **Chained Screenshot Refresh (`update-screenshots`)**: Automatically chains into `.github/workflows/update-screenshots.yml` via `workflow_call` immediately after any newly published non-draft release, refreshing all 12 Desktop/Tablet/Mobile × Light/Dark PNGs in `docs/images/screenshots/` and committing with `[skip ci]`.
 
 ### Manual Workflow Dispatch, Historical Backfill & Dependabot Scans
 - **Manual CI/CD, Image & Release Publish**: Navigate to **Actions** $\rightarrow$ **CI/CD Build, GHCR Publish & GitHub Releases** $\rightarrow$ **Run workflow** to trigger validation, container publishing, or stage a draft release (`draft_release: true`).
 - **One-Time Historical Release Backfill**: Navigate to **Actions** $\rightarrow$ **Backfill Historical GitHub Releases** (`.github/workflows/backfill-releases.yml`) $\rightarrow$ **Run workflow**. Leave `dry_run: true` first to inspect the matched historical commits in the Job Summary table, then re-run with `dry_run: false` to publish historical releases chronologically at their true commits.
-- **Automated README Screenshots**: Navigate to **Actions** $\rightarrow$ **Update README Screenshots** (`.github/workflows/update-screenshots.yml`) $\rightarrow$ **Run workflow** (also runs automatically whenever a GitHub Release is published). Installs Playwright ephemerally, boots the built app with sample episodes, captures all 12 Desktop/Tablet/Mobile × Light/Dark PNGs into `docs/images/screenshots/`, and commits directly to `main` with `[skip ci]`.
+- **Automated README Screenshots**: Navigate to **Actions** $\rightarrow$ **Update README Screenshots** (`.github/workflows/update-screenshots.yml`) $\rightarrow$ **Run workflow** to refresh screenshots on demand (also chained automatically after `publish-release` in `deploy.yml` and on manual GitHub Release publication). Installs Playwright ephemerally, boots the built app with sample episodes, captures all 12 Desktop/Tablet/Mobile × Light/Dark PNGs into `docs/images/screenshots/`, and commits directly to `main` with `[skip ci]`.
 - **On-Demand Dependabot Scan**: To trigger an immediate Dependabot update scan without waiting for the scheduled Monday run:
   1. Go to **Insights** $\rightarrow$ **Dependency graph** $\rightarrow$ **Dependabot** (`/network/updates`).
   2. Click **"Check for updates"** on any package ecosystem (`npm`, `docker`, `github-actions`).
