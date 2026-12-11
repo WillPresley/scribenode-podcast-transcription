@@ -78,6 +78,11 @@ import { formatDuration } from "./utils/audio";
 import { AudioPlayer } from "./components/AudioPlayer";
 import { RssFeedPicker } from "./components/RssFeedPicker";
 import { GlossaryInput } from "./components/GlossaryInput";
+import {
+  AutoAssetsSelector,
+  ALL_AUTO_ASSET_MODES,
+  DEFAULT_AUTO_ASSET_MODES,
+} from "./components/AutoAssetsSelector";
 import { SpeakerRenameModal } from "./components/SpeakerRenameModal";
 import { TranscriptEditor } from "./components/TranscriptEditor";
 import { usePwa } from "./utils/usePwa";
@@ -374,11 +379,55 @@ export default function App() {
   const [isPending, setIsPending] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>("");
 
-  // Audio Ingestion Source & Domain Vocabulary
+  // Audio Ingestion Source, Domain Vocabulary & Auto-Generated Analysis Assets
   const [inputSource, setInputSource] = useState<"upload" | "rss" | "url">("upload");
   const [glossary, setGlossary] = useState<string>("");
   const [directAudioUrl, setDirectAudioUrl] = useState<string>("");
   const [directEpisodeTitle, setDirectEpisodeTitle] = useState<string>("");
+
+  const AUTO_ASSETS_STORAGE_KEY = "scribenode_auto_generate_assets";
+  const [serverDefaultAutoAssets, setServerDefaultAutoAssets] =
+    useState<AnalysisMode[]>(DEFAULT_AUTO_ASSET_MODES);
+  const [hasCustomAutoAssetsOverride, setHasCustomAutoAssetsOverride] = useState<boolean>(() => {
+    try {
+      return (
+        typeof window !== "undefined" && localStorage.getItem(AUTO_ASSETS_STORAGE_KEY) !== null
+      );
+    } catch {
+      return false;
+    }
+  });
+  const [autoGenerateAssets, setAutoGenerateAssets] = useState<AnalysisMode[]>(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const stored = localStorage.getItem(AUTO_ASSETS_STORAGE_KEY);
+        if (stored !== null) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) {
+            return ALL_AUTO_ASSET_MODES.filter((m) => parsed.includes(m));
+          }
+        }
+      }
+    } catch {}
+    return DEFAULT_AUTO_ASSET_MODES;
+  });
+
+  const handleAutoGenerateAssetsChange = (next: AnalysisMode[]) => {
+    const ordered = ALL_AUTO_ASSET_MODES.filter((m) => next.includes(m));
+    setAutoGenerateAssets(ordered);
+    setHasCustomAutoAssetsOverride(true);
+    try {
+      localStorage.setItem(AUTO_ASSETS_STORAGE_KEY, JSON.stringify(ordered));
+    } catch {}
+  };
+
+  const handleResetAutoGenerateAssets = () => {
+    setAutoGenerateAssets([...serverDefaultAutoAssets]);
+    setHasCustomAutoAssetsOverride(false);
+    try {
+      localStorage.removeItem(AUTO_ASSETS_STORAGE_KEY);
+    } catch {}
+  };
 
   // Inline Quick Edit & Speaker Renaming states
   const [isEditingTranscript, setIsEditingTranscript] = useState<boolean>(false);
@@ -455,11 +504,16 @@ export default function App() {
   const [selectedPreviewId, setSelectedPreviewId] = useState<string | null>(null);
 
   const latestCompletedJob = jobsList.find(
-    (j) => (j.status === "completed" || j.status === "archived") && j.transcript
+    (j) =>
+      (j.status === "completed" || j.status === "archived" || j.status === "generating_assets") &&
+      j.transcript
   );
   const activeCount = jobsList.filter(
     (j) =>
-      j.status === "uploading" || j.status === "processing_audio" || j.status === "transcribing"
+      j.status === "uploading" ||
+      j.status === "processing_audio" ||
+      j.status === "transcribing" ||
+      j.status === "generating_assets"
   ).length;
   const completedCount = jobsList.filter(
     (j) => j.status === "completed" || j.status === "archived"
@@ -628,6 +682,19 @@ export default function App() {
         if (data && typeof data.maxUploadSizeMB === "number" && data.maxUploadSizeMB > 0) {
           setMaxUploadSizeMB(data.maxUploadSizeMB);
         }
+        if (data && Array.isArray(data.defaultAutoGenerateAssets)) {
+          const validDefaults = ALL_AUTO_ASSET_MODES.filter((m) =>
+            data.defaultAutoGenerateAssets.includes(m)
+          );
+          setServerDefaultAutoAssets(validDefaults);
+          let hasLocalOverride = false;
+          try {
+            hasLocalOverride = localStorage.getItem(AUTO_ASSETS_STORAGE_KEY) !== null;
+          } catch {}
+          if (!hasLocalOverride) {
+            setAutoGenerateAssets(validDefaults);
+          }
+        }
       }
     } catch (err) {
       document.title = "ScribeNode – Transcription Engine";
@@ -677,6 +744,22 @@ export default function App() {
 
         const data: TranscribeJob = await res.json();
         setJob(data);
+
+        // Sync completed assets & any non-fatal auto-asset warnings as they arrive live
+        setAnalysisResults((prev) => ({
+          ...prev,
+          ...(data.summary ? { summary: data.summary } : {}),
+          ...(data.key_takeaways ? { key_takeaways: data.key_takeaways } : {}),
+          ...(data.chapters ? { chapters: data.chapters } : {}),
+          ...(data.social_media ? { social_media: data.social_media } : {}),
+          ...(data.deep_synthesis ? { deep_synthesis: data.deep_synthesis } : {}),
+        }));
+        if (data.autoAssetsProgress?.failed) {
+          setAnalysisErrors((prev) => ({
+            ...prev,
+            ...(data.autoAssetsProgress?.failed || {}),
+          }));
+        }
 
         // Refresh the jobs list and model status to reflect the current job status and active model
         fetchJobsList();
@@ -805,6 +888,7 @@ export default function App() {
       if (glossary.trim()) {
         formData.append("glossary", glossary.trim());
       }
+      formData.append("autoGenerateAssets", JSON.stringify(autoGenerateAssets));
 
       const response = await fetch("/api/transcribe", {
         method: "POST",
@@ -873,6 +957,7 @@ export default function App() {
           promptStyle,
           customPrompt: promptStyle === "custom" ? customPrompt : undefined,
           glossary: glossary.trim() || undefined,
+          autoGenerateAssets,
         }),
       });
 
@@ -931,6 +1016,7 @@ export default function App() {
           promptStyle,
           customPrompt: promptStyle === "custom" ? customPrompt : undefined,
           glossary: glossary.trim() || undefined,
+          autoGenerateAssets,
         }),
       });
 
@@ -1006,7 +1092,14 @@ export default function App() {
   };
 
   const generateAnalysis = async (mode: AnalysisMode) => {
-    if (!job || (job.status !== "completed" && job.status !== "archived")) return;
+    if (
+      !job ||
+      (job.status !== "completed" &&
+        job.status !== "archived" &&
+        job.status !== "generating_assets")
+    ) {
+      return;
+    }
 
     setLoadingAnalysis((prev) => ({ ...prev, [mode]: true }));
     setAnalysisErrors((prev) => ({ ...prev, [mode]: null }));
@@ -1161,7 +1254,7 @@ export default function App() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ promptStyle: style }),
+        body: JSON.stringify({ promptStyle: style, autoGenerateAssets }),
       });
       if (!res.ok) {
         let errMsg = "Failed to start re-transcription.";
@@ -1231,13 +1324,21 @@ export default function App() {
           deep_synthesis: selectedJob.deep_synthesis,
         });
         setAnalysisErrors({
-          summary: null,
-          key_takeaways: null,
-          chapters: null,
-          social_media: null,
-          deep_synthesis: null,
+          summary: selectedJob.autoAssetsProgress?.failed?.summary || null,
+          key_takeaways: selectedJob.autoAssetsProgress?.failed?.key_takeaways || null,
+          chapters: selectedJob.autoAssetsProgress?.failed?.chapters || null,
+          social_media: selectedJob.autoAssetsProgress?.failed?.social_media || null,
+          deep_synthesis: selectedJob.autoAssetsProgress?.failed?.deep_synthesis || null,
         });
         setErrorMessage("");
+        if (
+          selectedJob.status === "uploading" ||
+          selectedJob.status === "processing_audio" ||
+          selectedJob.status === "transcribing" ||
+          selectedJob.status === "generating_assets"
+        ) {
+          startPolling(selectedJob.id);
+        }
       } else {
         setErrorMessage("Failed to load transcript details.");
       }
@@ -2377,8 +2478,12 @@ export default function App() {
         {/* Content Body */}
         <div className="flex-1 overflow-hidden p-3 sm:p-6">
           <AnimatePresence mode="wait">
-            {/* VIEW COMPLETED TRANSCRIPT WORKSPACE */}
-            {job && job.status === "completed" && job.transcript ? (
+            {/* VIEW COMPLETED OR TRANSCRIPT-READY WORKSPACE */}
+            {job &&
+            (job.status === "completed" ||
+              job.status === "archived" ||
+              job.status === "generating_assets") &&
+            job.transcript ? (
               <motion.div
                 key="workspace-completed"
                 initial={{ opacity: 0, y: 10 }}
@@ -2414,7 +2519,7 @@ export default function App() {
                     <span>AI Insights Hub</span>
                     {readyInsightsCount > 0 && (
                       <span className="rounded-full bg-blue-600 px-1.5 py-0.5 font-mono text-[9px] leading-none font-extrabold text-white">
-                        {readyInsightsCount}/4
+                        {readyInsightsCount}/5
                       </span>
                     )}
                   </button>
@@ -2783,11 +2888,26 @@ export default function App() {
                         Post-Production Insights Hub
                       </h3>
                     </div>
-                    {readyInsightsCount > 0 && (
-                      <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[9px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                        {readyInsightsCount}/5 Ready
-                      </span>
-                    )}
+                    <div className="flex items-center gap-2">
+                      {job.status === "generating_assets" && job.autoAssetsProgress && (
+                        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                          <span className="h-2.5 w-2.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent dark:border-blue-400" />
+                          <span>
+                            Auto{" "}
+                            {Math.min(
+                              job.autoAssetsProgress.completed.length + 1,
+                              job.autoAssetsProgress.total
+                            )}
+                            /{job.autoAssetsProgress.total}
+                          </span>
+                        </span>
+                      )}
+                      {readyInsightsCount > 0 && (
+                        <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 font-mono text-[9px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                          {readyInsightsCount}/5 Ready
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   {/* Tab list */}
@@ -2834,6 +2954,12 @@ export default function App() {
                         {job && (job[tab] || analysisResults[tab]) ? (
                           <span
                             className={`h-1.5 w-1.5 rounded-full ${tab === "deep_synthesis" ? "bg-purple-600" : "bg-blue-600"} ml-0.5`}
+                          />
+                        ) : job?.status === "generating_assets" &&
+                          job.autoAssetsProgress?.current === tab ? (
+                          <span
+                            className="ml-0.5 h-1.5 w-1.5 animate-ping rounded-full bg-blue-500"
+                            title="Auto-generating now"
                           />
                         ) : analysisErrors[tab] ? (
                           <span
@@ -2980,7 +3106,10 @@ export default function App() {
                             </div>
                           )}
                         </motion.div>
-                      ) : loadingAnalysis[activeAnalysisTab] ? (
+                      ) : loadingAnalysis[activeAnalysisTab] ||
+                        (job.status === "generating_assets" &&
+                          job.autoGenerateAssets?.includes(activeAnalysisTab) &&
+                          !job.autoAssetsProgress?.failed?.[activeAnalysisTab]) ? (
                         <motion.div
                           key="insight-loader"
                           initial={{ opacity: 0 }}
@@ -2991,12 +3120,20 @@ export default function App() {
                           <Sparkles className="mb-3 h-6 w-6 animate-spin text-blue-500" />
                           <div className="text-center">
                             <p className="text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-200">
-                              Generating Assets
+                              {job.status === "generating_assets" &&
+                              job.autoAssetsProgress?.current &&
+                              job.autoAssetsProgress.current !== activeAnalysisTab
+                                ? "Queued for Auto-Generation"
+                                : "Generating Assets"}
                             </p>
                             <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500">
-                              {activeAnalysisTab === "deep_synthesis"
-                                ? "Gemini 4 Argon is synthesizing deep logic and thematic nuances..."
-                                : "Gemini is processing speech semantics..."}
+                              {job.status === "generating_assets" &&
+                              job.autoAssetsProgress?.current &&
+                              job.autoAssetsProgress.current !== activeAnalysisTab
+                                ? "Waiting for previous asset to warm Gemini 4's 5-min prefix cache..."
+                                : activeAnalysisTab === "deep_synthesis"
+                                  ? "Gemini 4 Argon is synthesizing deep logic and thematic nuances..."
+                                  : "Gemini is processing speech semantics..."}
                             </p>
                           </div>
 
@@ -3460,6 +3597,15 @@ export default function App() {
                             {/* Glossary */}
                             <GlossaryInput value={glossary} onChange={setGlossary} />
                           </div>
+
+                          {/* Pre-Transcription Auto-Generate Insights Toggles */}
+                          <AutoAssetsSelector
+                            selected={autoGenerateAssets}
+                            serverDefaults={serverDefaultAutoAssets}
+                            isCustomOverride={hasCustomAutoAssetsOverride}
+                            onChange={handleAutoGenerateAssetsChange}
+                            onResetToDefaults={handleResetAutoGenerateAssets}
+                          />
                         </div>
                       ) : inputSource === "url" ? (
                         <div className="space-y-4">
@@ -3566,6 +3712,14 @@ export default function App() {
                           </div>
 
                           <GlossaryInput value={glossary} onChange={setGlossary} />
+
+                          <AutoAssetsSelector
+                            selected={autoGenerateAssets}
+                            serverDefaults={serverDefaultAutoAssets}
+                            isCustomOverride={hasCustomAutoAssetsOverride}
+                            onChange={handleAutoGenerateAssetsChange}
+                            onResetToDefaults={handleResetAutoGenerateAssets}
+                          />
 
                           <button
                             type="button"
@@ -3850,6 +4004,15 @@ export default function App() {
                             </div>
                           )}
 
+                          {/* Pre-Transcription Auto-Generate Insights Toggles */}
+                          <AutoAssetsSelector
+                            selected={autoGenerateAssets}
+                            serverDefaults={serverDefaultAutoAssets}
+                            isCustomOverride={hasCustomAutoAssetsOverride}
+                            onChange={handleAutoGenerateAssetsChange}
+                            onResetToDefaults={handleResetAutoGenerateAssets}
+                          />
+
                           {/* Submit Trigger */}
                           <button
                             type="button"
@@ -3891,6 +4054,7 @@ export default function App() {
                           const isSelectableForPreview =
                             item.status === "completed" ||
                             item.status === "archived" ||
+                            item.status === "generating_assets" ||
                             item.status === "failed";
                           return (
                             <div
@@ -4029,12 +4193,15 @@ export default function App() {
                                   )}
                                   {(item.status === "uploading" ||
                                     item.status === "processing_audio" ||
-                                    item.status === "transcribing") && (
+                                    item.status === "transcribing" ||
+                                    item.status === "generating_assets") && (
                                     <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-amber-700 uppercase dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                                       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span>{" "}
                                       {item.status === "processing_audio"
                                         ? "encoding"
-                                        : item.status}
+                                        : item.status === "generating_assets"
+                                          ? `assets ${item.autoAssetsProgress?.completed?.length ?? 0}/${item.autoAssetsProgress?.total ?? item.autoGenerateAssets?.length ?? 0}`
+                                          : item.status}
                                     </span>
                                   )}
                                 </div>
@@ -4066,7 +4233,8 @@ export default function App() {
                                   ) : (
                                     <>
                                       {(item.status === "completed" ||
-                                        item.status === "archived") && (
+                                        item.status === "archived" ||
+                                        item.status === "generating_assets") && (
                                         <>
                                           <button
                                             onClick={(e) => {
@@ -4077,16 +4245,18 @@ export default function App() {
                                           >
                                             Review
                                           </button>
-                                          <button
-                                            onClick={(e) => handleToggleArchive(item.id, e)}
-                                            className="flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[9px] font-bold text-slate-600 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700"
-                                            title={
-                                              item.status === "archived" ? "Unarchive" : "Archive"
-                                            }
-                                          >
-                                            <Archive className="h-3 w-3 text-slate-400 dark:text-slate-500" />
-                                            {item.status === "archived" ? "Restore" : "Archive"}
-                                          </button>
+                                          {item.status !== "generating_assets" && (
+                                            <button
+                                              onClick={(e) => handleToggleArchive(item.id, e)}
+                                              className="flex cursor-pointer items-center gap-1 rounded border border-slate-200 bg-white px-2 py-1 text-[9px] font-bold text-slate-600 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-700"
+                                              title={
+                                                item.status === "archived" ? "Unarchive" : "Archive"
+                                              }
+                                            >
+                                              <Archive className="h-3 w-3 text-slate-400 dark:text-slate-500" />
+                                              {item.status === "archived" ? "Restore" : "Archive"}
+                                            </button>
+                                          )}
                                         </>
                                       )}
 
@@ -4166,10 +4336,13 @@ export default function App() {
                                     )}
                                     {(item.status === "uploading" ||
                                       item.status === "processing_audio" ||
-                                      item.status === "transcribing") && (
+                                      item.status === "transcribing" ||
+                                      item.status === "generating_assets") && (
                                       <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[9px] font-bold tracking-wide text-amber-700 uppercase dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
                                         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500"></span>{" "}
-                                        {item.progress}%
+                                        {item.status === "generating_assets"
+                                          ? `Assets ${item.autoAssetsProgress?.completed?.length ?? 0}/${item.autoAssetsProgress?.total ?? item.autoGenerateAssets?.length ?? 0}`
+                                          : `${item.progress}%`}
                                       </span>
                                     )}
                                   </div>
@@ -4264,7 +4437,8 @@ export default function App() {
                                     ) : (
                                       <>
                                         {(item.status === "completed" ||
-                                          item.status === "archived") && (
+                                          item.status === "archived" ||
+                                          item.status === "generating_assets") && (
                                           <>
                                             <button
                                               onClick={(e) => {
@@ -4275,15 +4449,19 @@ export default function App() {
                                             >
                                               Review
                                             </button>
-                                            <button
-                                              onClick={(e) => handleToggleArchive(item.id, e)}
-                                              className="cursor-pointer rounded border border-slate-200 bg-slate-100 p-1 text-slate-500 transition-colors hover:text-slate-700 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                                              title={
-                                                item.status === "archived" ? "Unarchive" : "Archive"
-                                              }
-                                            >
-                                              <Archive className="h-3.5 w-3.5" />
-                                            </button>
+                                            {item.status !== "generating_assets" && (
+                                              <button
+                                                onClick={(e) => handleToggleArchive(item.id, e)}
+                                                className="cursor-pointer rounded border border-slate-200 bg-slate-100 p-1 text-slate-500 transition-colors hover:text-slate-700 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                                                title={
+                                                  item.status === "archived"
+                                                    ? "Unarchive"
+                                                    : "Archive"
+                                                }
+                                              >
+                                                <Archive className="h-3.5 w-3.5" />
+                                              </button>
+                                            )}
                                           </>
                                         )}
                                         <button

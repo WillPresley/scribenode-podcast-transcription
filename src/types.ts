@@ -2,6 +2,7 @@ export type JobStatus =
   | "uploading"
   | "processing_audio"
   | "transcribing"
+  | "generating_assets"
   | "completed"
   | "failed"
   | "archived";
@@ -16,6 +17,13 @@ export type AnalysisMode =
   | "deep_synthesis";
 
 export type ThemeMode = "light" | "dark" | "system";
+
+export interface AutoAssetsProgress {
+  current?: AnalysisMode;
+  completed: AnalysisMode[];
+  failed: Partial<Record<AnalysisMode, string>>;
+  total: number;
+}
 
 export interface TranscribeJob {
   id: string;
@@ -34,6 +42,8 @@ export interface TranscribeJob {
   social_media?: string;
   deep_synthesis?: string;
   deep_synthesis_model?: string;
+  autoGenerateAssets?: AnalysisMode[];
+  autoAssetsProgress?: AutoAssetsProgress;
   localFilePath?: string;
   mimeType?: string;
   hasAudioFile?: boolean;

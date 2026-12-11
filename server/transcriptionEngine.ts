@@ -4,10 +4,21 @@ import {
   AudioTranscriptionConfig,
   ThinkingLevel,
   FinishReason,
+  RequestCacheControlMode,
+  RequestCacheControl,
 } from "@google/genai";
 
-export { AudioTranscriptionConfigMode, ThinkingLevel, FinishReason };
-export type { AudioTranscriptionConfig };
+export { AudioTranscriptionConfigMode, ThinkingLevel, FinishReason, RequestCacheControlMode };
+export type { AudioTranscriptionConfig, RequestCacheControl };
+
+/**
+ * Gemini 4 request-level prefix cache opt-out payload.
+ * Disables paid cache writes (1.25x input rate starting Jan 12, 2027) on single-turn
+ * requests while still permitting free cached-read lookups (0.05x) if a prefix already exists.
+ */
+export const GEMINI_CACHE_WRITES_OFF: RequestCacheControl = {
+  mode: RequestCacheControlMode.OFF,
+};
 
 /**
  * Maps ScribeNode prompt styles to @google/genai AudioTranscriptionConfigMode.
@@ -1242,6 +1253,10 @@ export async function refineTranscriptWithLLM(params: {
   for (const model of models) {
     try {
       console.log(`[Gemini API] Structuring transcript with model: ${model}`);
+      const refineConfig = sanitizeGenerationConfig(
+        { cacheControl: GEMINI_CACHE_WRITES_OFF },
+        model
+      );
       const response = await aiClient.models.generateContent({
         model,
         contents: [
@@ -1249,6 +1264,7 @@ export async function refineTranscriptWithLLM(params: {
             text: structuringPrompt,
           },
         ],
+        ...(refineConfig ? { config: refineConfig } : {}),
       });
 
       const refined = extractResponseText(response);
@@ -1569,6 +1585,36 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
     };
   }
 
+  // 3. Request-level prefix cacheControl (@google/genai v3.x, Gemini 4 paid cache write opt-out):
+  // Migrate snake_case cache_control -> cacheControl and normalize mode string to uppercase enum.
+  if (sanitized.cache_control !== undefined) {
+    if (sanitized.cacheControl === undefined) {
+      sanitized.cacheControl = sanitized.cache_control;
+    }
+    delete sanitized.cache_control;
+  }
+  if (sanitized.cacheControl && typeof sanitized.cacheControl === "object") {
+    if (typeof sanitized.cacheControl.mode === "string") {
+      const normalizedMode = sanitized.cacheControl.mode.trim().toUpperCase();
+      if (normalizedMode === RequestCacheControlMode.OFF) {
+        sanitized.cacheControl = {
+          ...sanitized.cacheControl,
+          mode: RequestCacheControlMode.OFF,
+        };
+      } else if (normalizedMode === RequestCacheControlMode.MODE_UNSPECIFIED) {
+        sanitized.cacheControl = {
+          ...sanitized.cacheControl,
+          mode: RequestCacheControlMode.MODE_UNSPECIFIED,
+        };
+      }
+    }
+  }
+  // Gate cacheControl exclusively to Gemini 4 models when model is known so Gemini 3 / dedicated ASR fallbacks
+  // never receive an unsupported request parameter (HTTP 400 INVALID_ARGUMENT).
+  if (model && !isGemini4Model && sanitized.cacheControl !== undefined) {
+    delete sanitized.cacheControl;
+  }
+
   return Object.keys(sanitized).length > 0 ? sanitized : undefined;
 }
 
@@ -1677,9 +1723,12 @@ export async function generateContentWithFallback(params: {
             // 1. Strictly remove transcribe-only configurations (audioTranscriptionConfig, audioTimestamp)
             delete modelConfig.audioTranscriptionConfig;
             delete modelConfig.audioTimestamp;
-            // 2. Inject comprehensive developer system instruction
+            // 2. Inject comprehensive developer system instruction and opt out of paid cache writes
+            //    for single-turn audio transcription (unique audio files are never reused within TTL;
+            //    sanitizeGenerationConfig automatically strips cacheControl on non-Gemini-4 fallbacks)
             modelConfig = {
               systemInstruction: getSystemInstruction(params.promptStyle),
+              cacheControl: GEMINI_CACHE_WRITES_OFF,
               ...modelConfig,
             };
             modelContents = [

@@ -53,6 +53,10 @@ describe("Build, Packaging & Release Configuration Verification", () => {
 
     const compose = fs.readFileSync(composePath, "utf-8");
     expect(compose).toContain("PORT=${PORT:-3000}");
+    expect(compose).toContain("GEMINI_ANALYSIS_CACHE_WRITES=${GEMINI_ANALYSIS_CACHE_WRITES:-true}");
+    expect(compose).toContain(
+      "AUTO_GENERATE_ASSETS=${AUTO_GENERATE_ASSETS:-summary,key_takeaways}"
+    );
     expect(compose).toContain("uploads:/app/uploads");
   });
 
@@ -132,6 +136,8 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     const envExample = fs.readFileSync(envExamplePath, "utf-8");
     expect(envExample).toContain("GEMINI_API_KEY");
     expect(envExample).toContain("PORT");
+    expect(envExample).toContain("GEMINI_ANALYSIS_CACHE_WRITES");
+    expect(envExample).toContain("AUTO_GENERATE_ASSETS");
   });
 
   it("validates PWA icons, manifest configuration, and offline support assets", () => {

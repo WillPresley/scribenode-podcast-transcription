@@ -61,7 +61,7 @@
 4. **Interactive Model Selection & Instant Reset**: Users can specifically choose any model from the dropdown to prioritize it first—including opt-in frontier reasoning (`gemini-4-argon`, paid tier) or Google's dedicated ASR model (`gemini-transcribe-1`, supporting up to 8h audio, word-level timestamps, noisy/accented speech, and 1,000-term glossary biasing, with an in-app trade-off notice for its <15m native diarization cap and 2nd-pass LLM formatting)—automatically re-ordering the fallback cascade with instant one-click reset to the standard `gemini-4-hydrogen` hierarchy.
 5. **Console & Container Startup Visibility**: ScribeNode displays the active primary model, port binding, and the complete fallback chain in the pretty console and Docker startup banner upon boot.
 6. **Developer System Instructions**: Full system instructions (`BASE_TRANSCRIPTION_STANDARDS` / `getSystemInstruction()`) guide model outputs to strict, publication-ready Markdown.
-7. **Downstream Intelligence Generation**: Executive summaries, timestamped chapters, bulleted key takeaways, and social media posts are processed using **`gemini-4-hydrogen`** (with fallback across Gemini 3 Flash reasoning models).
+7. **Auto-Generated Downstream Intelligence & Smart Gemini 4 Prompt Caching**: Pre-transcription toggles (also configurable via `AUTO_GENERATE_ASSETS`, defaulting to `summary,key_takeaways`) automatically generate selected assets sequentially (**"prime-then-run"**) immediately after transcription finishes—with transcript-first visibility and non-fatal asset error isolation. Single-turn requests (audio transcription, ASR formatting, and `deep_synthesis`) automatically disable paid Gemini 4 cache writes (`cacheControl: { mode: "OFF" }`) to stay at the 1.0x base input rate, while the 4 shared `gemini-4-hydrogen` analysis tabs retain automatic 5-minute prefix caching by default (saving 35%–65% across 2–4 tabs, configurable via `GEMINI_ANALYSIS_CACHE_WRITES`).
 8. **Live Orchestration & Friendly Diagnostics**: The UI tracks individual model health in real time, translating raw API errors into clear diagnostic messages (*"Model demand too high, try again later"*, *"Rate limit reached"*, *"Configuration parameters adapted"*) with instant one-click recovery.
 9. **State Persistence**: Processing jobs, transcripts, chapters, and audio files are persisted to `/app/uploads/jobs.json` within the mounted volume (`scribenode_uploads`), preserving all transcript data across container restarts and rebuilds.
 
@@ -149,6 +149,16 @@ ALLOWED_REMOTE_DOMAINS=""
 # 🤖 OPTIONAL: Custom Gemini API User-Agent Telemetry Header
 # Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.7.0").
 GEMINI_USER_AGENT="aistudio-build"
+
+# 💾 OPTIONAL: Gemini 4 Prompt Caching for Multi-Tab Analysis
+# Defaults to "true". Audio transcription, ASR refinement, and Deep Synthesis ALWAYS disable paid cache writes (1.0x rate).
+# Set to "false" to disable Gemini 4 cache writes on the 4 shared analysis tabs as well (if you only run 1 tab per episode).
+GEMINI_ANALYSIS_CACHE_WRITES="true"
+
+# ✨ OPTIONAL: Auto-Generated Post-Transcription Insights
+# Comma-separated assets to auto-generate sequentially after transcription / re-run (summary, key_takeaways, chapters, social_media, deep_synthesis, "all", or "none").
+# Defaults to "summary,key_takeaways" (warmed sequentially for 95% Gemini 4 cache-read hits on follow-up tabs).
+AUTO_GENERATE_ASSETS="summary,key_takeaways"
 ```
 
 ---

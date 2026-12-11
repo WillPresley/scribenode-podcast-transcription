@@ -17,6 +17,12 @@ import {
   DEFAULT_GEMINI_USER_AGENT,
   getGoogleGenAIApiVersion,
   DEFAULT_GOOGLE_GENAI_API_VERSION,
+  isGeminiAnalysisCacheWritesEnabled,
+  DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES,
+  ALL_ANALYSIS_ASSET_MODES,
+  DEFAULT_AUTO_GENERATE_ASSETS,
+  parseAutoGenerateAssets,
+  getAutoGenerateAssets,
 } from "../../server/config";
 
 describe("Server Configuration & Security Guard Engine", () => {
@@ -259,6 +265,84 @@ describe("Server Configuration & Security Guard Engine", () => {
       expect(getGoogleGenAIApiVersion({ GOOGLE_GENAI_API_VERSION: "v1" })).toBe("v1");
       expect(getGoogleGenAIApiVersion({ GOOGLE_GENAI_API_VERSION: '"v1"' })).toBe("v1");
       expect(getGoogleGenAIApiVersion({ GOOGLE_GENAI_API_VERSION: "v1alpha" })).toBe("v1alpha");
+    });
+  });
+
+  describe("Gemini 4 Analysis Cache Writes Toggle (isGeminiAnalysisCacheWritesEnabled)", () => {
+    it("defaults to true so multi-tab analysis benefits from shared prefix caching", () => {
+      expect(DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES).toBe(true);
+      expect(isGeminiAnalysisCacheWritesEnabled({})).toBe(true);
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "" })).toBe(true);
+      expect(
+        isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "unrecognized" })
+      ).toBe(true);
+    });
+
+    it("honors explicit false/off/0 values including quoted env strings", () => {
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "false" })).toBe(
+        false
+      );
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: '"false"' })).toBe(
+        false
+      );
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "0" })).toBe(false);
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "off" })).toBe(
+        false
+      );
+    });
+
+    it("honors explicit true/on/1 values", () => {
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "true" })).toBe(
+        true
+      );
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: '"1"' })).toBe(
+        true
+      );
+      expect(isGeminiAnalysisCacheWritesEnabled({ GEMINI_ANALYSIS_CACHE_WRITES: "on" })).toBe(true);
+    });
+  });
+
+  describe("Auto-Generated Post-Transcription Insights Configuration (getAutoGenerateAssets / parseAutoGenerateAssets)", () => {
+    it('defaults to ["summary", "key_takeaways"] when AUTO_GENERATE_ASSETS is unset', () => {
+      expect(DEFAULT_AUTO_GENERATE_ASSETS).toEqual(["summary", "key_takeaways"]);
+      expect(getAutoGenerateAssets({})).toEqual(["summary", "key_takeaways"]);
+    });
+
+    it('supports "none", "off", "false", empty string, and empty array to disable auto-generation', () => {
+      expect(getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "none" })).toEqual([]);
+      expect(getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: '"off"' })).toEqual([]);
+      expect(getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "false" })).toEqual([]);
+      expect(getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "" })).toEqual([]);
+      expect(parseAutoGenerateAssets([])).toEqual([]);
+      expect(parseAutoGenerateAssets("[]")).toEqual([]);
+    });
+
+    it('supports "all" keyword in canonical prime-then-run order (deep_synthesis last)', () => {
+      const all = getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "all" });
+      expect(all).toEqual([...ALL_ANALYSIS_ASSET_MODES]);
+      expect(all[all.length - 1]).toBe("deep_synthesis");
+    });
+
+    it("parses comma-separated strings, JSON array strings, and aliases while preserving canonical cache-warming order", () => {
+      expect(
+        getAutoGenerateAssets({
+          AUTO_GENERATE_ASSETS: '"deep_synthesis, takeaways, summary, social, summary"',
+        })
+      ).toEqual(["summary", "key_takeaways", "social_media", "deep_synthesis"]);
+
+      expect(parseAutoGenerateAssets('["chapters","frontier","summary"]')).toEqual([
+        "summary",
+        "chapters",
+        "deep_synthesis",
+      ]);
+    });
+
+    it("ignores unknown tokens cleanly", () => {
+      expect(parseAutoGenerateAssets(["summary", "unknown_mode", "chapters"])).toEqual([
+        "summary",
+        "chapters",
+      ]);
+      expect(parseAutoGenerateAssets("unknown_only")).toEqual([]);
     });
   });
 });

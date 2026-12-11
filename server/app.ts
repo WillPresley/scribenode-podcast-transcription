@@ -16,6 +16,10 @@ import {
   getAppShortName,
   getGeminiUserAgent,
   getGoogleGenAIApiVersion,
+  isGeminiAnalysisCacheWritesEnabled,
+  getAutoGenerateAssets,
+  parseAutoGenerateAssets,
+  type AnalysisAssetMode,
 } from "./config";
 import { JobsStorage, TranscribeJob, sampleJobsList } from "./storage";
 import {
@@ -33,6 +37,7 @@ import {
   FRONTIER_MODELS,
   DEDICATED_SPEECH_MODELS,
   ALLOWED_SELECTABLE_MODELS,
+  GEMINI_CACHE_WRITES_OFF,
   normalizeModelId,
   parseDurationToSeconds,
   getTranscriptionModelsForJob,
@@ -302,6 +307,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
       basicAuthEnabled: authState.enabled,
       disableDefaultItems: isDisableDefaultItems(env),
       hasGeminiKey: Boolean(cleanEnvString(env.GEMINI_API_KEY)),
+      geminiAnalysisCacheWrites: isGeminiAnalysisCacheWritesEnabled(env),
+      defaultAutoGenerateAssets: getAutoGenerateAssets(env),
       modelStatus,
       maxUploadSizeMB,
     });
@@ -516,13 +523,100 @@ export function createApp(options: CreateAppOptions = {}): Express {
     } catch {}
   }
 
+  const ANALYSIS_SYSTEM_INSTRUCTION =
+    "You are a professional content marketing and podcast assistant. Your goal is to analyze transcripts and generate high-quality, engaging promotional material, clear documentation, and listener sharing drafts.";
+
+  const ANALYSIS_PROMPTS: Record<AnalysisAssetMode, string> = {
+    summary:
+      "Generate a concise executive summary and overview of the following podcast transcript. Use clear sections, bullet points, and highlight the main topic discussed.",
+    key_takeaways:
+      "Extract the top 5-10 actionable key takeaways, lessons, or insights from the following podcast transcript. Make them concise and highly valuable.",
+    chapters:
+      "Analyze the following transcript and break it down into logical sequential chapters/topics with timestamps (e.g., [12:34] Introduction, [15:45] Main Discussion Point, etc.) and a 1-sentence description for each chapter.",
+    social_media:
+      "Based on this podcast transcript, generate a set of short, highly concise, objective, and non-personal listener sharing drafts for Facebook, Threads, Mastodon, or Bluesky. Write them from the perspective of an appreciative listener sharing an interesting episode they enjoyed with their followers. Focus on summarizing the core topic or an interesting takeaway. Do not make it look like self-promotion or host-written copy. Keep it short, engaging, and readable.",
+    deep_synthesis:
+      "Conduct an exhaustive, high-level frontier synthesis of this podcast transcript. Identify core theses, subtle subtexts, underlying assumptions, counter-arguments, non-obvious intersections between topics, and practical strategic implications. Structure with analytical depth, rigorous synthesis, and clear thematic hierarchy.",
+  };
+
+  async function runAnalysisForJob(
+    job: TranscribeJob,
+    mode: AnalysisAssetMode
+  ): Promise<{ result: string; modelUsed: string }> {
+    const prompt = ANALYSIS_PROMPTS[mode];
+    const modelsToTry =
+      mode === "deep_synthesis"
+        ? [...FRONTIER_MODELS, ...DEFAULT_ANALYSIS_MODELS]
+        : DEFAULT_ANALYSIS_MODELS;
+
+    // Smart Gemini 4 prompt caching policy:
+    // - deep_synthesis runs on a separate higher-priced model (gemini-4-argon) once per episode -> opt out of 1.25x cache writes
+    //   (note: RequestCacheControlMode.OFF still allows 0.05x cached-read lookups if falling back to gemini-4-hydrogen)
+    // - Standard 4 tabs share the identical systemInstruction + Podcast Transcript prefix on gemini-4-hydrogen ->
+    //   keep caching enabled by default (35%-65% savings across 2-4 tabs within 5m TTL), unless GEMINI_ANALYSIS_CACHE_WRITES=false.
+    const disableAnalysisCacheWrites =
+      mode === "deep_synthesis" || !isGeminiAnalysisCacheWritesEnabled(env);
+
+    const {
+      response,
+      model,
+      text: generatedAnalysis,
+    } = await generateContentWithFallback({
+      aiClient: getAIClient(),
+      modelsToTry,
+      maxRetries: 1,
+      initialDelayMs: 300,
+      timeoutMs: 30000,
+      contents: [{ text: `Podcast Transcript:\n\n${job.transcript}` }, { text: prompt }],
+      config: {
+        systemInstruction: ANALYSIS_SYSTEM_INSTRUCTION,
+        ...(mode === "deep_synthesis"
+          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } }
+          : {}),
+        ...(disableAnalysisCacheWrites ? { cacheControl: GEMINI_CACHE_WRITES_OFF } : {}),
+      },
+      onModelSelected: (selectedModel) => {
+        updateModelStatus(selectedModel);
+      },
+      onModelError: (failedModel, rawError, friendlyError, shortBadge) => {
+        recordModelError(failedModel, rawError, friendlyError, shortBadge);
+      },
+      onFallbackTransition: (fromModel, toModel, reason, friendlyReason) => {
+        console.warn(
+          `[Failover] Analysis model failover: ${fromModel} -> ${toModel}. Reason: ${friendlyReason || reason}`
+        );
+        updateModelStatus(
+          toModel,
+          friendlyReason || `Failover from ${fromModel}: ${reason.slice(0, 80)}`
+        );
+      },
+    });
+
+    const text = generatedAnalysis || extractResponseText(response);
+
+    if (mode === "summary") job.summary = text;
+    else if (mode === "key_takeaways") job.key_takeaways = text;
+    else if (mode === "chapters") job.chapters = text;
+    else if (mode === "social_media") job.social_media = text;
+    else if (mode === "deep_synthesis") {
+      job.deep_synthesis = text;
+      job.deep_synthesis_model = model;
+    }
+
+    storage.set(job.id, job);
+    storage.saveToDisk();
+
+    return { result: text, modelUsed: model };
+  }
+
   async function processTranscriptionJob(
     jobId: string,
     tempFilePath: string,
     mimeType: string,
     promptStyle: string,
     customPrompt?: string,
-    customVocabulary?: string[] | string
+    customVocabulary?: string[] | string,
+    autoGenerateAssets?: AnalysisAssetMode[]
   ) {
     const safeTempPath = getSafeAudioPath(tempFilePath);
     if (!safeTempPath) {
@@ -643,8 +737,6 @@ export function createApp(options: CreateAppOptions = {}): Express {
         throw new Error("Received empty response from transcription model.");
       }
 
-      job.status = "completed";
-      job.progress = 100;
       job.transcript = transcript;
       job.modelUsed = model;
 
@@ -658,12 +750,84 @@ export function createApp(options: CreateAppOptions = {}): Express {
         } catch {}
       }
 
-      storage.set(jobId, job);
-      storage.saveToDisk();
-
       try {
         await getAIClient().files.delete({ name: remoteFileName });
       } catch {}
+
+      const assetsToGenerate =
+        autoGenerateAssets !== undefined
+          ? parseAutoGenerateAssets(autoGenerateAssets, [])
+          : getAutoGenerateAssets(env);
+
+      if (assetsToGenerate.length === 0) {
+        job.status = "completed";
+        job.progress = 100;
+        storage.set(jobId, job);
+        storage.saveToDisk();
+        return;
+      }
+
+      // Transcript-first durability: immediately persist the finished transcript and enter
+      // `generating_assets` so the user can read/play audio while sequential insights populate.
+      // Running sequentially ("prime-then-run") warms Gemini 4's 5-minute prefix cache on Call 1
+      // (1.25x) so all subsequent standard assets immediately hit the 95% cached-read discount (0.05x).
+      job.status = "generating_assets";
+      job.progress = 85;
+      job.autoGenerateAssets = assetsToGenerate;
+      job.autoAssetsProgress = {
+        current: assetsToGenerate[0],
+        completed: [],
+        failed: {},
+        total: assetsToGenerate.length,
+      };
+      storage.set(jobId, job);
+      storage.saveToDisk();
+
+      for (let i = 0; i < assetsToGenerate.length; i++) {
+        const currentJob = storage.get(jobId);
+        if (!currentJob) {
+          return;
+        }
+        const assetMode = assetsToGenerate[i];
+        currentJob.autoAssetsProgress = {
+          current: assetMode,
+          completed: [...(currentJob.autoAssetsProgress?.completed || [])],
+          failed: { ...(currentJob.autoAssetsProgress?.failed || {}) },
+          total: assetsToGenerate.length,
+        };
+        currentJob.progress = Math.min(85 + Math.floor((i / assetsToGenerate.length) * 14), 98);
+        storage.set(jobId, currentJob);
+
+        try {
+          await runAnalysisForJob(currentJob, assetMode);
+          currentJob.autoAssetsProgress.completed.push(assetMode);
+          delete currentJob.autoAssetsProgress.failed[assetMode];
+        } catch (assetErr: any) {
+          // Non-fatal: preserve the completed transcript and any other succeeded assets
+          const friendlyMsg = assetErr?.friendlyMessage || formatGeminiErrorMessage(assetErr);
+          console.warn(
+            "[Job %s] Non-fatal auto-asset generation error (%s): %s",
+            jobId,
+            assetMode,
+            friendlyMsg
+          );
+          currentJob.autoAssetsProgress.failed[assetMode] = friendlyMsg;
+        }
+
+        storage.set(jobId, currentJob);
+        storage.saveToDisk();
+      }
+
+      const finalJob = storage.get(jobId);
+      if (finalJob) {
+        finalJob.status = "completed";
+        finalJob.progress = 100;
+        if (finalJob.autoAssetsProgress) {
+          finalJob.autoAssetsProgress.current = undefined;
+        }
+        storage.set(jobId, finalJob);
+        storage.saveToDisk();
+      }
     } catch (err: any) {
       console.error("[Job %s] Error:", jobId, err);
       job.status = "failed";
@@ -715,7 +879,12 @@ export function createApp(options: CreateAppOptions = {}): Express {
         glossary,
         feedTitle,
         episodeTitle,
+        autoGenerateAssets,
       } = req.body;
+      const resolvedAutoAssets =
+        autoGenerateAssets !== undefined
+          ? parseAutoGenerateAssets(autoGenerateAssets, [])
+          : getAutoGenerateAssets(env);
       const targetUrl =
         (typeof url === "string" && url.trim()) ||
         (typeof audioUrl === "string" && audioUrl.trim()) ||
@@ -755,6 +924,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         sourceUrl: targetUrl,
         feedTitle: feedTitle || undefined,
         episodeTitle: episodeTitle || undefined,
+        autoGenerateAssets: resolvedAutoAssets,
       };
 
       storage.set(jobId, job);
@@ -794,7 +964,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
             downloadResult.mimeType,
             promptStyle || "combined",
             customPrompt,
-            glossary
+            glossary,
+            resolvedAutoAssets
           );
         } catch (dlErr: any) {
           console.error("[Remote Audio Download Error for Job %s]:", jobId, dlErr);
@@ -863,7 +1034,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
           });
         }
 
-        const { promptStyle, customPrompt, duration, glossary } = req.body;
+        const { promptStyle, customPrompt, duration, glossary, autoGenerateAssets } = req.body;
+        const resolvedAutoAssets =
+          autoGenerateAssets !== undefined
+            ? parseAutoGenerateAssets(autoGenerateAssets, [])
+            : getAutoGenerateAssets(env);
         const jobId = Math.random().toString(36).substring(2, 15);
 
         const localFilePath = path.join(storage.uploadsDir, `${jobId}.audio`);
@@ -899,6 +1074,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
           duration: resolvedDuration,
           glossary: glossary || undefined,
           sourceType: "upload",
+          autoGenerateAssets: resolvedAutoAssets,
         };
 
         storage.set(jobId, job);
@@ -910,7 +1086,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
           req.file.mimetype,
           promptStyle,
           customPrompt,
-          glossary
+          glossary,
+          resolvedAutoAssets
         );
 
         res.json({ jobId });
@@ -1047,7 +1224,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
         return res.status(404).json({ error: "Original job not found" });
       }
 
-      const { promptStyle, customPrompt } = req.body;
+      const { promptStyle, customPrompt, autoGenerateAssets } = req.body;
+      const resolvedAutoAssets =
+        autoGenerateAssets !== undefined
+          ? parseAutoGenerateAssets(autoGenerateAssets, [])
+          : getAutoGenerateAssets(env);
       const jobId = Math.random().toString(36).substring(2, 15);
 
       // Handle sample jobs mock simulation
@@ -1117,6 +1298,8 @@ export function createApp(options: CreateAppOptions = {}): Express {
         localFilePath: newFilePath,
         mimeType: parentJob.mimeType,
         duration: parentJob.duration || "--:--",
+        glossary: parentJob.glossary,
+        autoGenerateAssets: resolvedAutoAssets,
       };
 
       storage.set(jobId, job);
@@ -1126,7 +1309,9 @@ export function createApp(options: CreateAppOptions = {}): Express {
         newFilePath,
         job.mimeType || "audio/mp3",
         promptStyle,
-        customPrompt
+        customPrompt,
+        parentJob.glossary,
+        resolvedAutoAssets
       );
       res.json({ jobId });
     } catch (err: any) {
@@ -1385,87 +1570,36 @@ export function createApp(options: CreateAppOptions = {}): Express {
   app.post("/api/jobs/:id/analyze", async (req, res) => {
     try {
       const job = storage.get(req.params.id);
-      if (!job || (job.status !== "completed" && job.status !== "archived") || !job.transcript) {
+      if (
+        !job ||
+        (job.status !== "completed" &&
+          job.status !== "archived" &&
+          job.status !== "generating_assets") ||
+        !job.transcript
+      ) {
         return res.status(404).json({ error: "Completed job not found" });
       }
 
       const { mode } = req.body;
-      let prompt = "";
-
-      if (mode === "summary") {
-        prompt =
-          "Generate a concise executive summary and overview of the following podcast transcript. Use clear sections, bullet points, and highlight the main topic discussed.";
-      } else if (mode === "key_takeaways") {
-        prompt =
-          "Extract the top 5-10 actionable key takeaways, lessons, or insights from the following podcast transcript. Make them concise and highly valuable.";
-      } else if (mode === "chapters") {
-        prompt =
-          "Analyze the following transcript and break it down into logical sequential chapters/topics with timestamps (e.g., [12:34] Introduction, [15:45] Main Discussion Point, etc.) and a 1-sentence description for each chapter.";
-      } else if (mode === "social_media") {
-        prompt =
-          "Based on this podcast transcript, generate a set of short, highly concise, objective, and non-personal listener sharing drafts for Facebook, Threads, Mastodon, or Bluesky. Write them from the perspective of an appreciative listener sharing an interesting episode they enjoyed with their followers. Focus on summarizing the core topic or an interesting takeaway. Do not make it look like self-promotion or host-written copy. Keep it short, engaging, and readable.";
-      } else if (mode === "deep_synthesis") {
-        prompt =
-          "Conduct an exhaustive, high-level frontier synthesis of this podcast transcript. Identify core theses, subtle subtexts, underlying assumptions, counter-arguments, non-obvious intersections between topics, and practical strategic implications. Structure with analytical depth, rigorous synthesis, and clear thematic hierarchy.";
-      } else {
+      if (
+        typeof mode !== "string" ||
+        !Object.prototype.hasOwnProperty.call(ANALYSIS_PROMPTS, mode)
+      ) {
         return res.status(400).json({ error: "Invalid analysis mode" });
       }
 
-      const modelsToTry =
-        mode === "deep_synthesis"
-          ? [...FRONTIER_MODELS, ...DEFAULT_ANALYSIS_MODELS]
-          : DEFAULT_ANALYSIS_MODELS;
-
-      const {
-        response,
-        model,
-        text: generatedAnalysis,
-      } = await generateContentWithFallback({
-        aiClient: getAIClient(),
-        modelsToTry,
-        maxRetries: 1,
-        initialDelayMs: 300,
-        timeoutMs: 30000,
-        contents: [{ text: `Podcast Transcript:\n\n${job.transcript}` }, { text: prompt }],
-        config: {
-          systemInstruction:
-            "You are a professional content marketing and podcast assistant. Your goal is to analyze transcripts and generate high-quality, engaging promotional material, clear documentation, and listener sharing drafts.",
-          ...(mode === "deep_synthesis"
-            ? { thinkingConfig: { thinkingLevel: ThinkingLevel.XHIGH } }
-            : {}),
-        },
-        onModelSelected: (selectedModel) => {
-          updateModelStatus(selectedModel);
-        },
-        onModelError: (failedModel, rawError, friendlyError, shortBadge) => {
-          recordModelError(failedModel, rawError, friendlyError, shortBadge);
-        },
-        onFallbackTransition: (fromModel, toModel, reason, friendlyReason) => {
-          console.warn(
-            `[Failover] Analysis model failover: ${fromModel} -> ${toModel}. Reason: ${friendlyReason || reason}`
-          );
-          updateModelStatus(
-            toModel,
-            friendlyReason || `Failover from ${fromModel}: ${reason.slice(0, 80)}`
-          );
-        },
-      });
-
-      const text = generatedAnalysis || extractResponseText(response);
-
-      if (mode === "summary") job.summary = text;
-      else if (mode === "key_takeaways") job.key_takeaways = text;
-      else if (mode === "chapters") job.chapters = text;
-      else if (mode === "social_media") job.social_media = text;
-      else if (mode === "deep_synthesis") {
-        job.deep_synthesis = text;
-        job.deep_synthesis_model = model;
+      const typedMode = mode as AnalysisAssetMode;
+      const { result, modelUsed } = await runAnalysisForJob(job, typedMode);
+      if (job.autoAssetsProgress?.failed?.[typedMode]) {
+        delete job.autoAssetsProgress.failed[typedMode];
+        if (!job.autoAssetsProgress.completed.includes(typedMode)) {
+          job.autoAssetsProgress.completed.push(typedMode);
+        }
+        storage.set(job.id, job);
+        storage.saveToDisk();
       }
 
-      storage.set(job.id, job);
-      storage.saveToDisk();
-
-      res.json({ result: text, modelUsed: model, job });
+      res.json({ result, modelUsed, job });
     } catch (err: any) {
       console.error("Analysis API error:", err);
       const friendlyMsg = err?.friendlyMessage || formatGeminiErrorMessage(err);

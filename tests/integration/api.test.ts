@@ -507,12 +507,15 @@ describe("API Integration & Route Endpoints", () => {
         }
       }
 
-      // Check that standard analysis used gemini-4-hydrogen and deep_synthesis used gemini-4-argon (with XHIGH safely clamped to HIGH)
+      // Check that standard analysis used gemini-4-hydrogen (keeping prefix caching enabled by default)
+      // and deep_synthesis used gemini-4-argon (with XHIGH clamped to HIGH and paid cache writes OFF)
       expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toBeUndefined();
       expect(mockGenerateContent.mock.calls[4][0].model).toBe("gemini-4-argon");
       expect(mockGenerateContent.mock.calls[4][0].config?.thinkingConfig).toEqual({
         thinkingLevel: "HIGH",
       });
+      expect(mockGenerateContent.mock.calls[4][0].config?.cacheControl).toEqual({ mode: "OFF" });
 
       const updatedJob = storage.get("sample-sarah");
       expect(updatedJob?.summary).toBeDefined();
@@ -523,7 +526,34 @@ describe("API Integration & Route Endpoints", () => {
       expect(updatedJob?.deep_synthesis_model).toBe("gemini-4-argon");
     });
 
-    it("preserves ThinkingLevel.XHIGH when deep_synthesis fails over from gemini-4-argon to gemini-4-hydrogen", async () => {
+    it("disables Gemini 4 cache writes on standard analysis tabs when GEMINI_ANALYSIS_CACHE_WRITES=false", async () => {
+      const mockGenerateContent = vi.fn().mockResolvedValue({
+        text: "Summary with cache writes disabled",
+      });
+      const mockAiClient: any = {
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const app = createApp({
+        storage,
+        aiClient: mockAiClient,
+        env: { GEMINI_ANALYSIS_CACHE_WRITES: "false" } as any,
+        skipVite: true,
+      });
+
+      const cfgRes = await request(app).get("/api/config");
+      expect(cfgRes.status).toBe(200);
+      expect(cfgRes.body.geminiAnalysisCacheWrites).toBe(false);
+
+      const res = await request(app)
+        .post("/api/jobs/sample-sarah/analyze")
+        .send({ mode: "summary" });
+      expect(res.status).toBe(200);
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toEqual({ mode: "OFF" });
+    });
+
+    it("preserves ThinkingLevel.XHIGH and cacheControl OFF when deep_synthesis fails over from gemini-4-argon to gemini-4-hydrogen", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model }) => {
         if (model === "gemini-4-argon") {
           throw new Error("403 PERMISSION_DENIED: Paid tier key required for gemini-4-argon");
@@ -546,9 +576,11 @@ describe("API Integration & Route Endpoints", () => {
       expect(mockGenerateContent.mock.calls[0][0].config?.thinkingConfig).toEqual({
         thinkingLevel: "HIGH",
       });
+      expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toEqual({ mode: "OFF" });
       expect(mockGenerateContent.mock.calls[1][0].config?.thinkingConfig).toEqual({
         thinkingLevel: "XHIGH",
       });
+      expect(mockGenerateContent.mock.calls[1][0].config?.cacheControl).toEqual({ mode: "OFF" });
     });
 
     it("rejects invalid analysis mode with 400", async () => {
@@ -632,6 +664,271 @@ describe("API Integration & Route Endpoints", () => {
       expect(res.status).toBe(413);
       expect(res.body.error).toContain("exceeds maximum allowed upload size of 1MB");
       expect(res.body.code).toBe("LIMIT_FILE_SIZE");
+    });
+  });
+
+  describe("Auto-Generated Post-Transcription Insights (Sequential Prime-Then-Run)", () => {
+    const waitForJobStatus = async (
+      targetStorage: JobsStorage,
+      jobId: string,
+      expectedStatus: string,
+      timeoutMs = 5000
+    ) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        const j = targetStorage.get(jobId);
+        if (j && j.status === expectedStatus) return j;
+        await new Promise((r) => setTimeout(r, 25));
+      }
+      return targetStorage.get(jobId);
+    };
+
+    it("exposes defaultAutoGenerateAssets in GET /api/config and honors AUTO_GENERATE_ASSETS env", async () => {
+      const defaultApp = createApp({ storage, env: {} as any, skipVite: true });
+      const defaultRes = await request(defaultApp).get("/api/config");
+      expect(defaultRes.status).toBe(200);
+      expect(defaultRes.body.defaultAutoGenerateAssets).toEqual(["summary", "key_takeaways"]);
+
+      const customApp = createApp({
+        storage,
+        env: { AUTO_GENERATE_ASSETS: "chapters,summary" } as any,
+        skipVite: true,
+      });
+      const customRes = await request(customApp).get("/api/config");
+      expect(customRes.status).toBe(200);
+      expect(customRes.body.defaultAutoGenerateAssets).toEqual(["summary", "chapters"]);
+    });
+
+    it("runs audio transcription then selected assets sequentially with proper Gemini 4 cacheControl", async () => {
+      let activeInFlight = 0;
+      let maxConcurrent = 0;
+      const callOrder: Array<{ kind: string; model: string; cacheControl: any }> = [];
+
+      const mockGenerateContent = vi
+        .fn()
+        .mockImplementation(async ({ model, contents, config }) => {
+          activeInFlight++;
+          maxConcurrent = Math.max(maxConcurrent, activeInFlight);
+          await new Promise((r) => setTimeout(r, 15));
+
+          const contentJson = JSON.stringify(contents);
+          let kind = "audio";
+          let text = "[00:00] SPEAKER A: Hello podcast listeners, welcome to ScribeNode.";
+          if (contentJson.includes("executive summary")) {
+            kind = "summary";
+            text = "### Summary\nAuto-generated executive summary.";
+          } else if (contentJson.includes("actionable key takeaways")) {
+            kind = "key_takeaways";
+            text = "### Takeaways\n1. Sequential priming guarantees cache hits.";
+          } else if (contentJson.includes("exhaustive, high-level frontier synthesis")) {
+            kind = "deep_synthesis";
+            text = "### Frontier Synthesis\nDeep argon insights.";
+          }
+
+          callOrder.push({ kind, model, cacheControl: config?.cacheControl });
+          activeInFlight--;
+          return { text };
+        });
+
+      const mockAiClient: any = {
+        files: {
+          upload: vi.fn().mockResolvedValue({ name: "files/mock-audio-1" }),
+          get: vi.fn().mockResolvedValue({
+            name: "files/mock-audio-1",
+            state: "ACTIVE",
+            uri: "https://generativelanguage.googleapis.com/v1beta/files/mock-audio-1",
+            mimeType: "audio/mpeg",
+          }),
+          delete: vi.fn().mockResolvedValue({}),
+        },
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const app = createApp({
+        storage,
+        aiClient: mockAiClient,
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
+      });
+
+      // Intentionally pass out-of-order array (deep_synthesis first) to verify canonical ordering
+      const res = await request(app)
+        .post("/api/transcribe")
+        .field("promptStyle", "combined")
+        .field("autoGenerateAssets", JSON.stringify(["deep_synthesis", "key_takeaways", "summary"]))
+        .attach("file", Buffer.from("fake-mp3-bytes"), "episode.mp3");
+
+      expect(res.status).toBe(200);
+      const completedJob = await waitForJobStatus(storage, res.body.jobId, "completed");
+
+      expect(completedJob?.status).toBe("completed");
+      expect(completedJob?.transcript).toContain("Hello podcast listeners");
+      expect(completedJob?.summary).toContain("Auto-generated executive summary");
+      expect(completedJob?.key_takeaways).toContain("Sequential priming guarantees cache hits");
+      expect(completedJob?.deep_synthesis).toContain("Deep argon insights");
+      expect(completedJob?.deep_synthesis_model).toBe("gemini-4-argon");
+      expect(completedJob?.autoAssetsProgress?.completed).toEqual([
+        "summary",
+        "key_takeaways",
+        "deep_synthesis",
+      ]);
+
+      // Strictly sequential (never parallel) to prevent double 1.25x cache writes
+      expect(maxConcurrent).toBe(1);
+      expect(callOrder).toEqual([
+        { kind: "audio", model: "gemini-4-hydrogen", cacheControl: { mode: "OFF" } },
+        { kind: "summary", model: "gemini-4-hydrogen", cacheControl: undefined },
+        { kind: "key_takeaways", model: "gemini-4-hydrogen", cacheControl: undefined },
+        { kind: "deep_synthesis", model: "gemini-4-argon", cacheControl: { mode: "OFF" } },
+      ]);
+    });
+
+    it("treats auto-asset errors as non-fatal and preserves the completed transcript and succeeded assets", async () => {
+      const mockGenerateContent = vi.fn().mockImplementation(async ({ contents }) => {
+        const contentJson = JSON.stringify(contents);
+        if (contentJson.includes("executive summary")) {
+          return { text: "### Summary\nSaved cleanly." };
+        }
+        if (contentJson.includes("actionable key takeaways")) {
+          throw new Error("429 RESOURCE_EXHAUSTED: Temporary rate limit exceeded");
+        }
+        return { text: "[00:00] SPEAKER A: Important interview transcript." };
+      });
+
+      const mockAiClient: any = {
+        files: {
+          upload: vi.fn().mockResolvedValue({ name: "files/mock-audio-2" }),
+          get: vi.fn().mockResolvedValue({
+            name: "files/mock-audio-2",
+            state: "ACTIVE",
+            uri: "https://generativelanguage.googleapis.com/v1beta/files/mock-audio-2",
+            mimeType: "audio/mpeg",
+          }),
+          delete: vi.fn().mockResolvedValue({}),
+        },
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const app = createApp({
+        storage,
+        aiClient: mockAiClient,
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
+      });
+
+      const res = await request(app)
+        .post("/api/transcribe")
+        .field("promptStyle", "clean")
+        .attach("file", Buffer.from("fake-mp3-bytes"), "resilient.mp3");
+
+      expect(res.status).toBe(200);
+      const completedJob = await waitForJobStatus(storage, res.body.jobId, "completed", 8000);
+
+      expect(completedJob?.status).toBe("completed");
+      expect(completedJob?.transcript).toContain("Important interview transcript.");
+      expect(completedJob?.summary).toContain("Saved cleanly.");
+      expect(completedJob?.key_takeaways).toBeUndefined();
+      expect(completedJob?.autoAssetsProgress?.completed).toEqual(["summary"]);
+      expect(completedJob?.autoAssetsProgress?.failed?.key_takeaways).toBeDefined();
+    });
+
+    it("skips auto-asset generation completely when autoGenerateAssets is empty", async () => {
+      const mockGenerateContent = vi.fn().mockResolvedValue({
+        text: "[00:00] SPEAKER A: Transcript only mode.",
+      });
+
+      const mockAiClient: any = {
+        files: {
+          upload: vi.fn().mockResolvedValue({ name: "files/mock-audio-3" }),
+          get: vi.fn().mockResolvedValue({
+            name: "files/mock-audio-3",
+            state: "ACTIVE",
+            uri: "https://generativelanguage.googleapis.com/v1beta/files/mock-audio-3",
+            mimeType: "audio/mpeg",
+          }),
+          delete: vi.fn().mockResolvedValue({}),
+        },
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const app = createApp({
+        storage,
+        aiClient: mockAiClient,
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
+      });
+
+      const res = await request(app)
+        .post("/api/transcribe")
+        .field("promptStyle", "clean")
+        .field("autoGenerateAssets", "[]")
+        .attach("file", Buffer.from("fake-mp3-bytes"), "transcript-only.mp3");
+
+      expect(res.status).toBe(200);
+      const completedJob = await waitForJobStatus(storage, res.body.jobId, "completed");
+
+      expect(completedJob?.status).toBe("completed");
+      expect(completedJob?.transcript).toContain("Transcript only mode.");
+      expect(completedJob?.summary).toBeUndefined();
+      expect(completedJob?.key_takeaways).toBeUndefined();
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    });
+
+    it("propagates autoGenerateAssets when re-transcribing an existing real job", async () => {
+      const parentAudioPath = path.join(storage.uploadsDir, "parent-retrans.audio");
+      fs.writeFileSync(parentAudioPath, "parent-audio-bytes");
+      storage.set("parent-retrans", {
+        id: "parent-retrans",
+        filename: "Interview.mp3",
+        fileSize: 18,
+        status: "completed",
+        progress: 100,
+        createdAt: Date.now(),
+        localFilePath: parentAudioPath,
+        mimeType: "audio/mpeg",
+        transcript: "Old transcript",
+      });
+
+      const mockGenerateContent = vi.fn().mockImplementation(async ({ contents }) => {
+        const contentJson = JSON.stringify(contents);
+        if (contentJson.includes("sequential chapters")) {
+          return { text: "### Chapters\n- [00:00] Intro" };
+        }
+        return { text: "[00:00] SPEAKER A: Fresh re-transcribed text." };
+      });
+
+      const mockAiClient: any = {
+        files: {
+          upload: vi.fn().mockResolvedValue({ name: "files/mock-retrans" }),
+          get: vi.fn().mockResolvedValue({
+            name: "files/mock-retrans",
+            state: "ACTIVE",
+            uri: "https://generativelanguage.googleapis.com/v1beta/files/mock-retrans",
+            mimeType: "audio/mpeg",
+          }),
+          delete: vi.fn().mockResolvedValue({}),
+        },
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const app = createApp({
+        storage,
+        aiClient: mockAiClient,
+        env: { GEMINI_API_KEY: "test-api-key" } as any,
+        skipVite: true,
+      });
+
+      const res = await request(app)
+        .post("/api/jobs/parent-retrans/retranscribe")
+        .send({ promptStyle: "combined", autoGenerateAssets: ["chapters"] });
+
+      expect(res.status).toBe(200);
+      const rerunJob = await waitForJobStatus(storage, res.body.jobId, "completed");
+
+      expect(rerunJob?.status).toBe("completed");
+      expect(rerunJob?.transcript).toContain("Fresh re-transcribed text.");
+      expect(rerunJob?.chapters).toContain("[00:00] Intro");
+      expect(rerunJob?.summary).toBeUndefined();
     });
   });
 

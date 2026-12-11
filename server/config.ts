@@ -145,10 +145,129 @@ export const DEFAULT_APP_NAME = "ScribeNode — AI Speech & Transcript Engine";
 export const DEFAULT_APP_SHORT_NAME = "ScribeNode";
 export const DEFAULT_GEMINI_USER_AGENT = "aistudio-build";
 export const DEFAULT_GOOGLE_GENAI_API_VERSION = "v1beta";
+export const DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES = true;
+
+export const ALL_ANALYSIS_ASSET_MODES = [
+  "summary",
+  "key_takeaways",
+  "chapters",
+  "social_media",
+  "deep_synthesis",
+] as const;
+
+export type AnalysisAssetMode = (typeof ALL_ANALYSIS_ASSET_MODES)[number];
+
+export const DEFAULT_AUTO_GENERATE_ASSETS: AnalysisAssetMode[] = ["summary", "key_takeaways"];
+
+const ANALYSIS_ASSET_ALIASES: Record<string, AnalysisAssetMode> = {
+  summary: "summary",
+  executive_summary: "summary",
+  key_takeaways: "key_takeaways",
+  takeaways: "key_takeaways",
+  chapters: "chapters",
+  social_media: "social_media",
+  social: "social_media",
+  deep_synthesis: "deep_synthesis",
+  frontier: "deep_synthesis",
+  argon: "deep_synthesis",
+};
+
+/**
+ * Parses and normalizes an auto-generate analysis assets setting from either
+ * an environment string (e.g. "summary,key_takeaways", "all", "none"), a JSON
+ * array string from multipart FormData, or a string[] from JSON request bodies.
+ *
+ * Always deduplicates and returns assets in canonical prime-then-run order:
+ * standard Gemini 4 Hydrogen tabs first (to warm the 5-minute prefix cache),
+ * followed by `deep_synthesis` last.
+ */
+export const parseAutoGenerateAssets = (
+  raw: unknown,
+  fallback: AnalysisAssetMode[] = DEFAULT_AUTO_GENERATE_ASSETS
+): AnalysisAssetMode[] => {
+  if (raw === undefined || raw === null) {
+    return [...fallback];
+  }
+
+  let tokens: string[] = [];
+
+  if (Array.isArray(raw)) {
+    tokens = raw
+      .map((item) =>
+        String(item ?? "")
+          .trim()
+          .toLowerCase()
+      )
+      .filter(Boolean);
+  } else if (typeof raw === "string") {
+    const cleaned = cleanEnvString(raw);
+    const lower = cleaned.toLowerCase();
+
+    if (cleaned === "" || ["none", "off", "false", "0", "disabled", "null"].includes(lower)) {
+      return [];
+    }
+
+    if (lower === "all") {
+      return [...ALL_ANALYSIS_ASSET_MODES];
+    }
+
+    if (cleaned.startsWith("[") && cleaned.endsWith("]")) {
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) {
+          return parseAutoGenerateAssets(parsed, []);
+        }
+      } catch {
+        // Fall through to delimiter split
+      }
+    }
+
+    tokens = cleaned
+      .split(/[,;\s]+/)
+      .map((t) => cleanEnvString(t).toLowerCase())
+      .filter(Boolean);
+  } else {
+    return [...fallback];
+  }
+
+  if (tokens.length === 0) {
+    return [];
+  }
+
+  if (tokens.includes("none") || tokens.includes("off") || tokens.includes("false")) {
+    return [];
+  }
+
+  if (tokens.includes("all")) {
+    return [...ALL_ANALYSIS_ASSET_MODES];
+  }
+
+  const resolvedSet = new Set<AnalysisAssetMode>();
+  for (const token of tokens) {
+    const mapped = ANALYSIS_ASSET_ALIASES[token];
+    if (mapped) {
+      resolvedSet.add(mapped);
+    }
+  }
+
+  // Return in canonical order (standard Gemini 4 Hydrogen tabs first, deep_synthesis last)
+  return ALL_ANALYSIS_ASSET_MODES.filter((mode) => resolvedSet.has(mode));
+};
+
+export const getAutoGenerateAssets = (env = process.env): AnalysisAssetMode[] => {
+  if (env.AUTO_GENERATE_ASSETS === undefined) {
+    return [...DEFAULT_AUTO_GENERATE_ASSETS];
+  }
+  return parseAutoGenerateAssets(env.AUTO_GENERATE_ASSETS, DEFAULT_AUTO_GENERATE_ASSETS);
+};
 
 export const getGoogleGenAIApiVersion = (env = process.env): string => {
   const custom = cleanEnvString(env.GOOGLE_GENAI_API_VERSION);
   return custom || DEFAULT_GOOGLE_GENAI_API_VERSION;
+};
+
+export const isGeminiAnalysisCacheWritesEnabled = (env = process.env): boolean => {
+  return parseBooleanEnv(env.GEMINI_ANALYSIS_CACHE_WRITES, DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES);
 };
 
 export const getGeminiUserAgent = (env = process.env): string => {

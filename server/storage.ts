@@ -1,14 +1,28 @@
 import fs from "fs";
 import path from "path";
 import os from "os";
-import { isDisableDefaultItems } from "./config";
+import { isDisableDefaultItems, type AnalysisAssetMode } from "./config";
 import { resolveJobDurationSync } from "./audioDuration";
+
+export interface AutoAssetsProgress {
+  current?: AnalysisAssetMode;
+  completed: AnalysisAssetMode[];
+  failed: Partial<Record<AnalysisAssetMode, string>>;
+  total: number;
+}
 
 export interface TranscribeJob {
   id: string;
   filename: string;
   fileSize: number;
-  status: "uploading" | "processing_audio" | "transcribing" | "completed" | "failed" | "archived";
+  status:
+    | "uploading"
+    | "processing_audio"
+    | "transcribing"
+    | "generating_assets"
+    | "completed"
+    | "failed"
+    | "archived";
   progress: number;
   error?: string;
   transcript?: string;
@@ -24,6 +38,8 @@ export interface TranscribeJob {
   social_media?: string;
   deep_synthesis?: string;
   deep_synthesis_model?: string;
+  autoGenerateAssets?: AnalysisAssetMode[];
+  autoAssetsProgress?: AutoAssetsProgress;
   glossary?: string;
   customVocabulary?: string[];
   sourceType?: "upload" | "rss" | "url";

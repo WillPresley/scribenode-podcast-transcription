@@ -37,10 +37,12 @@ import {
   FRONTIER_MODELS,
   DEDICATED_SPEECH_MODELS,
   ALLOWED_SELECTABLE_MODELS,
+  GEMINI_CACHE_WRITES_OFF,
   normalizeModelId,
   formatModelDisplayName,
   ThinkingLevel,
   FinishReason,
+  RequestCacheControlMode,
 } from "../../server/transcriptionEngine";
 
 describe("Transcription Engine & AI Fallback Mechanics", () => {
@@ -934,9 +936,46 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         wordTimestamp: true,
         customVocabulary: ["ScribeNode", "Kubernetes"],
       });
-      // Refinement pass used gemini-4-hydrogen
+      // Refinement pass used gemini-4-hydrogen and opted out of paid cache writes
       expect(mockGenerateContent.mock.calls[1][0].model).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[1][0].config?.cacheControl).toEqual({
+        mode: RequestCacheControlMode.OFF,
+      });
       expect(result.text).toContain("# Tech Deep Dive");
+    });
+
+    it("opts out of paid Gemini 4 cache writes on single-turn audio transcription and strips cacheControl on Gemini 3 failover", async () => {
+      const mockGenerateContent = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("503 Service Unavailable"))
+        .mockRejectedValueOnce(new Error("503 Service Unavailable"))
+        .mockResolvedValueOnce({
+          text: "# Fallback Transcript\n\n---\n\n[00:00] **Host**: Hello world.",
+        });
+
+      const mockAiClient: any = {
+        models: { generateContent: mockGenerateContent },
+      };
+
+      const result = await generateContentWithFallback({
+        aiClient: mockAiClient,
+        modelsToTry: ["gemini-4-hydrogen", "gemini-3.8-flash"],
+        fileUri: "https://generativelanguage.googleapis.com/v1beta/files/episode1",
+        mimeType: "audio/mp3",
+        promptStyle: "combined",
+        audioTitle: "Fallback Transcript",
+        initialDelayMs: 1,
+      });
+
+      expect(result.model).toBe("gemini-3.8-flash");
+      // Gemini 4 primary call explicitly disables paid cache writes
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toEqual(
+        GEMINI_CACHE_WRITES_OFF
+      );
+      // Gemini 3.8 Flash failover call strips cacheControl to avoid HTTP 400
+      expect(mockGenerateContent.mock.calls[2][0].model).toBe("gemini-3.8-flash");
+      expect(mockGenerateContent.mock.calls[2][0].config?.cacheControl).toBeUndefined();
     });
   });
 
@@ -1445,6 +1484,36 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(g4Result.candidateCount).toBeUndefined();
       expect(g4Result.candidate_count).toBeUndefined();
       expect(g4Result.systemInstruction).toBe("Gemini 4 formatting");
+    });
+
+    it("gates cacheControl strictly to Gemini 4 models and normalizes snake_case / lowercase modes", () => {
+      // Preserves & normalizes cacheControl on Gemini 4 models
+      const g4Hydrogen = sanitizeGenerationConfig(
+        { cache_control: { mode: "off" }, systemInstruction: "Podcast" },
+        "gemini-4-hydrogen"
+      );
+      expect(g4Hydrogen.cache_control).toBeUndefined();
+      expect(g4Hydrogen.cacheControl).toEqual({ mode: RequestCacheControlMode.OFF });
+
+      const g4Argon = sanitizeGenerationConfig(
+        { cacheControl: GEMINI_CACHE_WRITES_OFF },
+        "gemini-4-argon"
+      );
+      expect(g4Argon.cacheControl).toEqual({ mode: RequestCacheControlMode.OFF });
+
+      // Strips cacheControl on Gemini 3, dynamic aliases, and dedicated ASR models
+      const g3Flash = sanitizeGenerationConfig(
+        { cacheControl: GEMINI_CACHE_WRITES_OFF, systemInstruction: "Podcast" },
+        "gemini-3.8-flash"
+      );
+      expect(g3Flash.cacheControl).toBeUndefined();
+      expect(g3Flash.systemInstruction).toBe("Podcast");
+
+      const asrOnly = sanitizeGenerationConfig(
+        { cacheControl: GEMINI_CACHE_WRITES_OFF },
+        "gemini-transcribe-1"
+      );
+      expect(asrOnly).toBeUndefined();
     });
   });
 
