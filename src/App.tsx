@@ -1802,7 +1802,7 @@ export default function App() {
                   className="flex cursor-pointer items-center gap-2 font-medium text-slate-400 transition-colors hover:text-blue-300 hover:text-slate-200"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                  <span>v1.8.0 Release Notes</span>
+                  <span>v1.8.1 Release Notes</span>
                 </button>
                 {isInstallable && (
                   <button
@@ -4777,7 +4777,7 @@ export default function App() {
           >
             <Sparkles className="h-3.5 w-3.5 text-blue-500 transition-transform group-hover:scale-110" />
             <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
-              v1.8.0
+              v1.8.1
             </span>
             <span className="xs:inline hidden border-l border-slate-200 pl-1.5 text-[10px] font-normal text-slate-400 sm:pl-2 dark:border-slate-700 dark:text-slate-500">
               About & Release Notes

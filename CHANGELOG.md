@@ -4,6 +4,18 @@ All notable changes to **ScribeNode** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-11 — Automated Releases, Historical Backfill & Gitea CI Parity
+
+### Added
+- **Automated GitHub Releases & SemVer GHCR Tagging**: Extended `.github/workflows/deploy.yml` with native `gh` CLI release publishing (`scripts/release-notes.mjs`), sequential per-`X.Y` Chelsea FC legend codenames (`1.8.x` **"Cole"**), curated `CHANGELOG.md` release bodies, collapsible linked commit logs, `Full Changelog` compare links, SemVer GHCR tags (`:vX.Y.Z`, `:X.Y`, `:X`, `:latest`), and homelab starter assets (`docker-compose.yml`, `.env.example`, `SHA256SUMS.txt`).
+- **Chronological Historical Release Backfill Workflow**: Added `.github/workflows/backfill-releases.yml` with `dry_run` previews, commit-history matching, pre-pushed lightweight git tags (`--verify-tag`), authentic historical asset checksums, and optional `BACKFILL_RELEASE_TOKEN` fallback support.
+- **Matching Non-Publishing Gitea Actions CI Parity**: Expanded `.gitea/workflows/ci.yml` for self-hosted Gitea `act_runner` instances with a non-publishing `verify-release-readiness` stage (running `scripts/release-notes.mjs --no-docker` + `sha256sum -c` validation with zero pushes or external APIs) and an opt-in `verify-container-build` (`workflow_dispatch`) local Docker build check with automatic cleanup.
+
+### Changed
+- **First Published `1.8.x` "Cole" Release**: Supersedes the pre-backfill `v1.8.0` tag locked under GitHub Immutable Releases and ships the complete `1.8.x` feature set—opt-in `gemini-transcribe-1` Dedicated ASR, pre-transcription Auto-Generated Insights (`AUTO_GENERATE_ASSETS`), Gemini 4 `cacheControl` cost hygiene, and Light/Dark Purple (Frontier) & Orange (Dedicated ASR) model-aware UI accents.
+
+---
+
 ## [1.8.0] - 2026-12-11 — Dedicated ASR, Smart Prompt Caching, Auto-Generated Insights & Model-Aware Accents
 
 ### Added

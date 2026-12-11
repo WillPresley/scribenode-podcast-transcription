@@ -109,7 +109,7 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(backfill).toContain("SHA256SUMS.txt");
   });
 
-  it("validates Gitea Actions workflow includes format, lint, test, and build stages without GitHub-specific dependencies", () => {
+  it("validates Gitea Actions workflow includes format, lint, test, build, and non-publishing release/container checks without GitHub-specific dependencies", () => {
     const giteaWorkflowPath = path.join(rootDir, ".gitea/workflows/ci.yml");
     expect(fs.existsSync(giteaWorkflowPath)).toBe(true);
 
@@ -123,10 +123,18 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(workflow).toContain("npm test");
     expect(workflow).toContain("npm run build");
     expect(workflow).toContain("workflow_dispatch:");
-    // Ensure no GitHub-exclusive steps are included
+    expect(workflow).toContain("verify-release-readiness:");
+    expect(workflow).toContain("node scripts/release-notes.mjs");
+    expect(workflow).toContain("--no-docker");
+    expect(workflow).toContain("sha256sum -c SHA256SUMS.txt");
+    expect(workflow).toContain("verify-container-build:");
+    expect(workflow).toContain("verify_container");
+    // Ensure no GitHub-exclusive or publishing steps are included
     expect(workflow).not.toContain("ghcr.io");
     expect(workflow).not.toContain("publish-container");
     expect(workflow).not.toContain("publish-release");
+    expect(workflow).not.toContain("gh release create");
+    expect(workflow).not.toContain("--push");
     expect(workflow).not.toContain("Dependabot");
   });
 

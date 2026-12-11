@@ -1,8 +1,8 @@
 # <img src="public/logos/scribenode-logo-color.svg" alt="ScribeNode Logo" width="38" height="38" valign="middle" /> ScribeNode — AI Speech & Transcript Engine
 
-[![Version](https://img.shields.io/badge/version-1.8.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.8.1-blue.svg)](CHANGELOG.md)
 [![Node](https://img.shields.io/badge/node-v24_LTS_%7C_v26-brightgreen.svg)](package.json)
-[![Docker](https://img.shields.io/badge/docker-v1.8.0-blue.svg)](Dockerfile)
+[![Docker](https://img.shields.io/badge/docker-v1.8.1-blue.svg)](Dockerfile)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 **ScribeNode** is a full-stack, high-throughput AI audio transcription and speech intelligence web application. Powered by Google's specialized Gemini 4 & Gemini 3 Flash AI model suite (`gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash`), ScribeNode transforms raw podcast recordings, meeting audio, interviews, and voice notes into polished clean-verbatim transcripts, structured chapters, executive summaries, and actionable key takeaways.
@@ -147,7 +147,7 @@ MAX_UPLOAD_SIZE_MB=100
 ALLOWED_REMOTE_DOMAINS=""
 
 # 🤖 OPTIONAL: Custom Gemini API User-Agent Telemetry Header
-# Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.8.0").
+# Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.8.1").
 GEMINI_USER_AGENT="aistudio-build"
 
 # 💾 OPTIONAL: Gemini 4 Prompt Caching for Multi-Tab Analysis
@@ -416,16 +416,17 @@ The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml
 
 ## Gitea Actions CI/CD Pipeline (Self-Hosted / Mirrored)
 
-For mirrored repositories and private homelab Gitea instances, ScribeNode provides an isolated Gitea Actions workflow (`.gitea/workflows/ci.yml`):
-- Runs cleanly on Gitea `act_runner` instances without requiring GitHub-specific services, tokens, or GHCR container publishing.
-- Validates type safety (`tsc --noEmit`), lints the codebase, executes the complete Vitest test suite, and bundles production assets.
-- Automatically triggers on pushes and pull requests across both `main` and `master` branches, plus manual `workflow_dispatch`.
+For mirrored repositories and private homelab Gitea instances, ScribeNode provides an isolated, **non-publishing** Gitea Actions workflow (`.gitea/workflows/ci.yml`) aligned with GitHub Actions:
+- **`validate`**: Runs cleanly on Gitea `act_runner` instances (Node.js 26 + npm cache) to verify formatting (`npm run format:check`), TypeScript type safety (`npm run lint`), the complete Vitest test suite (`npm test`), and production bundling (`npm run build`).
+- **`verify-release-readiness`**: Mirrors GitHub's release assembly locally in dry-run mode using `scripts/release-notes.mjs --no-docker` and `sha256sum -c SHA256SUMS.txt`—verifying `CHANGELOG.md` extraction, codenames, and starter asset checksums with zero tag pushes, registry logins, or external API calls.
+- **`verify-container-build`** *(opt-in via `workflow_dispatch`)*: Builds the Dockerfile locally on runners with Docker enabled (`verify_container: true`) without pushing to any registry and cleans up the temporary image automatically.
+- Automatically triggers on pushes and pull requests across both `main` and `master` branches, plus manual `workflow_dispatch`—with zero GitHub-exclusive dependencies (no GHCR publishing, no `gh` CLI, no Dependabot/CodeQL).
 
 ---
 
 ## Changelog & Release History
 
-See [`CHANGELOG.md`](CHANGELOG.md) for the complete version history from `v1.0.0` through `v1.8.0`.
+See [`CHANGELOG.md`](CHANGELOG.md) for the complete version history from `v1.0.0` through `v1.8.1`.
 
 ---
 

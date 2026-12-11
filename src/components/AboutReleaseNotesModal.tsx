@@ -96,7 +96,7 @@ export const AboutReleaseNotesModal: React.FC<AboutReleaseNotesModalProps> = ({
                       Scribe<span className="text-blue-300">Node</span>
                     </h2>
                     <span className="rounded-full border border-blue-400/30 bg-blue-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-300">
-                      v{latestRelease?.version || "1.8.0"}
+                      v{latestRelease?.version || "1.8.1"}
                     </span>
                   </div>
                   <p className="text-xs text-slate-400">AI Speech & Transcript Engine</p>
@@ -150,7 +150,7 @@ export const AboutReleaseNotesModal: React.FC<AboutReleaseNotesModalProps> = ({
                 }`}
               >
                 <Zap className="h-3.5 w-3.5 text-amber-500" />
-                <span>What's New v{latestRelease?.version || "1.8.0"}</span>
+                <span>What's New v{latestRelease?.version || "1.8.1"}</span>
               </button>
             </div>
 
@@ -518,7 +518,7 @@ export const AboutReleaseNotesModal: React.FC<AboutReleaseNotesModalProps> = ({
                     <div className="mb-2 flex items-center justify-between gap-2">
                       <h3 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-900 uppercase dark:text-slate-100">
                         <Zap className="h-4 w-4 text-amber-500" />
-                        What's New in v{latestRelease?.version || "1.8.0"}
+                        What's New in v{latestRelease?.version || "1.8.1"}
                       </h3>
                       {latestRelease?.date && (
                         <span className="font-mono text-[10px] text-slate-400 dark:text-slate-500">

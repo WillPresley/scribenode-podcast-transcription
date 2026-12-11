@@ -16,7 +16,7 @@ export const getAppVersion = (): string => {
       if (pkg.version) return pkg.version;
     }
   } catch {}
-  return "1.8.0";
+  return "1.8.1";
 };
 
 export const cleanEnvString = (val: string | undefined): string => {

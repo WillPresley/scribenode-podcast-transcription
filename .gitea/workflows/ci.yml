@@ -1,4 +1,4 @@
-name: Gitea CI (Lint, Test & Build)
+name: Gitea CI (Lint, Test, Build & Non-Publishing Release Check)
 
 on:
   push:
@@ -6,6 +6,17 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      verify_release_notes:
+        description: 'Run non-publishing release notes & SHA256SUMS dry-run check'
+        required: false
+        type: boolean
+        default: true
+      verify_container:
+        description: 'Run local non-publishing Docker image build check (requires Docker on runner)'
+        required: false
+        type: boolean
+        default: false
 
 env:
   NODE_OPTIONS: "--disable-warning=DEP0040"
@@ -15,7 +26,7 @@ env:
 
 jobs:
   validate:
-    name: Validate, Lint & Test
+    name: Validate, Format, Lint, Test & Build
     runs-on: ubuntu-latest
 
     steps:
@@ -49,3 +60,105 @@ jobs:
 
       - name: Build Application
         run: npm run build
+
+  # NON-PUBLISHING RELEASE VERIFICATION: Mirrors GitHub release-notes & asset staging locally
+  # Validates CHANGELOG.md parsing, codename resolution, commit log assembly, and SHA256SUMS.txt
+  # without creating tags, calling GitHub APIs, or publishing releases.
+  verify-release-readiness:
+    name: Verify Release Notes & Assets (Non-Publishing)
+    needs: validate
+    if: github.event_name != 'workflow_dispatch' || inputs.verify_release_notes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Full History & Tags
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js 26
+        uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+
+      - name: Dry-Run Release Notes & Checksum Assembly
+        run: |
+          set -euo pipefail
+          APP_VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version")
+          TAG="v${APP_VERSION}"
+          PREV_TAG=$(git tag --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | grep -vx "$TAG" | head -n 1 || true)
+
+          WORK_DIR=$(mktemp -d)
+          trap 'rm -rf "$WORK_DIR"' EXIT
+
+          if [ -n "$PREV_TAG" ]; then
+            git log --no-merges -n 100 --pretty=format:$'%H\t%h\t%s\t%an' "${PREV_TAG}..HEAD" > "$WORK_DIR/commits.tsv" || true
+          else
+            git log --no-merges -n 50 --pretty=format:$'%H\t%h\t%s\t%an' HEAD > "$WORK_DIR/commits.tsv" || true
+          fi
+
+          ASSET_DIR="$WORK_DIR/assets"
+          mkdir -p "$ASSET_DIR"
+          cp docker-compose.yml "$ASSET_DIR/docker-compose.yml"
+          cp .env.example "$ASSET_DIR/.env.example"
+
+          PREV_TAG_ARGS=()
+          if [ -n "$PREV_TAG" ]; then
+            PREV_TAG_ARGS=(--previous-tag "$PREV_TAG")
+          fi
+
+          node scripts/release-notes.mjs \
+            --version "$APP_VERSION" \
+            --repo "${{ github.repository }}" \
+            --changelog "CHANGELOG.md" \
+            "${PREV_TAG_ARGS[@]}" \
+            --current-tag "$TAG" \
+            --commits-file "$WORK_DIR/commits.tsv" \
+            --no-docker \
+            --out-title "$WORK_DIR/title.txt" \
+            --out-body "$WORK_DIR/body.md" \
+            --sha256-files "$ASSET_DIR/docker-compose.yml,$ASSET_DIR/.env.example" \
+            --out-sha256 "$ASSET_DIR/SHA256SUMS.txt"
+
+          (cd "$ASSET_DIR" && sha256sum -c SHA256SUMS.txt)
+
+          echo "Verified Release Title: $(cat "$WORK_DIR/title.txt")"
+          echo "Verified Checksums:"
+          cat "$ASSET_DIR/SHA256SUMS.txt"
+
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            {
+              echo "## Gitea Non-Publishing Release Readiness Check"
+              echo ""
+              echo "- **Version**: \`${TAG}\`"
+              echo "- **Title**: $(cat "$WORK_DIR/title.txt")"
+              echo "- **Previous Tag**: \`${PREV_TAG:-none}\`"
+              echo "- **Assets Verified**: \`docker-compose.yml\`, \`.env.example\`, \`SHA256SUMS.txt\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # OPTIONAL NON-PUBLISHING CONTAINER BUILD CHECK: Manual dispatch only so Dockerless act_runners stay green
+  verify-container-build:
+    name: Verify Local Docker Build (No Push)
+    needs: validate
+    if: github.event_name == 'workflow_dispatch' && inputs.verify_container
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Build Container Image Locally (No Registry Push)
+        run: |
+          set -euo pipefail
+          if ! command -v docker >/dev/null 2>&1; then
+            echo "Docker CLI is not installed on this runner — skipping local container build check."
+            exit 0
+          fi
+
+          APP_VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json','utf8')).version")
+          IMAGE_TAG="scribenode:ci-check-${APP_VERSION}"
+          trap 'docker rmi -f "$IMAGE_TAG" >/dev/null 2>&1 || true' EXIT
+
+          docker build --tag "$IMAGE_TAG" .
+          echo "Verified local Docker image build for ${IMAGE_TAG} (not pushed)."
