@@ -23,15 +23,16 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(pkg.dependencies["@google/genai"]).toBeDefined();
     expect(pkg.devDependencies["vite-plugin-pwa"]).toBeDefined();
     expect(pkg.devDependencies.oxfmt).toBeDefined();
-    expect(pkg.overrides?.qs).toBe("^6.17.1");
+    expect(pkg.overrides?.qs).toBe("^6.17.2");
     expect(pkg.overrides?.nanoid).toBeDefined();
     expect(pkg.overrides?.["body-parser"]).toBe("^2.4.0");
-    expect(pkg.overrides?.["fast-uri"]).toBe("^4.2.3");
-    expect(pkg.overrides?.["serialize-javascript"]).toBe("^7.1.4");
+    expect(pkg.overrides?.["fast-uri"]).toBe("^4.2.4");
+    expect(pkg.overrides?.["ip-address"]).toBe("^10.7.7");
+    expect(pkg.overrides?.["serialize-javascript"]).toBe("^7.1.5");
     expect(pkg.overrides?.glob).toBe("^14.0.7");
-    expect(pkg.overrides?.minimatch).toBe("^11.0.10");
+    expect(pkg.overrides?.minimatch).toBe("^11.0.12");
     expect(pkg.overrides?.terser).toBe("^5.51.4");
-    expect(pkg.overrides?.ws).toBe("^8.23.1");
+    expect(pkg.overrides?.ws).toBe("^8.23.2");
     expect(pkg.overrides?.deepmerge).toBe("4.1.2");
   });
 
