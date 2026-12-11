@@ -393,17 +393,32 @@ export async function syncReleasesToGitea({
 }
 
 /**
+ * Escape a value for safe inclusion inside a single Markdown table cell.
+ * Escapes backslashes and pipes in a single pass and collapses newlines so
+ * untrusted release metadata cannot break out of table columns or rows.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function escapeMarkdownTableCell(value) {
+  return String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\\|]/g, (ch) => (ch === "\\" ? "\\\\" : "\\|"));
+}
+
+/**
  * Format a clean Markdown table for `$GITHUB_STEP_SUMMARY`.
  * @param {Array<{ tag: string, title: string, status: string, assetsUploaded: number }>} results
  * @param {{ dryRun: boolean, upstreamRepo: string, giteaRepo: string }} meta
  * @returns {string}
  */
 export function formatSyncSummaryMarkdown(results, { dryRun, upstreamRepo, giteaRepo }) {
+  const safeUpstream = String(upstreamRepo || "").replace(/[`\r\n]/g, "");
+  const safeGitea = String(giteaRepo || "").replace(/[`\r\n]/g, "");
   const rows = [
     `## Gitea Release Mirror Sync (${dryRun ? "DRY RUN" : "LIVE RUN"})`,
     "",
-    `- **Upstream (GitHub)**: \`${upstreamRepo}\``,
-    `- **Target (Gitea)**: \`${giteaRepo}\``,
+    `- **Upstream (GitHub)**: \`${safeUpstream}\``,
+    `- **Target (Gitea)**: \`${safeGitea}\``,
     "",
     "| Tag | Release Title | Assets Uploaded | Status |",
     "| :--- | :--- | :---: | :--- |",
@@ -413,8 +428,10 @@ export function formatSyncSummaryMarkdown(results, { dryRun, upstreamRepo, gitea
     rows.push("| — | _No matching upstream releases found_ | 0 | NO-OP |");
   } else {
     for (const row of results) {
-      const safeTitle = String(row.title || "").replace(/\|/g, "\\|");
-      rows.push(`| \`${row.tag}\` | ${safeTitle} | ${row.assetsUploaded} | ${row.status} |`);
+      const safeTag = escapeMarkdownTableCell(String(row.tag || "").replace(/`/g, ""));
+      const safeTitle = escapeMarkdownTableCell(row.title);
+      const safeStatus = escapeMarkdownTableCell(row.status);
+      rows.push(`| \`${safeTag}\` | ${safeTitle} | ${row.assetsUploaded} | ${safeStatus} |`);
     }
   }
 

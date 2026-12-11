@@ -271,6 +271,24 @@ export function parseGitLogLines(rawLog) {
     .filter((entry) => entry.sha && entry.subject);
 }
 
+const HTML_ESCAPE_MAP = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+};
+
+/**
+ * Escape HTML-significant characters in a single pass so commit metadata
+ * renders safely inside Markdown `<details>` lists without raw HTML injection.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function escapeHtmlText(value) {
+  return String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[&<>]/g, (ch) => HTML_ESCAPE_MAP[ch]);
+}
+
 /**
  * Format a collapsible commit list with clickable GitHub commit links and compare URL.
  * @param {{ commits: Array<{ sha: string, shortSha: string, subject: string, author: string }>, repo: string, previousTag?: string, currentTag: string }} params
@@ -290,8 +308,9 @@ export function formatCollapsibleCommitsSection({ commits, repo, previousTag, cu
       ? `Commits since ${safePrevTag} (${commits.length})`
       : `Included Commits (${commits.length})`;
     const items = commits.map((commit) => {
-      const safeSubject = commit.subject.replace(/</g, "&lt;").replace(/>/g, "&gt;");
-      const authorSuffix = commit.author ? ` — ${commit.author}` : "";
+      const safeSubject = escapeHtmlText(commit.subject);
+      const safeAuthor = commit.author ? escapeHtmlText(commit.author) : "";
+      const authorSuffix = safeAuthor ? ` — ${safeAuthor}` : "";
       return `- [\`${commit.shortSha}\`](https://github.com/${normalizedRepo}/commit/${commit.sha}) ${safeSubject}${authorSuffix}`;
     });
 

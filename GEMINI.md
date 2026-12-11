@@ -109,6 +109,8 @@ Before declaring any coding task complete, execute the following verification lo
 - **Zero-Backtracking / ReDoS-Immune Parsers**:
   - Strictly avoid regular expressions with nested quantifiers (e.g. `(a+)*` or `([a-z0-9-]*[a-z0-9]+)?*`) which trigger CodeQL `js/polynomial-redos` / `js/inefficient-regular-expression` alerts.
   - Use deterministic, linear O(n) scanning algorithms or atomic label splitting (such as `isValidDnsLabelSequence`) for grammar, hostname, or format validation.
+- **Complete Single-Pass String Escaping**:
+  - Never escape metacharacters like Markdown pipes (`|`) without also escaping backslashes (`\`) in a single pass (`value.replace(/[\\|]/g, (ch) => (ch === "\\" ? "\\\\" : "\\|"))`), and never escape HTML `<`/`>` without escaping `&` in a single-pass map. Use dedicated helpers (`escapeMarkdownTableCell`, `escapeHtmlText`, `escapeHtml`) covered by unit tests and the static regression guard in `tests/integration/packaging.test.ts`.
 - **CodeQL Query Filtering & Data Extensions**:
   - Keep `.github/codeql/codeql-config.yml` and `.github/codeql/extensions/ssrf-barrier.yml` maintained so that repository-level CodeQL scans accurately identify custom sanitizers and compensate for false-positive static taint flows.
 

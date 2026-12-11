@@ -221,6 +221,17 @@ export function formatFileSizeKb(bytes) {
 }
 
 /**
+ * Escape a value for safe inclusion inside a single Markdown table cell.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function escapeMarkdownTableCell(value) {
+  return String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\\|]/g, (ch) => (ch === "\\" ? "\\\\" : "\\|"));
+}
+
+/**
  * Render a Markdown summary table of all captured screenshots.
  * @param {Array<{ filename: string, viewport: string, view: string, theme: string, bytes: number }>} items
  */
@@ -232,8 +243,12 @@ export function formatScreenshotSummaryMarkdown(items) {
     "| :--- | :--- | :--- | :--- | ---: |",
   ];
   for (const item of items) {
+    const safeFilename = escapeMarkdownTableCell(String(item.filename || "").replace(/`/g, ""));
+    const safeViewport = escapeMarkdownTableCell(item.viewport);
+    const safeView = escapeMarkdownTableCell(item.view);
+    const safeTheme = escapeMarkdownTableCell(item.theme);
     rows.push(
-      `| \`${item.filename}\` | ${item.viewport} | ${item.view} | ${item.theme} | ${formatFileSizeKb(item.bytes)} |`
+      `| \`${safeFilename}\` | ${safeViewport} | ${safeView} | ${safeTheme} | ${formatFileSizeKb(item.bytes)} |`
     );
   }
   return `${rows.join("\n")}\n`;

@@ -43,17 +43,18 @@ async function startServer() {
         const indexPath = path.join(process.cwd(), "index.html");
         if (fs.existsSync(indexPath)) {
           let template = fs.readFileSync(indexPath, "utf-8");
-          const appTitle =
-            process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine";
-          const appShortName = getAppShortName();
-          template = template.replace(/<title>.*?<\/title>/i, `<title>${appTitle}</title>`);
+          const appTitle = escapeHtml(
+            process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine"
+          );
+          const appShortName = escapeHtml(getAppShortName());
+          template = template.replace(/<title>.*?<\/title>/i, () => `<title>${appTitle}</title>`);
           template = template.replace(
             /<meta name="apple-mobile-web-app-title" content=".*?" \/>/i,
-            `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`
+            () => `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`
           );
           template = template.replace(
             /<meta name="application-name" content=".*?" \/>/i,
-            `<meta name="application-name" content="${appShortName}" />`
+            () => `<meta name="application-name" content="${appShortName}" />`
           );
           const html = await vite.transformIndexHtml(url, template);
           res.status(200).set({ "Content-Type": "text/html" }).end(html);
@@ -98,17 +99,18 @@ function expressStaticMiddleware(distPath: string) {
     const indexPath = path.join(distPath, "index.html");
     if (fs.existsSync(indexPath)) {
       let html = fs.readFileSync(indexPath, "utf-8");
-      const appTitle =
-        process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine";
-      const appShortName = getAppShortName();
-      html = html.replace(/<title>.*?<\/title>/i, `<title>${appTitle}</title>`);
+      const appTitle = escapeHtml(
+        process.env.APP_TITLE || process.env.APP_NAME || "ScribeNode – Transcription Engine"
+      );
+      const appShortName = escapeHtml(getAppShortName());
+      html = html.replace(/<title>.*?<\/title>/i, () => `<title>${appTitle}</title>`);
       html = html.replace(
         /<meta name="apple-mobile-web-app-title" content=".*?" \/>/i,
-        `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`
+        () => `<meta name="apple-mobile-web-app-title" content="${appShortName}" />`
       );
       html = html.replace(
         /<meta name="application-name" content=".*?" \/>/i,
-        `<meta name="application-name" content="${appShortName}" />`
+        () => `<meta name="application-name" content="${appShortName}" />`
       );
       res.setHeader("Content-Type", "text/html");
       return res.send(html);
@@ -116,6 +118,18 @@ function expressStaticMiddleware(distPath: string) {
     res.sendFile(indexPath);
   });
   return router;
+}
+
+const HTML_ENTITY_MAP: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (ch) => HTML_ENTITY_MAP[ch] ?? ch);
 }
 
 startServer();

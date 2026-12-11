@@ -6,6 +6,7 @@ import {
   RELEASE_CODENAMES,
   buildReleaseBody,
   cleanGeneratedPrNotes,
+  escapeHtmlText,
   extractChangelogSection,
   formatCollapsibleCommitsSection,
   formatDockerPullBlock,
@@ -178,6 +179,29 @@ describe("Native GitHub Release Notes & Codename Generator (scripts/release-note
       expect(section).toContain(
         "**Full Changelog**: https://github.com/acme/scribenode/compare/v1.7.0...v1.8.0"
       );
+    });
+
+    it("escapes ampersands, angle brackets, and newlines in commit subjects and authors in a single pass", () => {
+      expect(escapeHtmlText("A & B <script>x</script>\nline2")).toBe(
+        "A &amp; B &lt;script&gt;x&lt;/script&gt; line2"
+      );
+
+      const section = formatCollapsibleCommitsSection({
+        commits: [
+          {
+            sha: "cccccccccccccccccccccccccccccccccccccccc",
+            shortSha: "ccccccc",
+            subject: "fix: escape &lt;img&gt; <tag> & pipes",
+            author: "Dev <bot&ops>",
+          },
+        ],
+        repo: "acme/scribenode",
+        previousTag: "v1.8.0",
+        currentTag: "v1.8.1",
+      });
+
+      expect(section).toContain("&amp;lt;img&amp;gt; &lt;tag&gt; &amp; pipes");
+      expect(section).toContain("— Dev &lt;bot&amp;ops&gt;");
     });
 
     it("never renders 'Commits since true' when previousTag is empty or invalid", () => {

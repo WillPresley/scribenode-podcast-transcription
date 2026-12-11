@@ -297,4 +297,42 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(changelog).toContain(`[${pkg.version}]`);
     expect(changelog).toContain("[1.0.0]");
   });
+
+  it("guards against incomplete Markdown/HTML string escaping across scripts, server, and src", () => {
+    const scanDirs = ["scripts", "server", "src"];
+    const files: string[] = [path.join(rootDir, "server.ts")];
+
+    const collect = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          collect(fullPath);
+        } else if (/\.(?:[cm]?js|tsx?)$/.test(entry.name)) {
+          files.push(fullPath);
+        }
+      }
+    };
+
+    for (const rel of scanDirs) {
+      const fullDir = path.join(rootDir, rel);
+      if (fs.existsSync(fullDir)) collect(fullDir);
+    }
+
+    const violations: string[] = [];
+    for (const filePath of files) {
+      const content = fs.readFileSync(filePath, "utf-8");
+      const relPath = path.relative(rootDir, filePath);
+      if (/\.replace\(\/\\\|\/g,\s*["']\\\\\|["']\)/.test(content)) {
+        violations.push(`${relPath}: escapes '|' without escaping '\\\\' in a single pass`);
+      }
+      if (
+        /\.replace\(\/<\/g,\s*["']&lt;["']\)\.replace\(\/>\/g,\s*["']&gt;["']\)/.test(content) &&
+        !/&amp;/.test(content)
+      ) {
+        violations.push(`${relPath}: escapes '<' and '>' without escaping '&'`);
+      }
+    }
+
+    expect(violations).toEqual([]);
+  });
 });

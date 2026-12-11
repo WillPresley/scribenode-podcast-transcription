@@ -6,6 +6,7 @@ import {
   validateRepoSlug,
   normalizeBaseUrl,
   syncReleasesToGitea,
+  escapeMarkdownTableCell,
   formatSyncSummaryMarkdown,
 } from "../../scripts/sync-gitea-releases.mjs";
 
@@ -328,6 +329,30 @@ describe("GitHub -> Gitea Release Sync Helper (scripts/sync-gitea-releases.mjs)"
 
       expect(md).toContain("## Gitea Release Mirror Sync (LIVE RUN)");
       expect(md).toContain('| `v1.8.1` | v1.8.1 "Cole" | 3 | CREATED |');
+    });
+
+    it("escapes backslashes, pipes, backticks, and newlines in a single pass", () => {
+      expect(escapeMarkdownTableCell("foo\\|bar\nbaz|qux")).toBe("foo\\\\\\|bar baz\\|qux");
+
+      const md = formatSyncSummaryMarkdown(
+        [
+          {
+            tag: "v1.8.1`bad",
+            title: "Title with \\| pipe\n| injected |",
+            status: "CREATED\\|OK",
+            assetsUploaded: 1,
+          },
+        ],
+        {
+          dryRun: true,
+          upstreamRepo: "owner/repo",
+          giteaRepo: "owner/repo",
+        }
+      );
+
+      expect(md).toContain(
+        "| `v1.8.1bad` | Title with \\\\\\| pipe \\| injected \\| | 1 | CREATED\\\\\\|OK |"
+      );
     });
   });
 });

@@ -9,6 +9,7 @@ import {
   getScreenshotFilename,
   getScreenshotMatrix,
   formatFileSizeKb,
+  escapeMarkdownTableCell,
   formatScreenshotSummaryMarkdown,
 } from "../../scripts/capture-screenshots.mjs";
 
@@ -51,6 +52,7 @@ describe("Automated UI Screenshot Capture Matrix (scripts/capture-screenshots.mj
     expect(md).toContain(
       "| `desktop-queue-light.png` | Desktop (1440x900) | Queue & Upload | light | 150.0 KB |"
     );
+    expect(escapeMarkdownTableCell("a\\|b\nc")).toBe("a\\\\\\|b c");
   });
 
   it("references all 12 expected screenshot paths with matching full-size raw links in README.md", () => {
