@@ -109,6 +109,26 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(backfill).toContain("SHA256SUMS.txt");
   });
 
+  it("validates automated README screenshot workflow installs Playwright ephemerally and commits with [skip ci]", () => {
+    const workflowPath = path.join(rootDir, ".github/workflows/update-screenshots.yml");
+    expect(fs.existsSync(workflowPath)).toBe(true);
+    expect(fs.existsSync(path.join(rootDir, "scripts/capture-screenshots.mjs"))).toBe(true);
+
+    const workflow = fs.readFileSync(workflowPath, "utf-8");
+    expect(workflow).toContain("workflow_dispatch:");
+    expect(workflow).toContain("types: [ published ]");
+    expect(workflow).toContain("contents: write");
+    expect(workflow).toContain('playwright" install chromium --with-deps');
+    expect(workflow).toContain("node scripts/capture-screenshots.mjs");
+    expect(workflow).toContain("docs/images/screenshots");
+    expect(workflow).toContain("[skip ci]");
+
+    // Keep playwright out of package.json so homelab/Gitea runners and Docker builds stay lean
+    const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"));
+    expect(pkg.dependencies?.playwright).toBeUndefined();
+    expect(pkg.devDependencies?.playwright).toBeUndefined();
+  });
+
   it("validates Gitea Actions workflow includes format, lint, test, build, and non-publishing release/container checks without GitHub-specific dependencies", () => {
     const giteaWorkflowPath = path.join(rootDir, ".gitea/workflows/ci.yml");
     expect(fs.existsSync(giteaWorkflowPath)).toBe(true);

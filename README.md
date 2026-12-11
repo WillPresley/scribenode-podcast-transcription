@@ -33,6 +33,43 @@
 
 ---
 
+## Screenshots
+
+> Screenshots automatically adapt to your GitHub Light or Dark theme and are refreshed via [`.github/workflows/update-screenshots.yml`](.github/workflows/update-screenshots.yml).
+
+### Desktop (`1440×900`)
+
+| Upload & Transcript Queue | Single Transcript Review |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/desktop-queue-dark.png"><img src="docs/images/screenshots/desktop-queue-light.png" alt="ScribeNode Desktop Upload & Queue" width="100%"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/desktop-transcript-dark.png"><img src="docs/images/screenshots/desktop-transcript-light.png" alt="ScribeNode Desktop Transcript Review" width="100%"></picture> |
+
+### Tablet (`834×1194`) & Mobile (`390×844`)
+
+| Tablet — Queue | Tablet — Transcript | Mobile — Queue | Mobile — Transcript |
+| :---: | :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-queue-dark.png"><img src="docs/images/screenshots/tablet-queue-light.png" alt="ScribeNode Tablet Upload & Queue" width="220"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/tablet-transcript-dark.png"><img src="docs/images/screenshots/tablet-transcript-light.png" alt="ScribeNode Tablet Transcript Review" width="220"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/mobile-queue-dark.png"><img src="docs/images/screenshots/mobile-queue-light.png" alt="ScribeNode Mobile Upload & Queue" width="160"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/mobile-transcript-dark.png"><img src="docs/images/screenshots/mobile-transcript-light.png" alt="ScribeNode Mobile Transcript Review" width="160"></picture> |
+
+<details>
+<summary><strong>Browse All Light &amp; Dark Captures Side-by-Side</strong></summary>
+
+#### Desktop — Light vs. Dark
+| Queue (Light) | Queue (Dark) |
+| :---: | :---: |
+| <img src="docs/images/screenshots/desktop-queue-light.png" alt="Desktop Queue Light" width="100%"> | <img src="docs/images/screenshots/desktop-queue-dark.png" alt="Desktop Queue Dark" width="100%"> |
+
+| Transcript (Light) | Transcript (Dark) |
+| :---: | :---: |
+| <img src="docs/images/screenshots/desktop-transcript-light.png" alt="Desktop Transcript Light" width="100%"> | <img src="docs/images/screenshots/desktop-transcript-dark.png" alt="Desktop Transcript Dark" width="100%"> |
+
+#### Tablet &amp; Mobile — Light vs. Dark
+| Tablet Queue (Light / Dark) | Tablet Transcript (Light / Dark) | Mobile Queue (Light / Dark) | Mobile Transcript (Light / Dark) |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/images/screenshots/tablet-queue-light.png" alt="Tablet Queue Light" width="180"><br><img src="docs/images/screenshots/tablet-queue-dark.png" alt="Tablet Queue Dark" width="180"> | <img src="docs/images/screenshots/tablet-transcript-light.png" alt="Tablet Transcript Light" width="180"><br><img src="docs/images/screenshots/tablet-transcript-dark.png" alt="Tablet Transcript Dark" width="180"> | <img src="docs/images/screenshots/mobile-queue-light.png" alt="Mobile Queue Light" width="140"><br><img src="docs/images/screenshots/mobile-queue-dark.png" alt="Mobile Queue Dark" width="140"> | <img src="docs/images/screenshots/mobile-transcript-light.png" alt="Mobile Transcript Light" width="140"><br><img src="docs/images/screenshots/mobile-transcript-dark.png" alt="Mobile Transcript Dark" width="140"> |
+
+</details>
+
+---
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -407,6 +444,7 @@ The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml
 ### Manual Workflow Dispatch, Historical Backfill & Dependabot Scans
 - **Manual CI/CD, Image & Release Publish**: Navigate to **Actions** $\rightarrow$ **CI/CD Build, GHCR Publish & GitHub Releases** $\rightarrow$ **Run workflow** to trigger validation, container publishing, or stage a draft release (`draft_release: true`).
 - **One-Time Historical Release Backfill**: Navigate to **Actions** $\rightarrow$ **Backfill Historical GitHub Releases** (`.github/workflows/backfill-releases.yml`) $\rightarrow$ **Run workflow**. Leave `dry_run: true` first to inspect the matched historical commits in the Job Summary table, then re-run with `dry_run: false` to publish historical releases chronologically at their true commits.
+- **Automated README Screenshots**: Navigate to **Actions** $\rightarrow$ **Update README Screenshots** (`.github/workflows/update-screenshots.yml`) $\rightarrow$ **Run workflow** (also runs automatically whenever a GitHub Release is published). Installs Playwright ephemerally, boots the built app with sample episodes, captures all 12 Desktop/Tablet/Mobile × Light/Dark PNGs into `docs/images/screenshots/`, and commits directly to `main` with `[skip ci]`.
 - **On-Demand Dependabot Scan**: To trigger an immediate Dependabot update scan without waiting for the scheduled Monday run:
   1. Go to **Insights** $\rightarrow$ **Dependency graph** $\rightarrow$ **Dependabot** (`/network/updates`).
   2. Click **"Check for updates"** on any package ecosystem (`npm`, `docker`, `github-actions`).

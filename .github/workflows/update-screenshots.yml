@@ -1,0 +1,72 @@
+name: Update README Screenshots
+
+on:
+  workflow_dispatch:
+  release:
+    types: [ published ]
+
+permissions:
+  contents: write
+
+env:
+  NODE_OPTIONS: "--disable-warning=DEP0040"
+
+jobs:
+  capture-screenshots:
+    name: Capture Web, Tablet & Mobile UI Screenshots (Light & Dark)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Checkout Main Branch (Native Git)
+        run: |
+          git config --global init.defaultBranch main
+          git config --global advice.detachedHead false
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git init -b main
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          git fetch --depth 1 origin main
+          git checkout -B main FETCH_HEAD
+
+      - name: Setup Node.js 26 (Native NVM)
+        run: |
+          export NVM_DIR="$HOME/.nvm"
+          [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
+          nvm install 26 --default
+          nvm use 26
+          echo "$NVM_DIR/versions/node/$(nvm current)/bin" >> $GITHUB_PATH
+
+      - name: Install Dependencies & Build ScribeNode
+        run: |
+          npm ci --no-fund
+          npm run build
+
+      - name: Install Ephemeral Playwright & Capture 12 Screenshots
+        run: |
+          set -euo pipefail
+          PLAYWRIGHT_DIR=$(mktemp -d)
+          trap 'rm -rf "$PLAYWRIGHT_DIR"' EXIT
+
+          npm --prefix "$PLAYWRIGHT_DIR" init -y >/dev/null
+          npm --prefix "$PLAYWRIGHT_DIR" install --no-fund --no-audit playwright
+          "$PLAYWRIGHT_DIR/node_modules/.bin/playwright" install chromium --with-deps
+
+          node scripts/capture-screenshots.mjs \
+            --start-server \
+            --playwright-dir "$PLAYWRIGHT_DIR" \
+            --out-dir "docs/images/screenshots"
+
+      - name: Commit & Push Updated Screenshots to Main
+        run: |
+          set -euo pipefail
+          if [ -z "$(git status --porcelain docs/images/screenshots)" ]; then
+            echo "No screenshot changes detected — skipping commit."
+            exit 0
+          fi
+
+          git add docs/images/screenshots
+          git commit -m "docs(screenshots): refresh desktop, tablet & mobile UI screenshots [skip ci]"
+          git push origin HEAD:main
