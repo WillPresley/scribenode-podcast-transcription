@@ -82,6 +82,7 @@ import {
   AutoAssetsSelector,
   ALL_AUTO_ASSET_MODES,
   DEFAULT_AUTO_ASSET_MODES,
+  STANDARD_AUTO_ASSET_MODES,
 } from "./components/AutoAssetsSelector";
 import { SpeakerRenameModal } from "./components/SpeakerRenameModal";
 import { TranscriptEditor } from "./components/TranscriptEditor";
@@ -92,7 +93,13 @@ import { AboutReleaseNotesModal, AboutModalTab } from "./components/AboutRelease
 import { ThemeToggle } from "./components/ThemeToggle";
 import { type ThemeMode } from "./types";
 import { getStoredTheme, setStoredTheme, applyTheme, watchSystemTheme } from "./utils/theme";
-import { HEADER_CONTROL_TOKENS } from "./utils/uiTokens";
+import {
+  DEDICATED_ASR_THEME_TOKENS,
+  FRONTIER_THEME_TOKENS,
+  HEADER_CONTROL_TOKENS,
+  MODEL_ACCENT_THEMES,
+  resolveModelAccent,
+} from "./utils/uiTokens";
 
 const ScribeNodeLogo = ({
   className = "w-9 h-9",
@@ -404,7 +411,8 @@ export default function App() {
         if (stored !== null) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
-            return ALL_AUTO_ASSET_MODES.filter((m) => parsed.includes(m));
+            // Keep paid Frontier (deep_synthesis) explicit per-session opt-in rather than sticky across reloads
+            return STANDARD_AUTO_ASSET_MODES.filter((m) => parsed.includes(m));
           }
         }
       }
@@ -417,7 +425,9 @@ export default function App() {
     setAutoGenerateAssets(ordered);
     setHasCustomAutoAssetsOverride(true);
     try {
-      localStorage.setItem(AUTO_ASSETS_STORAGE_KEY, JSON.stringify(ordered));
+      // Only persist standard Hydrogen tabs; Frontier remains an explicit per-session opt-in unless set in .env
+      const persistedStandard = ordered.filter((m) => m !== "deep_synthesis");
+      localStorage.setItem(AUTO_ASSETS_STORAGE_KEY, JSON.stringify(persistedStandard));
     } catch {}
   };
 
@@ -1431,6 +1441,17 @@ export default function App() {
     return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   };
 
+  // Active model accent (drives workflow, upload, and model selector UI)
+  const activeModelTier = resolveModelAccent(modelStatus.activeModel, {
+    isFrontier: modelStatus.isFrontierSelection,
+    isDedicatedSpeech: modelStatus.isDedicatedSpeechSelection,
+  });
+  const activeAccent = MODEL_ACCENT_THEMES[activeModelTier];
+
+  // Per-transcript accent (drives transcript review UI based on the model that created the transcript)
+  const jobModelTier = resolveModelAccent(job?.modelUsed || modelStatus.activeModel);
+  const jobAccent = MODEL_ACCENT_THEMES[jobModelTier];
+
   // Search & Audio Synced highlighter component
   const HighlightedParagraph = ({
     text,
@@ -1561,7 +1582,7 @@ export default function App() {
       <p
         className={`border-l-2 py-1.5 pl-3 leading-relaxed text-slate-700 transition-all hover:border-slate-300 sm:pl-4 dark:text-slate-300 dark:hover:border-slate-600 ${
           isActivePlaying
-            ? "rounded-r-lg border-l-blue-600 bg-blue-50/40 dark:border-l-blue-500 dark:bg-blue-950/30"
+            ? jobAccent.activeParagraphInner
             : speaker
               ? speakerColors.border
               : "border-slate-100 dark:border-slate-800"
@@ -1574,15 +1595,19 @@ export default function App() {
               e.stopPropagation();
               onTimestampClick(timestamp);
             }}
-            className="group mr-2 inline-flex cursor-pointer items-center gap-1 rounded border border-blue-200/80 bg-blue-50/90 px-2 py-0.5 font-mono text-[10px] font-bold text-blue-700 shadow-2xs transition-all select-none hover:scale-105 hover:bg-blue-100 hover:text-blue-800 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden active:scale-95 dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-300 dark:hover:bg-blue-900 dark:hover:text-blue-200"
+            className={`group mr-2 inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-bold shadow-2xs transition-all select-none hover:scale-105 focus-visible:ring-2 focus-visible:outline-hidden active:scale-95 ${jobAccent.timestampButton}`}
             title={`Play audio from ${timestamp}`}
           >
-            <Play className="h-2.5 w-2.5 fill-blue-600 text-blue-600 opacity-60 transition-opacity group-hover:opacity-100 dark:fill-blue-400 dark:text-blue-400" />
+            <Play
+              className={`h-2.5 w-2.5 opacity-60 transition-opacity group-hover:opacity-100 ${jobAccent.timestampPlayIcon}`}
+            />
             <span>{timestamp}</span>
           </button>
         )}
         {isActivePlaying && (
-          <span className="mr-2 inline-flex animate-pulse items-center gap-1 rounded bg-blue-600 px-1.5 py-0.5 font-sans text-[8px] font-extrabold tracking-wider text-white uppercase shadow-2xs dark:bg-blue-500">
+          <span
+            className={`mr-2 inline-flex animate-pulse items-center gap-1 rounded px-1.5 py-0.5 font-sans text-[8px] font-extrabold tracking-wider uppercase shadow-2xs ${jobAccent.solidBadge}`}
+          >
             <Radio className="h-2.5 w-2.5" />
             <span>PLAYING</span>
           </span>
@@ -1940,14 +1965,18 @@ export default function App() {
                 onClick={() => setShowModelPopover(!showModelPopover)}
                 aria-live="polite"
                 aria-atomic="true"
-                className={`xs:px-2 flex items-center gap-1 px-1.5 sm:gap-2 sm:px-2.5 ${HEADER_CONTROL_TOKENS.height} ${HEADER_CONTROL_TOKENS.radius} cursor-pointer border border-slate-200/90 bg-slate-50/90 text-slate-700 transition-all hover:bg-slate-100/90 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-200 dark:hover:bg-slate-800 ${HEADER_CONTROL_TOKENS.shadow} text-xs hover:border-slate-300 focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden dark:hover:border-slate-700`}
+                className={`xs:px-2 flex items-center gap-1 px-1.5 sm:gap-2 sm:px-2.5 ${HEADER_CONTROL_TOKENS.height} ${HEADER_CONTROL_TOKENS.radius} ${HEADER_CONTROL_TOKENS.shadow} cursor-pointer border text-xs transition-all focus-visible:ring-2 focus-visible:outline-hidden ${
+                  modelStatus.status === "optimal"
+                    ? activeAccent.headerTrigger
+                    : MODEL_ACCENT_THEMES.standard.headerTrigger
+                }`}
                 title="Click to view Gemini Model fallback chain & health status"
               >
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span
                     className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-75 ${
                       modelStatus.status === "optimal"
-                        ? "bg-emerald-400"
+                        ? activeAccent.pingOuter
                         : modelStatus.status === "fallback_active"
                           ? "bg-amber-400"
                           : "bg-red-400"
@@ -1956,7 +1985,7 @@ export default function App() {
                   <span
                     className={`relative inline-flex h-2 w-2 rounded-full ${
                       modelStatus.status === "optimal"
-                        ? "bg-emerald-500"
+                        ? activeAccent.pingInner
                         : modelStatus.status === "fallback_active"
                           ? "bg-amber-500"
                           : "bg-red-500"
@@ -1964,7 +1993,13 @@ export default function App() {
                   />
                 </span>
                 <div className="flex items-center gap-1 text-xs sm:gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+                  <Sparkles
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      modelStatus.status === "optimal"
+                        ? activeAccent.icon
+                        : "text-blue-600 dark:text-blue-400"
+                    }`}
+                  />
                   <span className="hidden text-[11px] font-medium text-slate-500 md:inline dark:text-slate-400">
                     Model:
                   </span>
@@ -1983,6 +2018,18 @@ export default function App() {
                   ) : modelStatus.status === "degraded" ? (
                     <span className="rounded border border-red-200 bg-red-100 px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide text-red-800 uppercase sm:text-[9px] dark:border-red-800 dark:bg-red-950 dark:text-red-300">
                       High Demand
+                    </span>
+                  ) : activeModelTier === "frontier" ? (
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide uppercase sm:text-[9px] ${FRONTIER_THEME_TOKENS.badge}`}
+                    >
+                      Frontier
+                    </span>
+                  ) : activeModelTier === "asr" ? (
+                    <span
+                      className={`rounded border px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide uppercase sm:text-[9px] ${DEDICATED_ASR_THEME_TOKENS.badge}`}
+                    >
+                      Dedicated ASR
                     </span>
                   ) : modelStatus.isCustomSelection ||
                     modelStatus.activeModel !== modelStatus.primaryModel ? (
@@ -2051,19 +2098,20 @@ export default function App() {
                         {/* Left Column: Active Model & Model Selector (md:col-span-5) */}
                         <div className="flex flex-col justify-between space-y-3 md:col-span-5 md:space-y-3.5 md:pr-1">
                           {/* Active Loaded Model Card */}
-                          <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-slate-50/50 to-indigo-50/40 p-3.5 dark:border-blue-900/60 dark:from-blue-950/40 dark:via-slate-800/40 dark:to-indigo-950/40">
+                          <div className={`rounded-xl border p-3.5 ${activeAccent.activeCard}`}>
                             <div className="mb-1 flex items-center justify-between">
-                              <span className="text-[10px] font-bold tracking-wider text-blue-700 uppercase dark:text-blue-400">
+                              <span
+                                className={`text-[10px] font-bold tracking-wider uppercase ${activeAccent.accentText}`}
+                              >
                                 Active Loaded Model
                               </span>
                               <span
                                 className={`rounded-md border px-2 py-0.5 text-[9px] font-bold tracking-wider whitespace-nowrap uppercase ${
                                   modelStatus.status === "optimal"
-                                    ? modelStatus.isFrontierSelection
-                                      ? "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
-                                      : modelStatus.isDedicatedSpeechSelection ||
-                                          DEDICATED_SPEECH_MODELS.includes(modelStatus.activeModel)
-                                        ? "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                                    ? activeModelTier === "frontier"
+                                      ? FRONTIER_THEME_TOKENS.badge
+                                      : activeModelTier === "asr"
+                                        ? DEDICATED_ASR_THEME_TOKENS.badge
                                         : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                     : modelStatus.status === "fallback_active"
                                       ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
@@ -2071,10 +2119,9 @@ export default function App() {
                                 }`}
                               >
                                 {modelStatus.status === "optimal"
-                                  ? modelStatus.isFrontierSelection
+                                  ? activeModelTier === "frontier"
                                     ? "Frontier Active"
-                                    : modelStatus.isDedicatedSpeechSelection ||
-                                        DEDICATED_SPEECH_MODELS.includes(modelStatus.activeModel)
+                                    : activeModelTier === "asr"
                                       ? "Dedicated ASR"
                                       : modelStatus.isCustomSelection
                                         ? "Custom Active"
@@ -2091,14 +2138,17 @@ export default function App() {
                                   Flagship
                                 </span>
                               )}
-                              {modelStatus.isFrontierSelection && (
-                                <span className="rounded border border-purple-200/60 bg-purple-100 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-purple-700 uppercase dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                              {activeModelTier === "frontier" && (
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                >
                                   Frontier Tier
                                 </span>
                               )}
-                              {(modelStatus.isDedicatedSpeechSelection ||
-                                DEDICATED_SPEECH_MODELS.includes(modelStatus.activeModel)) && (
-                                <span className="rounded border border-teal-200/60 bg-teal-100 px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider text-teal-700 uppercase dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                              {activeModelTier === "asr" && (
+                                <span
+                                  className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${DEDICATED_ASR_THEME_TOKENS.badge}`}
+                                >
                                   Dedicated ASR
                                 </span>
                               )}
@@ -2171,18 +2221,22 @@ export default function App() {
                           </div>
 
                           {/* Notice / Reason banner if applicable */}
-                          {(modelStatus.isDedicatedSpeechSelection ||
-                            DEDICATED_SPEECH_MODELS.includes(modelStatus.activeModel)) &&
-                          modelStatus.status === "optimal" ? (
-                            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-[11px] text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-                              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                          {activeModelTier === "asr" && modelStatus.status === "optimal" ? (
+                            <div
+                              className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${DEDICATED_ASR_THEME_TOKENS.callout}`}
+                            >
+                              <AlertCircle
+                                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${DEDICATED_ASR_THEME_TOKENS.icon}`}
+                              />
                               <div className="min-w-0 leading-snug">
                                 <div className="text-[11px] font-bold">
                                   Dedicated ASR Trade-Offs
                                 </div>
                                 <div className="mt-1 space-y-1 text-[10px] text-slate-700 dark:text-slate-300">
                                   <p>
-                                    <span className="font-semibold text-teal-800 dark:text-teal-300">
+                                    <span
+                                      className={`font-semibold ${DEDICATED_ASR_THEME_TOKENS.accentText}`}
+                                    >
                                       Best for:
                                     </span>{" "}
                                     Up to 8h audio, noisy/accented speech, word-level timestamps,
@@ -2208,8 +2262,9 @@ export default function App() {
                                 className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${
                                   modelStatus.status === "degraded"
                                     ? "border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-                                    : modelStatus.isFrontierSelection
-                                      ? "border-purple-200 bg-purple-50/90 text-purple-900 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300"
+                                    : modelStatus.isFrontierSelection ||
+                                        FRONTIER_MODELS.includes(modelStatus.activeModel)
+                                      ? FRONTIER_THEME_TOKENS.callout
                                       : modelStatus.isCustomSelection
                                         ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
                                         : "border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
@@ -2219,8 +2274,9 @@ export default function App() {
                                   className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                                     modelStatus.status === "degraded"
                                       ? "text-red-600 dark:text-red-400"
-                                      : modelStatus.isFrontierSelection
-                                        ? "text-purple-600 dark:text-purple-400"
+                                      : modelStatus.isFrontierSelection ||
+                                          FRONTIER_MODELS.includes(modelStatus.activeModel)
+                                        ? FRONTIER_THEME_TOKENS.icon
                                         : modelStatus.isCustomSelection
                                           ? "text-indigo-600 dark:text-indigo-400"
                                           : "text-amber-600 dark:text-amber-400"
@@ -2230,7 +2286,8 @@ export default function App() {
                                   <div className="text-[11px] font-bold">
                                     {modelStatus.status === "degraded"
                                       ? "High Demand Notice"
-                                      : modelStatus.isFrontierSelection
+                                      : modelStatus.isFrontierSelection ||
+                                          FRONTIER_MODELS.includes(modelStatus.activeModel)
                                         ? "Frontier Priority Active"
                                         : modelStatus.isCustomSelection
                                           ? "Custom Priority Active"
@@ -2306,6 +2363,8 @@ export default function App() {
                             {modelStatus.fallbackModels.map((m, idx) => {
                               const isActive = modelStatus.activeModel === m;
                               const isPrimary = modelStatus.primaryModel === m;
+                              const rowTier = resolveModelAccent(m);
+                              const rowAccent = MODEL_ACCENT_THEMES[rowTier];
                               const modelError = modelStatus.modelErrors?.[m];
                               return (
                                 <div
@@ -2318,18 +2377,18 @@ export default function App() {
                                   }
                                   className={`cursor-pointer rounded-lg border px-3 py-1.5 text-[11px] transition-all ${
                                     isActive
-                                      ? "border-blue-200 bg-blue-50/90 font-bold text-blue-900 shadow-2xs dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-200"
+                                      ? rowAccent.cascadeRowActive
                                       : modelError
                                         ? "border-amber-200 bg-amber-50/40 text-slate-700 hover:bg-amber-50/70 dark:border-amber-800 dark:bg-amber-950/40 dark:text-slate-300 dark:hover:bg-amber-900/40"
-                                        : "border-slate-200/70 bg-slate-50/50 text-slate-700 hover:border-blue-200 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300 dark:hover:border-blue-800 dark:hover:bg-blue-950/40"
+                                        : rowAccent.cascadeRowInactive
                                   }`}
                                 >
                                   <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2 truncate pr-2">
                                       <span
                                         className={`w-4 shrink-0 font-mono text-[10px] font-semibold ${
-                                          isActive
-                                            ? "text-blue-600 dark:text-blue-400"
+                                          isActive || rowTier !== "standard"
+                                            ? rowAccent.icon
                                             : "text-slate-400 dark:text-slate-500"
                                         }`}
                                       >
@@ -2343,13 +2402,17 @@ export default function App() {
                                           Flagship
                                         </span>
                                       )}
-                                      {m === "gemini-4-argon" && (
-                                        <span className="py-0.2 shrink-0 rounded border border-purple-200/60 bg-purple-100 px-1.5 text-[8px] font-extrabold tracking-wider text-purple-700 uppercase dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                                      {rowTier === "frontier" && (
+                                        <span
+                                          className={`py-0.2 shrink-0 rounded border px-1.5 text-[8px] font-extrabold tracking-wider uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                        >
                                           Frontier
                                         </span>
                                       )}
-                                      {DEDICATED_SPEECH_MODELS.includes(m) && (
-                                        <span className="py-0.2 shrink-0 rounded border border-teal-200/60 bg-teal-100 px-1.5 text-[8px] font-extrabold tracking-wider text-teal-700 uppercase dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                                      {rowTier === "asr" && (
+                                        <span
+                                          className={`py-0.2 shrink-0 rounded border px-1.5 text-[8px] font-extrabold tracking-wider uppercase ${DEDICATED_ASR_THEME_TOKENS.badge}`}
+                                        >
                                           Dedicated ASR
                                         </span>
                                       )}
@@ -2424,11 +2487,13 @@ export default function App() {
           <div className="mr-2 flex min-w-0 flex-1 items-center gap-2">
             {job?.status === "completed" ? (
               <>
-                <span className="shrink-0 rounded-md bg-blue-100 p-1 text-blue-700 dark:bg-blue-950 dark:text-blue-400">
+                <span className={`shrink-0 rounded-md p-1 ${jobAccent.reviewIconBox}`}>
                   <FileText className="h-3.5 w-3.5" />
                 </span>
                 <div className="flex min-w-0 items-baseline gap-1.5 truncate">
-                  <span className="shrink-0 text-[10px] font-extrabold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+                  <span
+                    className={`shrink-0 text-[10px] font-extrabold tracking-wider uppercase ${jobAccent.accentText}`}
+                  >
                     Review:
                   </span>
                   <span
@@ -2460,7 +2525,7 @@ export default function App() {
             <button
               type="button"
               onClick={handleReset}
-              className="flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[10px] font-bold text-blue-600 shadow-2xs hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-400 dark:hover:text-blue-300"
+              className={`flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[10px] font-bold shadow-2xs dark:border-slate-700 dark:bg-slate-800 ${jobAccent.accentText} ${jobAccent.hoverText}`}
             >
               <span>Queue</span>
               <ArrowRight className="h-2.5 w-2.5" />
@@ -2499,7 +2564,7 @@ export default function App() {
                     onClick={() => setMobileWorkspaceTab("transcript")}
                     className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileWorkspaceTab === "transcript"
-                        ? "border border-slate-200/50 bg-white text-blue-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400"
+                        ? `border border-slate-200/50 dark:border-slate-700 ${jobAccent.segmentedTabActive}`
                         : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
@@ -2511,14 +2576,16 @@ export default function App() {
                     onClick={() => setMobileWorkspaceTab("insights")}
                     className={`relative flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileWorkspaceTab === "insights"
-                        ? "border border-slate-200/50 bg-white text-blue-700 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400"
+                        ? `border border-slate-200/50 dark:border-slate-700 ${jobAccent.segmentedTabActive}`
                         : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
                     <Sparkles className="h-3.5 w-3.5 text-amber-500" />
                     <span>AI Insights Hub</span>
                     {readyInsightsCount > 0 && (
-                      <span className="rounded-full bg-blue-600 px-1.5 py-0.5 font-mono text-[9px] leading-none font-extrabold text-white">
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] leading-none font-extrabold ${jobAccent.solidBadge}`}
+                      >
                         {readyInsightsCount}/5
                       </span>
                     )}
@@ -2536,7 +2603,9 @@ export default function App() {
                     {/* Tier 1: Document Details (Left) + Export / Copy Actions (Right) */}
                     <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
                       <div className="min-w-0 flex-1 pr-2">
-                        <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+                        <div
+                          className={`mb-1 flex flex-wrap items-center gap-1.5 text-[10px] font-bold tracking-wider uppercase ${jobAccent.accentText}`}
+                        >
                           <span>ACTIVE TRANSCRIPT</span>
                           {job.sourceType === "rss" && (
                             <span className="flex items-center gap-1 rounded border border-amber-200 bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-800 dark:border-amber-800 dark:bg-amber-950/70 dark:text-amber-300">
@@ -2549,7 +2618,13 @@ export default function App() {
                             </span>
                           )}
                           {job.modelUsed && (
-                            <span className="rounded border border-slate-300/60 bg-slate-200/90 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-slate-700 uppercase select-all dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <span
+                              className={`rounded border px-1.5 py-0.5 font-mono text-[9px] font-semibold uppercase select-all ${
+                                jobModelTier === "standard"
+                                  ? "border-slate-300/60 bg-slate-200/90 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                                  : jobAccent.badge
+                              }`}
+                            >
                               {job.modelUsed}
                             </span>
                           )}
@@ -2577,7 +2652,7 @@ export default function App() {
                           className={`flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] font-bold transition-all ${
                             copiedSnippet === "transcript-top"
                               ? "border border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                              : "text-slate-700 hover:bg-slate-50 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
+                              : `text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60 ${jobAccent.hoverText}`
                           }`}
                           title="Copy full transcript text to clipboard"
                         >
@@ -2597,7 +2672,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => downloadFile(job.transcript || "", "txt", "transcript")}
-                          className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-50 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
+                          className={`flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60 ${jobAccent.hoverText}`}
                           title="Download plain text (.txt)"
                         >
                           <Download className="h-3 w-3 text-slate-400" />
@@ -2606,7 +2681,7 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => downloadFile(job.transcript || "", "md", "transcript")}
-                          className="flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-50 hover:text-blue-600 dark:text-slate-200 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
+                          className={`flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-bold text-slate-700 transition-all hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-700/60 ${jobAccent.hoverText}`}
                           title="Download formatted Markdown (.md)"
                         >
                           <Download className="h-3 w-3 text-slate-400" />
@@ -2641,12 +2716,14 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => setShowRenameModal(true)}
-                            className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/60 dark:hover:text-blue-400"
+                            className={`flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-2xs transition-all hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/60 ${jobAccent.hoverText}`}
                             title="Rename speakers across the entire transcript"
                           >
-                            <Users className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
+                            <Users className={`h-3.5 w-3.5 ${jobAccent.icon}`} />
                             <span>Rename Speaker</span>
-                            <span className="py-0.2 ml-0.5 rounded border border-blue-200/60 bg-blue-50 px-1.5 font-mono text-[10px] font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-300">
+                            <span
+                              className={`py-0.2 ml-0.5 rounded border px-1.5 font-mono text-[10px] font-bold ${jobAccent.softBadge}`}
+                            >
                               {detectedSpeakers.length}
                             </span>
                           </button>
@@ -2658,13 +2735,13 @@ export default function App() {
                           onClick={() => setShowAudioPlayer((prev) => !prev)}
                           className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold shadow-2xs transition-all ${
                             showAudioPlayer
-                              ? "border-slate-900 bg-slate-900 text-white dark:border-blue-600 dark:bg-blue-600 dark:text-white"
+                              ? jobAccent.audioToggleActive
                               : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700/60"
                           }`}
                           title="Toggle Synced Audio Player"
                         >
                           <Headphones
-                            className={`h-3.5 w-3.5 ${showAudioPlayer ? "text-blue-400 dark:text-blue-200" : "text-blue-600 dark:text-blue-400"}`}
+                            className={`h-3.5 w-3.5 ${showAudioPlayer ? jobAccent.audioToggleActiveIcon : jobAccent.icon}`}
                           />
                           <span>{showAudioPlayer ? "Hide Audio" : "Audio Player"}</span>
                           {isAudioPlaying && (
@@ -2707,7 +2784,7 @@ export default function App() {
                           <button
                             type="button"
                             onClick={() => handleRetranscribe(job.id, "combined")}
-                            className="flex cursor-pointer items-center gap-1 rounded-md border border-slate-200/60 bg-white px-2.5 py-1 text-[11px] font-bold text-blue-700 shadow-2xs transition-all hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-400 dark:hover:bg-slate-800"
+                            className={`flex cursor-pointer items-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-bold shadow-2xs transition-all ${activeAccent.rerunHighlight}`}
                             title="Re-run with Combined format (Timestamps + Speakers)"
                           >
                             <Sparkles className="h-2.5 w-2.5 text-amber-500" />
@@ -2773,7 +2850,7 @@ export default function App() {
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
                             placeholder="Search words within transcription..."
-                            className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-24 pl-9 text-xs text-slate-800 placeholder-slate-400 transition-all outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder-slate-500"
+                            className={`w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pr-24 pl-9 text-xs text-slate-800 placeholder-slate-400 transition-all outline-none focus:ring-1 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-100 dark:placeholder-slate-500 ${jobAccent.focusRing}`}
                           />
                           {searchQuery && (
                             <div className="absolute top-1/2 right-2 flex -translate-y-1/2 items-center gap-1 rounded-md border border-slate-200/50 bg-slate-100/90 px-2 py-0.5 shadow-sm dark:border-slate-700/50 dark:bg-slate-800/90">
@@ -2855,7 +2932,7 @@ export default function App() {
                                     isCurrentMatch
                                       ? "scale-[1.01] border border-amber-200 bg-amber-50 shadow-sm ring-1 ring-amber-300/30 dark:border-amber-800/80 dark:bg-amber-950/40"
                                       : isActivePlaying
-                                        ? "border border-blue-200/80 bg-blue-50/80 shadow-xs ring-1 ring-blue-300/30 dark:border-blue-800/80 dark:bg-blue-950/40"
+                                        ? jobAccent.activeParagraph
                                         : "border border-transparent hover:bg-slate-50/50 dark:hover:bg-slate-800/40"
                                   }`}
                                 >
@@ -2929,7 +3006,9 @@ export default function App() {
                             ? tab === "deep_synthesis"
                               ? "border-purple-600 bg-purple-50/20 font-extrabold text-purple-700 dark:border-purple-500 dark:bg-purple-950/20 dark:text-purple-400"
                               : "border-blue-600 bg-blue-50/20 font-extrabold text-blue-700 dark:border-blue-500 dark:bg-blue-950/20 dark:text-blue-400"
-                            : "border-transparent text-slate-500 hover:bg-slate-50/50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-slate-800/50 dark:hover:text-blue-300"
+                            : tab === "deep_synthesis"
+                              ? "border-transparent text-purple-700/80 hover:bg-purple-50/50 hover:text-purple-800 dark:text-purple-300/80 dark:hover:bg-purple-950/30 dark:hover:text-purple-200"
+                              : "border-transparent text-slate-500 hover:bg-slate-50/50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-slate-800/50 dark:hover:text-blue-300"
                         }`}
                       >
                         {tab === "summary" && <FileText className="h-3 w-3" />}
@@ -2937,7 +3016,7 @@ export default function App() {
                         {tab === "chapters" && <Clock className="h-3 w-3" />}
                         {tab === "social_media" && <Share2 className="h-3 w-3" />}
                         {tab === "deep_synthesis" && (
-                          <Sparkles className="h-3 w-3 text-purple-600 dark:text-purple-400" />
+                          <Sparkles className={`h-3 w-3 ${FRONTIER_THEME_TOKENS.icon}`} />
                         )}
                         <span>
                           {tab === "summary" && "Summary"}
@@ -2947,18 +3026,20 @@ export default function App() {
                           {tab === "deep_synthesis" && "Frontier"}
                         </span>
                         {tab === "deep_synthesis" && (
-                          <span className="py-0.2 hidden rounded border border-purple-200/60 bg-purple-100 px-1 text-[7px] font-extrabold text-purple-700 uppercase sm:inline-block dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                          <span
+                            className={`py-0.2 hidden rounded border px-1 text-[7px] font-extrabold uppercase sm:inline-block ${FRONTIER_THEME_TOKENS.badge}`}
+                          >
                             Argon
                           </span>
                         )}
                         {job && (job[tab] || analysisResults[tab]) ? (
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${tab === "deep_synthesis" ? "bg-purple-600" : "bg-blue-600"} ml-0.5`}
+                            className={`h-1.5 w-1.5 rounded-full ${tab === "deep_synthesis" ? "bg-purple-600 dark:bg-purple-400" : "bg-blue-600 dark:bg-blue-400"} ml-0.5`}
                           />
                         ) : job?.status === "generating_assets" &&
                           job.autoAssetsProgress?.current === tab ? (
                           <span
-                            className="ml-0.5 h-1.5 w-1.5 animate-ping rounded-full bg-blue-500"
+                            className={`ml-0.5 h-1.5 w-1.5 animate-ping rounded-full ${tab === "deep_synthesis" ? "bg-purple-500" : "bg-blue-500"}`}
                             title="Auto-generating now"
                           />
                         ) : analysisErrors[tab] ? (
@@ -3083,9 +3164,13 @@ export default function App() {
                           ) : (
                             <div className="flex flex-1 flex-col space-y-2">
                               {activeAnalysisTab === "deep_synthesis" && (
-                                <div className="flex items-center justify-between gap-2 rounded-lg border border-purple-200/80 bg-purple-50/80 p-2 text-[11px] text-purple-900 select-none dark:border-purple-800/80 dark:bg-purple-950/40 dark:text-purple-300">
+                                <div
+                                  className={`flex items-center justify-between gap-2 rounded-lg border p-2 text-[11px] select-none ${FRONTIER_THEME_TOKENS.callout}`}
+                                >
                                   <div className="flex min-w-0 items-center gap-1.5">
-                                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-purple-600 dark:text-purple-400" />
+                                    <Sparkles
+                                      className={`h-3.5 w-3.5 shrink-0 ${FRONTIER_THEME_TOKENS.icon}`}
+                                    />
                                     <span className="truncate">
                                       Frontier Deep Synthesis · Model:{" "}
                                       <strong>
@@ -3095,7 +3180,9 @@ export default function App() {
                                       </strong>
                                     </span>
                                   </div>
-                                  <span className="shrink-0 rounded border border-purple-200/60 bg-purple-100 px-1.5 py-0.5 text-[8px] font-bold text-purple-800 uppercase dark:border-purple-800 dark:bg-purple-900/60 dark:text-purple-200">
+                                  <span
+                                    className={`shrink-0 rounded border px-1.5 py-0.5 text-[8px] font-bold uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                  >
                                     Frontier Tier
                                   </span>
                                 </div>
@@ -3117,7 +3204,13 @@ export default function App() {
                           exit={{ opacity: 0 }}
                           className="flex h-full flex-col items-center justify-center py-12"
                         >
-                          <Sparkles className="mb-3 h-6 w-6 animate-spin text-blue-500" />
+                          <Sparkles
+                            className={`mb-3 h-6 w-6 animate-spin ${
+                              activeAnalysisTab === "deep_synthesis"
+                                ? FRONTIER_THEME_TOKENS.icon
+                                : "text-blue-500"
+                            }`}
+                          />
                           <div className="text-center">
                             <p className="text-xs font-bold tracking-wider text-slate-700 uppercase dark:text-slate-200">
                               {job.status === "generating_assets" &&
@@ -3240,7 +3333,9 @@ export default function App() {
                                     "Perform high-reasoning synthesis of core theses, counter-arguments, non-obvious intersections, and strategic implications."}
                                 </p>
                                 {activeAnalysisTab === "deep_synthesis" && (
-                                  <div className="mx-auto max-w-xs rounded-lg border border-purple-200/80 bg-purple-50 p-2 text-left text-[10px] leading-relaxed text-purple-800 dark:border-purple-800/80 dark:bg-purple-950/40 dark:text-purple-300">
+                                  <div
+                                    className={`mx-auto max-w-xs rounded-lg border p-2 text-left text-[10px] leading-relaxed ${FRONTIER_THEME_TOKENS.callout}`}
+                                  >
                                     ⚡ <strong>Frontier Mode:</strong> Prioritizes Gemini 4 Argon
                                     with automatic failover to Gemini 4 Hydrogen if rate limits or
                                     billing constraints occur.
@@ -3252,9 +3347,9 @@ export default function App() {
                                 onClick={() => generateAnalysis(activeAnalysisTab)}
                                 className={`${
                                   activeAnalysisTab === "deep_synthesis"
-                                    ? "bg-purple-600 hover:bg-purple-700"
-                                    : "bg-blue-600 hover:bg-blue-700"
-                                } flex cursor-pointer items-center gap-1.5 rounded px-4 py-2 text-[10px] font-bold tracking-wider text-white uppercase shadow-sm transition-colors focus-visible:ring-2 focus-visible:ring-blue-500`}
+                                    ? FRONTIER_THEME_TOKENS.ctaButton
+                                    : "bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500"
+                                } flex cursor-pointer items-center gap-1.5 rounded px-4 py-2 text-[10px] font-bold tracking-wider uppercase shadow-sm transition-colors focus-visible:ring-2`}
                               >
                                 <Sparkles className="h-3.5 w-3.5" />
                                 {activeAnalysisTab === "deep_synthesis"
@@ -3287,7 +3382,7 @@ export default function App() {
                     onClick={() => setMobileDashboardTab("queue")}
                     className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileDashboardTab === "queue"
-                        ? "bg-white text-blue-700 shadow-sm dark:bg-slate-900 dark:text-blue-400"
+                        ? activeAccent.segmentedTabActive
                         : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
@@ -3304,11 +3399,11 @@ export default function App() {
                     onClick={() => setMobileDashboardTab("preview")}
                     className={`flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-all ${
                       mobileDashboardTab === "preview"
-                        ? "bg-white text-blue-700 shadow-sm dark:bg-slate-900 dark:text-blue-400"
+                        ? activeAccent.segmentedTabActive
                         : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
                     }`}
                   >
-                    <FileAudio className="h-3.5 w-3.5 text-blue-500" />
+                    <FileAudio className={`h-3.5 w-3.5 ${activeAccent.icon}`} />
                     <span>Quick Preview</span>
                     {previewJob && <span className="h-2 w-2 rounded-full bg-emerald-500" />}
                   </button>
@@ -3328,7 +3423,9 @@ export default function App() {
                     >
                       {/* Circle indicator */}
                       <div className="relative flex h-20 w-20 shrink-0 items-center justify-center">
-                        <div className="absolute inset-0 animate-ping rounded-full bg-blue-50 opacity-60 dark:bg-blue-950/40" />
+                        <div
+                          className={`absolute inset-0 animate-ping rounded-full opacity-60 ${jobAccent.progressHalo}`}
+                        />
                         <svg className="h-full w-full -rotate-90 transform">
                           <circle
                             cx="40"
@@ -3343,7 +3440,7 @@ export default function App() {
                             cx="40"
                             cy="40"
                             r="34"
-                            stroke="#2563eb"
+                            stroke={jobAccent.progressStrokeHex}
                             strokeWidth="5"
                             fill="transparent"
                             strokeDasharray="213"
@@ -3374,7 +3471,9 @@ export default function App() {
                           {job.progress >= 20 ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                           ) : (
-                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+                            <span
+                              className={`h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent ${jobAccent.spinnerBorder}`}
+                            />
                           )}
                         </div>
                         <div className="flex items-center justify-between text-xs">
@@ -3387,7 +3486,9 @@ export default function App() {
                           {job.progress >= 70 ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                           ) : job.progress >= 20 ? (
-                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+                            <span
+                              className={`h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent ${jobAccent.spinnerBorder}`}
+                            />
                           ) : (
                             <div className="h-1.5 w-1.5 rounded-full bg-slate-200 dark:bg-slate-700" />
                           )}
@@ -3401,7 +3502,9 @@ export default function App() {
                           {job.progress >= 100 ? (
                             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
                           ) : job.progress >= 70 ? (
-                            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+                            <span
+                              className={`h-3.5 w-3.5 animate-spin rounded-full border-2 border-t-transparent ${jobAccent.spinnerBorder}`}
+                            />
                           ) : (
                             <div className="h-1.5 w-1.5 rounded-full bg-slate-200 dark:bg-slate-700" />
                           )}
@@ -3422,8 +3525,12 @@ export default function App() {
                       className="flex min-h-[350px] flex-col items-center justify-center space-y-6 rounded-xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900"
                     >
                       <div className="relative flex h-16 w-16 items-center justify-center">
-                        <div className="absolute inset-0 animate-ping rounded-full bg-blue-50 opacity-60 dark:bg-blue-950/40" />
-                        <div className="relative h-10 w-10 animate-spin rounded-full border-4 border-blue-600 border-t-transparent" />
+                        <div
+                          className={`absolute inset-0 animate-ping rounded-full opacity-60 ${activeAccent.progressHalo}`}
+                        />
+                        <div
+                          className={`relative h-10 w-10 animate-spin rounded-full border-4 border-t-transparent ${activeAccent.spinnerBorder}`}
+                        />
                       </div>
                       <div className="space-y-2">
                         <h3 className="text-sm font-bold tracking-wide text-slate-800 uppercase dark:text-slate-100">
@@ -3437,7 +3544,7 @@ export default function App() {
                       </div>
                       <div className="h-1.5 w-full max-w-xs overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
                         <div
-                          className="h-1.5 animate-pulse rounded-full bg-blue-600"
+                          className={`h-1.5 animate-pulse rounded-full ${activeAccent.progressBarFill}`}
                           style={{ width: "100%" }}
                         />
                       </div>
@@ -3456,7 +3563,7 @@ export default function App() {
                           onClick={() => setInputSource("upload")}
                           className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-all ${
                             inputSource === "upload"
-                              ? "border-blue-600 bg-white text-blue-600 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-400"
+                              ? activeAccent.underlineTabActive
                               : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           }`}
                         >
@@ -3468,11 +3575,11 @@ export default function App() {
                           onClick={() => setInputSource("rss")}
                           className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-all ${
                             inputSource === "rss"
-                              ? "border-blue-600 bg-white text-blue-600 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-400"
+                              ? activeAccent.underlineTabActive
                               : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           }`}
                         >
-                          <Radio className="h-4 w-4 text-orange-500" />
+                          <Radio className="h-4 w-4 text-amber-500" />
                           <span>Podcast RSS Feed</span>
                         </button>
                         <button
@@ -3480,7 +3587,7 @@ export default function App() {
                           onClick={() => setInputSource("url")}
                           className={`flex flex-1 cursor-pointer items-center justify-center gap-2 border-b-2 px-3 py-3 text-xs font-bold transition-all ${
                             inputSource === "url"
-                              ? "border-blue-600 bg-white text-blue-600 dark:border-blue-500 dark:bg-slate-900 dark:text-blue-400"
+                              ? activeAccent.underlineTabActive
                               : "border-transparent text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                           }`}
                         >
@@ -3530,14 +3637,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("clean")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "clean"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <FileText
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Clean
@@ -3546,14 +3653,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("timestamped")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "timestamped"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <Clock
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Timestamps
@@ -3562,14 +3669,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("verbatim")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "verbatim"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <User
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Speakers
@@ -3578,14 +3685,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("combined")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "combined"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <Layers
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Combined
@@ -3646,14 +3753,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("clean")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "clean"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <FileText
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Clean
@@ -3662,14 +3769,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("timestamped")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "timestamped"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <Clock
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Timestamps
@@ -3678,14 +3785,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("verbatim")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "verbatim"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <User
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Speakers
@@ -3694,14 +3801,14 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setPromptStyle("combined")}
-                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                  className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                     promptStyle === "combined"
-                                      ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                      ? activeAccent.cardSelected
                                       : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                   }`}
                                 >
                                   <Layers
-                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                    className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                   />
                                   <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                     Combined
@@ -3749,12 +3856,12 @@ export default function App() {
                                 onDragLeave={handleDrag}
                                 onDrop={handleDrop}
                                 onClick={() => fileInputRef.current?.click()}
-                                className={`flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-5 text-center transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                className={`flex min-h-[140px] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-5 text-center transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                   dragActive
-                                    ? "border-blue-500 bg-blue-50/40 dark:bg-blue-950/40"
+                                    ? activeAccent.dropzoneDragActive
                                     : file
                                       ? "border-emerald-500 bg-emerald-50/10 hover:border-emerald-600 dark:bg-emerald-950/20"
-                                      : "border-slate-200 hover:border-blue-400 hover:bg-slate-50/50 dark:border-slate-700 dark:hover:border-blue-500 dark:hover:bg-slate-800/40"
+                                      : activeAccent.dropzoneHoverBorder
                                 }`}
                               >
                                 <input
@@ -3782,7 +3889,7 @@ export default function App() {
                                   </div>
                                 ) : (
                                   <div className="flex flex-col items-center space-y-2">
-                                    <UploadCloud className="h-6 w-6 text-blue-500 dark:text-blue-400" />
+                                    <UploadCloud className={`h-6 w-6 ${activeAccent.icon}`} />
                                     <div>
                                       <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
                                         Drag & drop podcast audio
@@ -3803,7 +3910,7 @@ export default function App() {
                                     id="optimize-audio-checkbox"
                                     checked={optimizeAudio}
                                     onChange={(e) => setOptimizeAudio(e.target.checked)}
-                                    className="mt-0.5 h-3.5 w-3.5 cursor-pointer rounded border-slate-300 text-blue-600 focus:ring-blue-500 dark:border-slate-600"
+                                    className={`mt-0.5 h-3.5 w-3.5 cursor-pointer rounded border-slate-300 dark:border-slate-600 ${activeAccent.checkbox}`}
                                   />
                                   <div className="space-y-0.5">
                                     <label
@@ -3811,7 +3918,9 @@ export default function App() {
                                       className="flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-slate-700 dark:text-slate-200"
                                     >
                                       Optimize & Compress Audio{" "}
-                                      <span className="rounded bg-blue-100 px-1.5 py-0.5 font-mono text-[8px] font-extrabold tracking-wider text-blue-800 uppercase dark:bg-blue-950 dark:text-blue-300">
+                                      <span
+                                        className={`rounded border px-1.5 py-0.5 font-mono text-[8px] font-extrabold tracking-wider uppercase ${activeAccent.softBadge}`}
+                                      >
                                         Recommended
                                       </span>
                                     </label>
@@ -3833,7 +3942,7 @@ export default function App() {
                                         onClick={() => setAudioOptimizationProfile("auto")}
                                         className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
                                           audioOptimizationProfile === "auto"
-                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            ? activeAccent.chipSelected
                                             : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
@@ -3844,7 +3953,7 @@ export default function App() {
                                         onClick={() => setAudioOptimizationProfile("high")}
                                         className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
                                           audioOptimizationProfile === "high"
-                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            ? activeAccent.chipSelected
                                             : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
@@ -3855,7 +3964,7 @@ export default function App() {
                                         onClick={() => setAudioOptimizationProfile("standard")}
                                         className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
                                           audioOptimizationProfile === "standard"
-                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            ? activeAccent.chipSelected
                                             : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
@@ -3866,7 +3975,7 @@ export default function App() {
                                         onClick={() => setAudioOptimizationProfile("compact")}
                                         className={`cursor-pointer rounded-md border px-2 py-1 text-center text-[9px] font-medium transition-all ${
                                           audioOptimizationProfile === "compact"
-                                            ? "border-blue-500 bg-blue-50/30 font-bold text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                                            ? activeAccent.chipSelected
                                             : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700/50"
                                         }`}
                                       >
@@ -3899,14 +4008,14 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("clean")}
-                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                       promptStyle === "clean"
-                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        ? activeAccent.cardSelected
                                         : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                   >
                                     <FileText
-                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "clean" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                     />
                                     <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                       Clean
@@ -3916,14 +4025,14 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("timestamped")}
-                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                       promptStyle === "timestamped"
-                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        ? activeAccent.cardSelected
                                         : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                   >
                                     <Clock
-                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "timestamped" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                     />
                                     <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                       Timestamps
@@ -3933,14 +4042,14 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("verbatim")}
-                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                       promptStyle === "verbatim"
-                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        ? activeAccent.cardSelected
                                         : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                   >
                                     <User
-                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "verbatim" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                     />
                                     <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                       Speakers
@@ -3950,15 +4059,15 @@ export default function App() {
                                   <button
                                     type="button"
                                     onClick={() => setPromptStyle("combined")}
-                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                                    className={`cursor-pointer rounded-lg border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:outline-hidden ${activeAccent.focusRing} ${
                                       promptStyle === "combined"
-                                        ? "border-blue-500 bg-blue-50/10 ring-1 ring-blue-500 dark:bg-blue-950/30"
+                                        ? activeAccent.cardSelected
                                         : "dark:hover:bg-slate-750 border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800"
                                     }`}
                                     title="Combines Speaker tags, precise Timestamps, and fully cleaned text"
                                   >
                                     <Layers
-                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? "text-blue-600 dark:text-blue-400" : "text-slate-400 dark:text-slate-500"}`}
+                                      className={`mb-1 h-4.5 w-4.5 ${promptStyle === "combined" ? activeAccent.icon : "text-slate-400 dark:text-slate-500"}`}
                                     />
                                     <div className="text-[10px] font-bold text-slate-800 dark:text-slate-100">
                                       Combined
@@ -3977,7 +4086,7 @@ export default function App() {
                                 }
                                 className={`inline-flex cursor-pointer items-center gap-1 text-left text-[10px] font-bold hover:underline ${
                                   promptStyle === "custom"
-                                    ? "text-blue-600 dark:text-blue-400"
+                                    ? activeAccent.accentText
                                     : "text-slate-400 dark:text-slate-500"
                                 }`}
                               >
@@ -3999,7 +4108,7 @@ export default function App() {
                                 value={customPrompt}
                                 onChange={(e) => setCustomPrompt(e.target.value)}
                                 placeholder="Example: Transcribe only the first 5 minutes, correct names, and output paragraphs in English."
-                                className="h-14 w-full rounded-md border border-slate-200 bg-white p-2 text-xs leading-normal text-slate-800 placeholder-slate-400 outline-none focus:ring-1 focus:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500"
+                                className={`h-14 w-full rounded-md border border-slate-200 bg-white p-2 text-xs leading-normal text-slate-800 placeholder-slate-400 outline-none focus:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder-slate-500 ${activeAccent.focusRing}`}
                               />
                             </div>
                           )}
@@ -4018,10 +4127,10 @@ export default function App() {
                             type="button"
                             onClick={handleStartTranscription}
                             disabled={!file || isPending}
-                            className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-bold tracking-wider text-white uppercase shadow-sm transition-all focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden ${
+                            className={`flex w-full items-center justify-center gap-1.5 rounded-lg px-4 py-2.5 text-xs font-bold tracking-wider uppercase shadow-sm transition-all focus-visible:ring-2 focus-visible:outline-hidden ${
                               !file
                                 ? "cursor-not-allowed bg-slate-300 text-slate-500 dark:bg-slate-700 dark:text-slate-400"
-                                : "cursor-pointer bg-blue-600 hover:bg-blue-700 active:scale-[0.99]"
+                                : `cursor-pointer active:scale-[0.99] ${activeAccent.ctaButton}`
                             }`}
                           >
                             <Sparkles className="h-3.5 w-3.5" /> Initialize Transcription Workflow
@@ -4048,6 +4157,8 @@ export default function App() {
                       ) : (
                         jobsList.map((item) => {
                           const isSelected = job?.id === item.id;
+                          const itemTier = resolveModelAccent(item.modelUsed);
+                          const itemAccent = MODEL_ACCENT_THEMES[itemTier];
                           const isPreviewed = selectedPreviewId
                             ? selectedPreviewId === item.id
                             : latestCompletedJob?.id === item.id;
@@ -4066,7 +4177,7 @@ export default function App() {
                               }}
                               className={`border-l-2 p-3 transition-all ${
                                 isSelected
-                                  ? "border-blue-500 bg-blue-50/50 shadow-sm dark:bg-blue-950/40"
+                                  ? itemAccent.queueRowSelected
                                   : isPreviewed
                                     ? "border-slate-400 bg-slate-100/80 shadow-sm dark:border-slate-600 dark:bg-slate-800/80"
                                     : "border-transparent hover:bg-slate-50/80 dark:hover:bg-slate-800/40"
@@ -4083,7 +4194,7 @@ export default function App() {
                                           ? "bg-red-100 text-red-600 dark:bg-red-950/60 dark:text-red-400"
                                           : item.status === "archived"
                                             ? "bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500"
-                                            : "bg-blue-100 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
+                                            : itemAccent.reviewIconBox
                                     }`}
                                   >
                                     {item.filename.split(".").pop()?.toUpperCase().slice(0, 4) ||
@@ -4109,7 +4220,13 @@ export default function App() {
                                       {item.modelUsed && (
                                         <>
                                           <span>•</span>
-                                          <span className="py-0.2 rounded border border-slate-200 bg-slate-100 px-1.5 text-[8px] font-semibold tracking-wide text-slate-500 uppercase dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                                          <span
+                                            className={`py-0.2 rounded border px-1.5 text-[8px] font-semibold tracking-wide uppercase ${
+                                              itemTier === "standard"
+                                                ? "border-slate-200 bg-slate-100 text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
+                                                : itemAccent.badge
+                                            }`}
+                                          >
                                             {item.modelUsed}
                                           </span>
                                         </>
@@ -4153,7 +4270,7 @@ export default function App() {
                                           )}
                                           {item.social_media && (
                                             <span
-                                              className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                              className="flex items-center rounded border border-sky-100 bg-sky-50 p-0.5 text-sky-600 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-400"
                                               title="Social Share Available"
                                             >
                                               <Share2 className="h-2.5 w-2.5" />
@@ -4161,7 +4278,7 @@ export default function App() {
                                           )}
                                           {item.deep_synthesis && (
                                             <span
-                                              className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                              className={`flex items-center rounded border p-0.5 ${FRONTIER_THEME_TOKENS.miniIcon}`}
                                               title="Frontier Deep Synthesis Available"
                                             >
                                               <Sparkles className="h-2.5 w-2.5" />
@@ -4385,7 +4502,7 @@ export default function App() {
                                       )}
                                       {item.social_media && (
                                         <span
-                                          className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                          className="flex items-center rounded border border-sky-100 bg-sky-50 p-0.5 text-sky-600 dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-400"
                                           title="Social Share Available"
                                         >
                                           <Share2 className="h-2.5 w-2.5" />
@@ -4393,7 +4510,7 @@ export default function App() {
                                       )}
                                       {item.deep_synthesis && (
                                         <span
-                                          className="flex items-center rounded border border-purple-100 bg-purple-50 p-0.5 text-purple-600 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-400"
+                                          className={`flex items-center rounded border p-0.5 ${FRONTIER_THEME_TOKENS.miniIcon}`}
                                           title="Frontier Deep Synthesis Available"
                                         >
                                           <Sparkles className="h-2.5 w-2.5" />
@@ -4445,7 +4562,7 @@ export default function App() {
                                                 e.stopPropagation();
                                                 handleSelectJob(item.id);
                                               }}
-                                              className="flex cursor-pointer items-center gap-1 rounded bg-blue-600 px-3 py-1 text-[10px] font-bold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:ring-1 focus-visible:ring-blue-500"
+                                              className={`flex cursor-pointer items-center gap-1 rounded px-3 py-1 text-[10px] font-bold shadow-sm transition-colors focus-visible:ring-1 ${itemAccent.ctaButton}`}
                                             >
                                               Review
                                             </button>
@@ -4531,7 +4648,7 @@ export default function App() {
                               </span>
                             )}
                             <span
-                              className="max-w-[150px] shrink-0 truncate rounded border border-blue-500/20 bg-blue-500/15 px-1.5 py-0.5 font-mono text-[8px] text-blue-400 normal-case"
+                              className={`max-w-[150px] shrink-0 truncate rounded border px-1.5 py-0.5 font-mono text-[8px] normal-case ${MODEL_ACCENT_THEMES[resolveModelAccent(previewJob.modelUsed)].darkPreviewBadge}`}
                               title={previewJob.filename}
                             >
                               Active: {previewJob.filename}
@@ -4631,7 +4748,7 @@ export default function App() {
                               handleSelectJob(previewJob.id);
                             }
                           }}
-                          className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-600 py-2.5 text-[10px] font-bold tracking-wider text-white uppercase shadow-md transition-all hover:bg-blue-700 hover:shadow-lg hover:shadow-blue-500/10 active:scale-[0.98]"
+                          className={`flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg py-2.5 text-[10px] font-bold tracking-wider uppercase shadow-md transition-all hover:shadow-lg active:scale-[0.98] ${MODEL_ACCENT_THEMES[resolveModelAccent(previewJob.modelUsed)].ctaButton}`}
                         >
                           Review Full Transcript
                           <ArrowRight className="h-3 w-3" />

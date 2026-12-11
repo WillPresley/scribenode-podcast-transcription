@@ -62,7 +62,7 @@ services:
       # Optional: Gemini 4 prompt caching for shared multi-tab analysis (defaults to true; audio/refinement/deep_synthesis always opt out)
       - GEMINI_ANALYSIS_CACHE_WRITES=${GEMINI_ANALYSIS_CACHE_WRITES:-true}
 
-      # Optional: Auto-generate analysis assets sequentially after transcription (defaults to summary,key_takeaways; supports "all", "none", or comma-separated modes)
+      # Optional: Auto-generate analysis assets sequentially after transcription (defaults to summary,key_takeaways; "all" = 4 standard assets excluding Frontier, or "none")
       - AUTO_GENERATE_ASSETS=${AUTO_GENERATE_ASSETS:-summary,key_takeaways}
 
     volumes:

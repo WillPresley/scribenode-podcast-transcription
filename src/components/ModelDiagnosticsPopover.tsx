@@ -12,6 +12,12 @@ import {
 } from "lucide-react";
 import { ModelStatusInfo } from "../types";
 import { formatModelDisplayName } from "../utils/transcript";
+import {
+  DEDICATED_ASR_THEME_TOKENS,
+  FRONTIER_THEME_TOKENS,
+  MODEL_ACCENT_THEMES,
+  resolveModelAccent,
+} from "../utils/uiTokens";
 
 interface ModelDiagnosticsPopoverProps {
   isOpen: boolean;
@@ -34,6 +40,12 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
   onOpenApiSetup,
   onOpenReleaseNotes,
 }) => {
+  const activeTier = resolveModelAccent(modelStatus.activeModel, {
+    isFrontier: modelStatus.isFrontierSelection,
+    isDedicatedSpeech: modelStatus.isDedicatedSpeechSelection,
+  });
+  const activeAccent = MODEL_ACCENT_THEMES[activeTier];
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -89,19 +101,20 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
               {/* Left Column: Active Model & Model Selector (md:col-span-5) */}
               <div className="flex flex-col justify-between space-y-3 md:col-span-5 md:space-y-3.5 md:pr-1">
                 {/* Active Loaded Model Card */}
-                <div className="rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50/80 via-slate-50/50 to-indigo-50/40 p-3.5 dark:border-blue-900/60 dark:from-blue-950/40 dark:via-slate-800/40 dark:to-indigo-950/40">
+                <div className={`rounded-xl border p-3.5 ${activeAccent.activeCard}`}>
                   <div className="mb-1 flex items-center justify-between">
-                    <span className="text-[10px] font-bold tracking-wider text-blue-700 uppercase dark:text-blue-400">
+                    <span
+                      className={`text-[10px] font-bold tracking-wider uppercase ${activeAccent.accentText}`}
+                    >
                       Active Loaded Model
                     </span>
                     <span
                       className={`rounded-md border px-2 py-0.5 text-[9px] font-bold tracking-wider whitespace-nowrap uppercase ${
                         modelStatus.status === "optimal"
-                          ? modelStatus.isFrontierSelection
-                            ? "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-800 dark:bg-purple-950/60 dark:text-purple-300"
-                            : modelStatus.isDedicatedSpeechSelection ||
-                                modelStatus.activeModel === "gemini-transcribe-1"
-                              ? "border-teal-200 bg-teal-50 text-teal-700 dark:border-teal-800 dark:bg-teal-950/60 dark:text-teal-300"
+                          ? activeTier === "frontier"
+                            ? FRONTIER_THEME_TOKENS.badge
+                            : activeTier === "asr"
+                              ? DEDICATED_ASR_THEME_TOKENS.badge
                               : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                           : modelStatus.status === "fallback_active"
                             ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
@@ -109,10 +122,9 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                       }`}
                     >
                       {modelStatus.status === "optimal"
-                        ? modelStatus.isFrontierSelection
+                        ? activeTier === "frontier"
                           ? "Frontier Tier"
-                          : modelStatus.isDedicatedSpeechSelection ||
-                              modelStatus.activeModel === "gemini-transcribe-1"
+                          : activeTier === "asr"
                             ? "Dedicated ASR"
                             : "Optimal Tier"
                         : modelStatus.status === "fallback_active"
@@ -191,16 +203,20 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                 </div>
 
                 {/* Notice / Reason banner if applicable */}
-                {(modelStatus.isDedicatedSpeechSelection ||
-                  modelStatus.activeModel === "gemini-transcribe-1") &&
-                modelStatus.status === "optimal" ? (
-                  <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-[11px] text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/40 dark:text-amber-200">
-                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                {activeTier === "asr" && modelStatus.status === "optimal" ? (
+                  <div
+                    className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${DEDICATED_ASR_THEME_TOKENS.callout}`}
+                  >
+                    <AlertCircle
+                      className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${DEDICATED_ASR_THEME_TOKENS.icon}`}
+                    />
                     <div className="min-w-0 leading-snug">
                       <div className="text-[11px] font-bold">Dedicated ASR Trade-Offs</div>
                       <div className="mt-1 space-y-1 text-[10px] text-slate-700 dark:text-slate-300">
                         <p>
-                          <span className="font-semibold text-teal-800 dark:text-teal-300">
+                          <span
+                            className={`font-semibold ${DEDICATED_ASR_THEME_TOKENS.accentText}`}
+                          >
                             Best for:
                           </span>{" "}
                           Up to 8h audio, noisy/accented speech, word-level timestamps, and
@@ -303,6 +319,8 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                     {modelStatus.fallbackModels.map((m, idx) => {
                       const isActive = m === modelStatus.activeModel;
                       const isDefaultPrimary = m === modelStatus.primaryModel;
+                      const rowTier = resolveModelAccent(m);
+                      const rowAccent = MODEL_ACCENT_THEMES[rowTier];
                       const modelError = modelStatus.modelErrors?.[m];
 
                       return (
@@ -313,8 +331,8 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                           }}
                           className={`rounded-lg border p-2 text-xs transition-all ${
                             isActive
-                              ? "border-blue-400 bg-white shadow-2xs ring-1 ring-blue-500/20 dark:border-blue-600 dark:bg-slate-800"
-                              : "cursor-pointer border-slate-200/70 bg-white/70 hover:border-slate-300 hover:bg-white dark:border-slate-800 dark:bg-slate-900/70 dark:hover:border-slate-700 dark:hover:bg-slate-800/80"
+                              ? rowAccent.cascadeRowActive
+                              : `cursor-pointer ${rowAccent.cascadeRowInactive}`
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1.5">
@@ -322,7 +340,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                               <span
                                 className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[9px] font-bold ${
                                   isActive
-                                    ? "bg-blue-600 text-white"
+                                    ? rowAccent.solidBadge
                                     : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                                 }`}
                               >
@@ -331,7 +349,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span
-                                    className={`truncate text-[11px] font-semibold ${isActive ? "text-blue-900 dark:text-blue-200" : "text-slate-800 dark:text-slate-200"}`}
+                                    className={`truncate text-[11px] font-semibold ${isActive ? rowAccent.accentText : "text-slate-800 dark:text-slate-200"}`}
                                   >
                                     {formatModelDisplayName(m)}
                                   </span>
@@ -340,13 +358,17 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                                       Primary Default
                                     </span>
                                   )}
-                                  {m === "gemini-4-argon" && (
-                                    <span className="py-0.2 rounded border border-purple-200/60 bg-purple-100 px-1 text-[8px] font-bold text-purple-700 uppercase dark:border-purple-800 dark:bg-purple-950 dark:text-purple-300">
+                                  {rowTier === "frontier" && (
+                                    <span
+                                      className={`py-0.2 rounded border px-1 text-[8px] font-bold uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                    >
                                       Frontier
                                     </span>
                                   )}
-                                  {m === "gemini-transcribe-1" && (
-                                    <span className="py-0.2 rounded border border-teal-200/60 bg-teal-100 px-1 text-[8px] font-bold text-teal-700 uppercase dark:border-teal-800 dark:bg-teal-950 dark:text-teal-300">
+                                  {rowTier === "asr" && (
+                                    <span
+                                      className={`py-0.2 rounded border px-1 text-[8px] font-bold uppercase ${DEDICATED_ASR_THEME_TOKENS.badge}`}
+                                    >
                                       Dedicated ASR
                                     </span>
                                   )}

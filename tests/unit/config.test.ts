@@ -20,6 +20,7 @@ import {
   isGeminiAnalysisCacheWritesEnabled,
   DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES,
   ALL_ANALYSIS_ASSET_MODES,
+  STANDARD_ANALYSIS_ASSET_MODES,
   DEFAULT_AUTO_GENERATE_ASSETS,
   parseAutoGenerateAssets,
   getAutoGenerateAssets,
@@ -317,10 +318,24 @@ describe("Server Configuration & Security Guard Engine", () => {
       expect(parseAutoGenerateAssets("[]")).toEqual([]);
     });
 
-    it('supports "all" keyword in canonical prime-then-run order (deep_synthesis last)', () => {
+    it('maps "all" and "standard" keywords strictly to the 4 standard Hydrogen modes (excluding paid Frontier deep_synthesis)', () => {
       const all = getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "all" });
-      expect(all).toEqual([...ALL_ANALYSIS_ASSET_MODES]);
-      expect(all[all.length - 1]).toBe("deep_synthesis");
+      expect(all).toEqual([...STANDARD_ANALYSIS_ASSET_MODES]);
+      expect(all).not.toContain("deep_synthesis");
+      expect(all).toHaveLength(4);
+      expect(getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "standard" })).toEqual([
+        ...STANDARD_ANALYSIS_ASSET_MODES,
+      ]);
+    });
+
+    it('supports combining "all" with explicit "deep_synthesis" or "frontier" opt-in (deep_synthesis always last)', () => {
+      const allWithFrontier = getAutoGenerateAssets({
+        AUTO_GENERATE_ASSETS: "all,deep_synthesis",
+      });
+      expect(allWithFrontier).toEqual([...ALL_ANALYSIS_ASSET_MODES]);
+      expect(allWithFrontier[allWithFrontier.length - 1]).toBe("deep_synthesis");
+
+      expect(parseAutoGenerateAssets("frontier,all")).toEqual([...ALL_ANALYSIS_ASSET_MODES]);
     });
 
     it("parses comma-separated strings, JSON array strings, and aliases while preserving canonical cache-warming order", () => {

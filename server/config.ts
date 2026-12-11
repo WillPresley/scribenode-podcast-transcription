@@ -147,11 +147,15 @@ export const DEFAULT_GEMINI_USER_AGENT = "aistudio-build";
 export const DEFAULT_GOOGLE_GENAI_API_VERSION = "v1beta";
 export const DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES = true;
 
-export const ALL_ANALYSIS_ASSET_MODES = [
+export const STANDARD_ANALYSIS_ASSET_MODES = [
   "summary",
   "key_takeaways",
   "chapters",
   "social_media",
+] as const;
+
+export const ALL_ANALYSIS_ASSET_MODES = [
+  ...STANDARD_ANALYSIS_ASSET_MODES,
   "deep_synthesis",
 ] as const;
 
@@ -176,6 +180,10 @@ const ANALYSIS_ASSET_ALIASES: Record<string, AnalysisAssetMode> = {
  * Parses and normalizes an auto-generate analysis assets setting from either
  * an environment string (e.g. "summary,key_takeaways", "all", "none"), a JSON
  * array string from multipart FormData, or a string[] from JSON request bodies.
+ *
+ * Note: "all" (or "standard") expands strictly to the 4 standard Gemini 4 Hydrogen
+ * assets so higher-cost Frontier (`deep_synthesis` / `gemini-4-argon`) is never
+ * enabled accidentally. Combine `"all,deep_synthesis"` to opt into all 5 explicitly.
  *
  * Always deduplicates and returns assets in canonical prime-then-run order:
  * standard Gemini 4 Hydrogen tabs first (to warm the 5-minute prefix cache),
@@ -207,8 +215,8 @@ export const parseAutoGenerateAssets = (
       return [];
     }
 
-    if (lower === "all") {
-      return [...ALL_ANALYSIS_ASSET_MODES];
+    if (lower === "all" || lower === "standard") {
+      return [...STANDARD_ANALYSIS_ASSET_MODES];
     }
 
     if (cleaned.startsWith("[") && cleaned.endsWith("]")) {
@@ -238,12 +246,14 @@ export const parseAutoGenerateAssets = (
     return [];
   }
 
-  if (tokens.includes("all")) {
-    return [...ALL_ANALYSIS_ASSET_MODES];
-  }
-
   const resolvedSet = new Set<AnalysisAssetMode>();
   for (const token of tokens) {
+    if (token === "all" || token === "standard") {
+      for (const standardMode of STANDARD_ANALYSIS_ASSET_MODES) {
+        resolvedSet.add(standardMode);
+      }
+      continue;
+    }
     const mapped = ANALYSIS_ASSET_ALIASES[token];
     if (mapped) {
       resolvedSet.add(mapped);
