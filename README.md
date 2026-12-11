@@ -400,7 +400,7 @@ The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml
 - Builds the client bundle and bundles the server entry point via `esbuild`.
 - Publishes the Docker container image to **GitHub Container Registry (GHCR)** on every push to `main` with `:latest`, SemVer tags (`:vX.Y.Z`, `:X.Y`, `:X`), `:<sha>`, and OpenContainer (OCI) metadata annotations.
 - **Automated GitHub Releases (`publish-release`)**: Whenever `package.json` advances to an untagged SemVer version on `main`, automatically publishes a GitHub Release via the native `gh` CLI using `scripts/release-notes.mjs`:
-  - Applies the **Major-Version Chelsea FC Legend Codename** (`v1.x` = *Zola*, `v2.x` = *di Matteo*, `v3.x` = *Wise*, `v4.x` = *Poyet*, `v5.x` = *Terry*, `v6.x` = *Lampard*, `v7.x` = *Drogba*, `v8.x` = *Cech*, `v9.x` = *Cole*, `v10.x` = *Essien*, `v11.x` = *Makelele*, `v12.x` = *Hazard*, `v13.x` = *Azpi*, `v14.x` = *Kante*).
+  - Applies the **Sequential Chelsea FC Legend Codename** per `X.Y` release series (`1.0.x` = *Zola*, `1.1.x` = *di Matteo*, `1.2.x` = *Wise*, `1.3.x` = *Poyet*, `1.4.x` = *Terry*, `1.5.x` = *Lampard*, `1.6.x` = *Drogba*, `1.7.x` = *Cech*, `1.8.x` = *Cole*, followed by *Essien*, *Makelele*, *Hazard*, *Azpi*, *Kante* as future `1.9.x`, `1.10.x`, or `2.0.x` releases land).
   - Combines the curated `CHANGELOG.md` entry, GHCR pull commands, GitHub auto-generated PR highlights, a collapsible linked commit log since the prior tag, and the `Full Changelog` compare URL.
   - Attaches homelab starter assets (`docker-compose.yml`, `.env.example`, and `SHA256SUMS.txt`) alongside GitHub's automatic source archives.
 

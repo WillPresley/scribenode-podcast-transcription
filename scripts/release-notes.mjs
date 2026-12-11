@@ -15,9 +15,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
- * Major-version release codenames (1-indexed: v1.x = Zola, v2.x = di Matteo, ...).
+ * Sequential Chelsea FC legend release codenames (1-per-X.Y release series):
+ *   1.0.x -> Zola       | 1.5.x -> Lampard   | 1.10 / 2.0 -> Makelele
+ *   1.1.x -> di Matteo  | 1.6.x -> Drogba    | next       -> Hazard
+ *   1.2.x -> Wise       | 1.7.x -> Cech      | next       -> Azpi
+ *   1.3.x -> Poyet      | 1.8.x -> Cole      | next       -> Kante
+ *   1.4.x -> Terry      | 1.9.x -> Essien
  */
-export const MAJOR_RELEASE_CODENAMES = [
+export const RELEASE_CODENAMES = [
   "Zola",
   "di Matteo",
   "Wise",
@@ -34,6 +39,9 @@ export const MAJOR_RELEASE_CODENAMES = [
   "Kante",
 ];
 
+/** Backwards-compatible alias for RELEASE_CODENAMES. */
+export const MAJOR_RELEASE_CODENAMES = RELEASE_CODENAMES;
+
 /**
  * Normalize a version string by stripping any leading "v".
  * @param {string} version
@@ -46,20 +54,69 @@ export function normalizeVersion(version) {
 }
 
 /**
- * Resolve the Chelsea FC codename for a SemVer major version.
- * Returns null if the version is invalid or beyond the configured roster.
+ * Extract the `major.minor` release series key from a SemVer string (e.g. "1.5.5" -> "1.5").
+ * Patch releases share their minor release series codename.
  * @param {string} version
  * @returns {string | null}
  */
-export function getReleaseCodename(version) {
+export function getReleaseSeriesKey(version) {
   const clean = normalizeVersion(version);
-  const match = /^(\d+)\.\d+\.\d+/.exec(clean);
+  const match = /^(\d+)\.(\d+)\.\d+/.exec(clean);
   if (!match) return null;
-  const major = Number.parseInt(match[1], 10);
-  if (!Number.isFinite(major) || major < 1 || major > MAJOR_RELEASE_CODENAMES.length) {
-    return null;
+  return `${Number.parseInt(match[1], 10)}.${Number.parseInt(match[2], 10)}`;
+}
+
+/**
+ * Resolve the Chelsea FC legend codename for a release version.
+ *
+ * Assigns legends sequentially per unique `major.minor` release series starting
+ * from `1.0` ("Zola") -> `1.1` ("di Matteo") -> ... -> `1.8` ("Cole") -> next
+ * (`1.9` or `2.0` -> "Essien", etc.). Patch releases (e.g. `1.5.1`, `1.5.5`)
+ * inherit their `major.minor` series codename ("Lampard").
+ *
+ * When `changelogMarkdown` is provided, series order is derived chronologically
+ * from `CHANGELOG.md` so jumping across major versions (e.g. `1.9` -> `2.0`)
+ * continues cleanly without skipping legends.
+ *
+ * @param {string} version
+ * @param {string} [changelogMarkdown]
+ * @returns {string | null}
+ */
+export function getReleaseCodename(version, changelogMarkdown = "") {
+  const seriesKey = getReleaseSeriesKey(version);
+  if (!seriesKey) return null;
+
+  if (changelogMarkdown && changelogMarkdown.trim()) {
+    const chronologicalSeries = [];
+    const seen = new Set();
+    const entriesOldestFirst = parseChangelogSections(changelogMarkdown).reverse();
+    for (const entry of entriesOldestFirst) {
+      const key = getReleaseSeriesKey(entry.version);
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        chronologicalSeries.push(key);
+      }
+    }
+
+    const idx = chronologicalSeries.indexOf(seriesKey);
+    if (idx !== -1) {
+      return idx < RELEASE_CODENAMES.length ? RELEASE_CODENAMES[idx] : null;
+    }
+
+    // If version is newer than CHANGELOG.md entries, resolve the next sequential legend
+    if (chronologicalSeries.length > 0 && chronologicalSeries.length < RELEASE_CODENAMES.length) {
+      return RELEASE_CODENAMES[chronologicalSeries.length];
+    }
   }
-  return MAJOR_RELEASE_CODENAMES[major - 1];
+
+  // Fallback without CHANGELOG.md: direct 1.x minor index (1.0 -> 0 Zola, 1.8 -> 8 Cole)
+  const [majorStr, minorStr] = seriesKey.split(".");
+  const major = Number.parseInt(majorStr, 10);
+  const minor = Number.parseInt(minorStr, 10);
+  if (major === 1 && minor >= 0 && minor < RELEASE_CODENAMES.length) {
+    return RELEASE_CODENAMES[minor];
+  }
+  return null;
 }
 
 /**
@@ -149,15 +206,16 @@ export function extractChangelogSection(markdown, version) {
 }
 
 /**
- * Format the GitHub Release title including Major-version codename.
- * Example: `v1.8.0 "Zola" — Dedicated ASR, Smart Prompt Caching & Model-Aware Accents`
+ * Format the GitHub Release title including the Chelsea FC legend codename.
+ * Example: `v1.8.0 "Cole" — Dedicated ASR, Smart Prompt Caching & Model-Aware Accents`
  * @param {string} version
  * @param {string} [subtitle]
+ * @param {string} [changelogMarkdown]
  * @returns {string}
  */
-export function formatReleaseTitle(version, subtitle = "") {
+export function formatReleaseTitle(version, subtitle = "", changelogMarkdown = "") {
   const clean = normalizeVersion(version);
-  const codename = getReleaseCodename(clean);
+  const codename = getReleaseCodename(clean, changelogMarkdown);
   const base = codename ? `v${clean} "${codename}"` : `v${clean}`;
   const trimmedSubtitle = String(subtitle || "").trim();
   return trimmedSubtitle ? `${base} — ${trimmedSubtitle}` : base;
@@ -219,12 +277,17 @@ export function parseGitLogLines(rawLog) {
  * @returns {string}
  */
 export function formatCollapsibleCommitsSection({ commits, repo, previousTag, currentTag }) {
-  const normalizedRepo = String(repo || "").trim();
+  const normalizedRepo = typeof repo === "string" ? repo.trim() : "";
+  const safePrevTag =
+    typeof previousTag === "string" && previousTag.trim() && previousTag.trim() !== "true"
+      ? previousTag.trim()
+      : "";
+  const safeCurrentTag = typeof currentTag === "string" ? currentTag.trim() : "";
   const blocks = [];
 
   if (Array.isArray(commits) && commits.length > 0 && normalizedRepo) {
-    const label = previousTag
-      ? `Commits since ${previousTag} (${commits.length})`
+    const label = safePrevTag
+      ? `Commits since ${safePrevTag} (${commits.length})`
       : `Included Commits (${commits.length})`;
     const items = commits.map((commit) => {
       const safeSubject = commit.subject.replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -244,9 +307,9 @@ export function formatCollapsibleCommitsSection({ commits, repo, previousTag, cu
     );
   }
 
-  if (previousTag && currentTag && normalizedRepo) {
+  if (safePrevTag && safeCurrentTag && normalizedRepo) {
     blocks.push(
-      `**Full Changelog**: https://github.com/${normalizedRepo}/compare/${previousTag}...${currentTag}`
+      `**Full Changelog**: https://github.com/${normalizedRepo}/compare/${safePrevTag}...${safeCurrentTag}`
     );
   }
 
@@ -298,9 +361,9 @@ export function buildReleaseBody({
 }) {
   const clean = normalizeVersion(version);
   const resolvedTag = currentTag || `v${clean}`;
-  const codename = getReleaseCodename(clean);
+  const codename = getReleaseCodename(clean, changelogMarkdown);
   const changelogEntry = extractChangelogSection(changelogMarkdown, clean);
-  const title = formatReleaseTitle(clean, changelogEntry?.title || "");
+  const title = formatReleaseTitle(clean, changelogEntry?.title || "", changelogMarkdown);
 
   const sections = [];
 
@@ -378,14 +441,19 @@ export function generateSha256Sums(filePaths) {
  *   --list-versions             (print JSON array of changelog versions oldest -> newest)
  *   --include-patches           (with --list-versions, include patch releases like 1.5.1)
  */
-function parseArgs(argv) {
+/**
+ * Parse CLI arguments without turning empty string values (e.g. `--previous-tag ""`) into `true`.
+ * @param {string[]} argv
+ * @returns {Record<string, string | boolean>}
+ */
+export function parseArgs(argv) {
   const args = {};
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i];
     if (!token.startsWith("--")) continue;
     const key = token.slice(2);
     const next = argv[i + 1];
-    if (!next || next.startsWith("--")) {
+    if (next === undefined || next.startsWith("--")) {
       args[key] = true;
     } else {
       args[key] = next;
@@ -397,7 +465,10 @@ function parseArgs(argv) {
 
 function runCli() {
   const args = parseArgs(process.argv.slice(2));
-  const changelogPath = args.changelog || "CHANGELOG.md";
+  const getStringArg = (name, fallback = "") =>
+    typeof args[name] === "string" ? args[name] : fallback;
+
+  const changelogPath = getStringArg("changelog", "CHANGELOG.md");
   const changelogMarkdown = fs.existsSync(changelogPath)
     ? fs.readFileSync(changelogPath, "utf-8")
     : "";
@@ -414,47 +485,49 @@ function runCli() {
     return;
   }
 
-  if (args["sha256-files"] && args["out-sha256"]) {
-    const files = String(args["sha256-files"])
+  const shaFilesArg = getStringArg("sha256-files");
+  const outShaArg = getStringArg("out-sha256");
+  if (shaFilesArg && outShaArg) {
+    const files = shaFilesArg
       .split(",")
       .map((f) => f.trim())
       .filter(Boolean);
     const sums = generateSha256Sums(files);
-    fs.writeFileSync(args["out-sha256"], sums, "utf-8");
-    if (!args.version) return;
+    fs.writeFileSync(outShaArg, sums, "utf-8");
+    if (!getStringArg("version")) return;
   }
 
-  const version = args.version;
+  const version = getStringArg("version");
   if (!version) {
     process.stderr.write("Error: --version <X.Y.Z> is required.\n");
     process.exit(1);
   }
 
+  const commitsFile = getStringArg("commits-file");
+  const prNotesFile = getStringArg("pr-notes-file");
   const commitsRaw =
-    args["commits-file"] && fs.existsSync(args["commits-file"])
-      ? fs.readFileSync(args["commits-file"], "utf-8")
-      : "";
+    commitsFile && fs.existsSync(commitsFile) ? fs.readFileSync(commitsFile, "utf-8") : "";
   const prNotes =
-    args["pr-notes-file"] && fs.existsSync(args["pr-notes-file"])
-      ? fs.readFileSync(args["pr-notes-file"], "utf-8")
-      : "";
+    prNotesFile && fs.existsSync(prNotesFile) ? fs.readFileSync(prNotesFile, "utf-8") : "";
 
   const result = buildReleaseBody({
     version,
     changelogMarkdown,
-    repo: args.repo || "",
-    previousTag: args["previous-tag"] || "",
-    currentTag: args["current-tag"] || `v${normalizeVersion(version)}`,
+    repo: getStringArg("repo"),
+    previousTag: getStringArg("previous-tag"),
+    currentTag: getStringArg("current-tag") || `v${normalizeVersion(version)}`,
     commits: parseGitLogLines(commitsRaw),
     prNotes,
     includeDockerBlock: !args["no-docker"],
   });
 
-  if (args["out-title"]) {
-    fs.writeFileSync(args["out-title"], result.title, "utf-8");
+  const outTitle = getStringArg("out-title");
+  const outBody = getStringArg("out-body");
+  if (outTitle) {
+    fs.writeFileSync(outTitle, result.title, "utf-8");
   }
-  if (args["out-body"]) {
-    fs.writeFileSync(args["out-body"], result.body, "utf-8");
+  if (outBody) {
+    fs.writeFileSync(outBody, result.body, "utf-8");
   } else {
     process.stdout.write(`${result.title}\n\n${result.body}`);
   }

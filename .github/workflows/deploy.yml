@@ -192,11 +192,16 @@ jobs:
           cp docker-compose.yml "$ASSET_DIR/docker-compose.yml"
           cp .env.example "$ASSET_DIR/.env.example"
 
+          PREV_TAG_ARGS=()
+          if [ -n "$PREV_TAG" ]; then
+            PREV_TAG_ARGS=(--previous-tag "$PREV_TAG")
+          fi
+
           node scripts/release-notes.mjs \
             --version "$APP_VERSION" \
             --repo "${{ github.repository }}" \
             --changelog "CHANGELOG.md" \
-            --previous-tag "$PREV_TAG" \
+            "${PREV_TAG_ARGS[@]}" \
             --current-tag "$TAG" \
             --commits-file "$WORK_DIR/commits.tsv" \
             --pr-notes-file "$PR_NOTES_FILE" \

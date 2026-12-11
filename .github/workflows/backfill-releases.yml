@@ -113,7 +113,10 @@ jobs:
             }
           }
 
-          // 2. Load CHANGELOG.md entries oldest -> newest
+          // 2. Load CHANGELOG.md entries oldest -> newest and current package.json version
+          const currentPkgVersion = String(
+            JSON.parse(fs.readFileSync("package.json", "utf-8")).version || ""
+          ).trim();
           const changelogMarkdown = fs.readFileSync("CHANGELOG.md", "utf-8");
           const allEntries = parseChangelogSections(changelogMarkdown)
             .filter((entry) => includePatches || /^\d+\.\d+\.0$/.test(entry.version))
@@ -133,14 +136,18 @@ jobs:
           for (const entry of allEntries) {
             const ver = entry.version;
             const tag = `v${ver}`;
-            const codename = getReleaseCodename(ver) || "—";
+            const codename = getReleaseCodename(ver, changelogMarkdown) || "—";
 
-            // Resolve commit SHA (manual override takes priority over first commit matching package.json version)
+            // Resolve commit SHA:
+            // - Manual override takes priority
+            // - For current package.json version (e.g. 1.8.0), target lastSha (HEAD) so latest fixes are included
+            // - For historical versions, target firstSha (the exact milestone commit where package.json bumped)
             let targetSha = "";
             if (overrides[ver]) {
               targetSha = run("git", ["rev-parse", overrides[ver]]);
             } else if (versionCommits.has(ver)) {
-              targetSha = versionCommits.get(ver).firstSha;
+              const info = versionCommits.get(ver);
+              targetSha = ver === currentPkgVersion ? info.lastSha : info.firstSha;
             }
 
             // Check whether release already exists on GitHub
