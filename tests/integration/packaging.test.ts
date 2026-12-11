@@ -150,6 +150,26 @@ describe("Build, Packaging & Release Configuration Verification", () => {
       );
     }
 
+    // Verify every top-of-README jump link points to an existing section heading slug
+    const headingSlugs = new Set(
+      readme
+        .split(/\r?\n/)
+        .filter((line) => line.startsWith("## "))
+        .map((line) =>
+          line
+            .slice(3)
+            .trim()
+            .toLowerCase()
+            .replace(/[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc}\- ]/gu, "")
+            .replace(/ /g, "-")
+        )
+    );
+    const jumpLinks = Array.from(readme.matchAll(/<a href="#([a-z0-9-]+)">/g), (m) => m[1]);
+    expect(jumpLinks.length).toBeGreaterThanOrEqual(10);
+    for (const slug of jumpLinks) {
+      expect(headingSlugs.has(slug)).toBe(true);
+    }
+
     // Keep playwright out of package.json so homelab/Gitea runners and Docker builds stay lean
     const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf-8"));
     expect(pkg.dependencies?.playwright).toBeUndefined();

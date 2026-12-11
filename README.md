@@ -9,6 +9,21 @@
 
 > **Note on Development**: This project was built using AI-assisted pair programming ("vibecoded") and then manually audited, refined, and tested for code quality, type safety, and container security.
 
+<p align="center">
+  <a href="#key-features">Key Features</a> •
+  <a href="#screenshots">Screenshots</a> •
+  <a href="#tech-stack">Tech Stack</a> •
+  <a href="#pipeline--architecture">Architecture</a> •
+  <a href="#environment-configuration-env">Configuration</a> •
+  <a href="#homelab--self-hosting-with-docker-compose">Docker &amp; Homelab</a> •
+  <a href="#container-registry-ghcr--image-distribution">GHCR</a> •
+  <a href="#local-development-setup">Local Dev</a> •
+  <a href="#testing--quality-assurance-suite">Testing</a> •
+  <a href="#github-actions-cicd-pipeline--automated-releases">GitHub CI/CD</a> •
+  <a href="#gitea-actions-cicd-pipeline-self-hosted--mirrored">Gitea CI/CD</a> •
+  <a href="#changelog--release-history">Changelog</a>
+</p>
+
 ---
 
 ## Key Features
