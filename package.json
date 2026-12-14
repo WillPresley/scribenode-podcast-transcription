@@ -34,7 +34,7 @@
     "@types/express": "^5.0.0",
     "@types/multer": "^2.3.0",
     "@types/node": "^26.6.12",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
     "@vitejs/plugin-react": "^6.3.1",
@@ -45,7 +45,7 @@
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "~5.9.3",
-    "vite": "^8.4.2",
+    "vite": "^8.4.3",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
   },
@@ -69,5 +69,14 @@
     "@google/genai": true,
     "esbuild": true,
     "protobufjs": true
-  }
+  },
+  "description": "[![Version](https://img.shields.io/badge/version-1.8.1-blue.svg)](CHANGELOG.md) [![Node](https://img.shields.io/badge/node-v24_LTS_%7C_v26-brightgreen.svg)](package.json) [![Docker](https://img.shields.io/badge/docker-v1.8.1-blue.svg)](Dockerfile) [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
 }
