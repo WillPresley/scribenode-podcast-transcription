@@ -18,12 +18,12 @@
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
-    "@google/genai": "^3.10.0",
-    "dotenv": "^18.0.9",
+    "@google/genai": "^3.11.1",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "jszip": "^3.10.2",
-    "lucide-react": "^1.92.0",
+    "lucide-react": "^1.94.0",
     "motion": "^15.0.3",
     "multer": "^2.5.0",
     "react": "^19.3.1",
@@ -44,7 +44,7 @@
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "~5.9.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.1.2"
@@ -56,14 +56,14 @@
     "fast-uri": "^4.2.4",
     "glob": "^14.0.7",
     "ip-address": "^10.7.7",
-    "minimatch": "^11.0.12",
+    "minimatch": "^11.0.15",
     "nanoid": "^3.3.17",
     "proxy-addr": "^2.0.8",
     "qs": "^6.17.2",
     "serialize-javascript": "^7.1.5",
     "source-map-js": "^1.2.2",
     "terser": "^5.51.4",
-    "ws": "^8.23.2"
+    "ws": "^8.23.3"
   },
   "allowScripts": {
     "@google/genai": true,
