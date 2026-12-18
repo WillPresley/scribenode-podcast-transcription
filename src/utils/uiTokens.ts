@@ -5,7 +5,7 @@
  * semantic color accents across Light and Dark themes.
  */
 
-export type ModelAccentTier = "standard" | "frontier" | "asr";
+export type ModelAccentTier = "standard" | "frontier" | "neon" | "asr";
 
 export const HEADER_CONTROL_TOKENS = {
   /** Unified height for all main header controls (32px / 2rem) */
@@ -99,22 +99,22 @@ export interface ModelAccentTheme {
 }
 
 /**
- * Dedicated Frontier Tier (Gemini 4 Argon / Neon / Deep Synthesis) Theme Tokens
+ * Dedicated Frontier Carbon Tier (Gemini 4 Carbon / Legacy Argon / Deep Synthesis) Theme Tokens
  *
- * Reserves purple exclusively for higher-cost paid Frontier models and
- * Deep Synthesis controls across both Light and Dark themes.
+ * Reserves purple for Gemini 4 Carbon and default Deep Synthesis controls
+ * across both Light and Dark themes (separate from Neon's electric cyan).
  */
 export const FRONTIER_THEME_TOKENS = {
-  /** Top header model selector button when a Frontier model is prioritized */
+  /** Top header model selector button when Gemini 4 Carbon is prioritized */
   headerTrigger:
     "border-purple-300/90 bg-purple-50/80 text-purple-900 hover:border-purple-400 hover:bg-purple-100/70 focus-visible:ring-purple-500 dark:border-purple-700/80 dark:bg-purple-950/50 dark:text-purple-100 dark:hover:border-purple-600 dark:hover:bg-purple-950/80",
-  /** Compact Frontier / Argon badge */
+  /** Compact Frontier / Carbon badge */
   badge:
     "border-purple-200/80 bg-purple-100 text-purple-800 dark:border-purple-800/80 dark:bg-purple-950 dark:text-purple-200",
-  /** Active Loaded Model card surface when a Frontier model is active */
+  /** Active Loaded Model card surface when Gemini 4 Carbon is active */
   activeCard:
     "border-purple-200/90 bg-gradient-to-br from-purple-50/90 via-fuchsia-50/40 to-slate-50/50 dark:border-purple-800/70 dark:from-purple-950/50 dark:via-slate-900/60 dark:to-fuchsia-950/30",
-  /** Active Frontier row in Fallback Cascade list */
+  /** Active Frontier Carbon row in Fallback Cascade list */
   cascadeRowActive:
     "border-purple-300 bg-purple-50/90 font-bold text-purple-950 shadow-2xs dark:border-purple-700 dark:bg-purple-950/70 dark:text-purple-100",
   /** Pre-transcription Frontier opt-in toggle when enabled */
@@ -136,14 +136,79 @@ export const FRONTIER_THEME_TOKENS = {
   /** Compact asset availability icon in job queue rows */
   miniIcon:
     "border-purple-200 bg-purple-50 text-purple-700 dark:border-purple-800 dark:bg-purple-950/70 dark:text-purple-300",
+  /** Insights Hub tab active styling */
+  tabActive:
+    "border-purple-600 bg-purple-50/20 font-extrabold text-purple-700 dark:border-purple-500 dark:bg-purple-950/20 dark:text-purple-400",
+  /** Insights Hub tab inactive styling */
+  tabInactive:
+    "border-transparent text-purple-700/80 hover:bg-purple-50/50 hover:text-purple-800 dark:text-purple-300/80 dark:hover:bg-purple-950/30 dark:hover:text-purple-200",
+  /** Tab ready status indicator dot */
+  dot: "bg-purple-600 dark:bg-purple-400",
+  /** Tab active auto-generation ping dot */
+  dotPing: "bg-purple-500 dark:bg-purple-400",
+  /** Empty-state circular icon wrapper */
+  emptyIconBox: "bg-purple-50 text-purple-600 dark:bg-purple-950/80 dark:text-purple-400",
+} as const;
+
+/**
+ * Dedicated Frontier Neon Tier (Gemini 4 Neon) Theme Tokens
+ *
+ * Uses crisp electric cyan across Light and Dark themes to visually separate
+ * Gemini 4 Neon from Gemini 4 Carbon (purple), standard Helium (blue),
+ * Dedicated ASR (orange), and status colors (emerald/amber/red/rose).
+ */
+export const NEON_THEME_TOKENS = {
+  /** Top header model selector button when Gemini 4 Neon is prioritized */
+  headerTrigger:
+    "border-cyan-300/90 bg-cyan-50/85 text-cyan-950 hover:border-cyan-400 hover:bg-cyan-100/70 focus-visible:ring-cyan-500 dark:border-cyan-700/80 dark:bg-cyan-950/50 dark:text-cyan-100 dark:hover:border-cyan-600 dark:hover:bg-cyan-950/80",
+  /** Compact Frontier / Neon badge */
+  badge:
+    "border-cyan-200/90 bg-cyan-100 text-cyan-800 dark:border-cyan-800/80 dark:bg-cyan-950 dark:text-cyan-200",
+  /** Active Loaded Model card surface when Gemini 4 Neon is active */
+  activeCard:
+    "border-cyan-200/90 bg-gradient-to-br from-cyan-50/90 via-sky-50/40 to-slate-50/50 dark:border-cyan-800/70 dark:from-cyan-950/50 dark:via-slate-900/60 dark:to-sky-950/30",
+  /** Active Gemini 4 Neon row in Fallback Cascade list */
+  cascadeRowActive:
+    "border-cyan-300 bg-cyan-50/90 font-bold text-cyan-950 shadow-2xs dark:border-cyan-700 dark:bg-cyan-950/70 dark:text-cyan-100",
+  /** Pre-transcription Neon opt-in toggle when enabled */
+  toggleActive:
+    "border-cyan-500 bg-cyan-50/90 text-cyan-950 shadow-2xs ring-1 ring-cyan-500/30 dark:border-cyan-400/90 dark:bg-cyan-950/60 dark:text-cyan-100 dark:ring-cyan-400/20",
+  /** Pre-transcription Neon opt-in toggle when inactive */
+  toggleInactive:
+    "border-cyan-200/90 bg-cyan-50/30 text-cyan-800/80 hover:border-cyan-300 hover:bg-cyan-50/70 dark:border-cyan-900/70 dark:bg-cyan-950/20 dark:text-cyan-300/80 dark:hover:border-cyan-700/80 dark:hover:bg-cyan-950/40",
+  /** Neon icon tint */
+  icon: "text-cyan-600 dark:text-cyan-400",
+  /** Neon status/notice callout */
+  callout:
+    "border-cyan-200/90 bg-cyan-50/90 text-cyan-950 dark:border-cyan-800/80 dark:bg-cyan-950/45 dark:text-cyan-200",
+  /** Neon text note */
+  accentText: "text-cyan-700 dark:text-cyan-300",
+  /** Primary Neon action button (cyan-700 ensures WCAG AA contrast with white text) */
+  ctaButton:
+    "bg-cyan-700 text-white hover:bg-cyan-800 focus-visible:ring-cyan-500 dark:bg-cyan-700 dark:hover:bg-cyan-600",
+  /** Compact asset availability icon in job queue rows */
+  miniIcon:
+    "border-cyan-200 bg-cyan-50 text-cyan-700 dark:border-cyan-800 dark:bg-cyan-950/70 dark:text-cyan-300",
+  /** Insights Hub tab active styling */
+  tabActive:
+    "border-cyan-600 bg-cyan-50/20 font-extrabold text-cyan-700 dark:border-cyan-400 dark:bg-cyan-950/20 dark:text-cyan-300",
+  /** Insights Hub tab inactive styling */
+  tabInactive:
+    "border-transparent text-cyan-700/80 hover:bg-cyan-50/50 hover:text-cyan-800 dark:text-cyan-300/80 dark:hover:bg-cyan-950/30 dark:hover:text-cyan-200",
+  /** Tab ready status indicator dot */
+  dot: "bg-cyan-600 dark:bg-cyan-400",
+  /** Tab active auto-generation ping dot */
+  dotPing: "bg-cyan-500 dark:bg-cyan-400",
+  /** Empty-state circular icon wrapper */
+  emptyIconBox: "bg-cyan-50 text-cyan-600 dark:bg-cyan-950/80 dark:text-cyan-400",
 } as const;
 
 /**
  * Dedicated ASR Tier (Gemini Transcribe 1) Theme Tokens
  *
  * Uses warm burnt orange across Light and Dark themes to clearly distinguish
- * dedicated speech-to-text mode from standard Hydrogen (blue), Frontier (purple),
- * and yellow-tinted warning/fallback badges (amber).
+ * dedicated speech-to-text mode from standard Helium (blue), Frontier Carbon (purple),
+ * Frontier Neon (cyan), and yellow-tinted warning/fallback badges (amber).
  */
 export const DEDICATED_ASR_THEME_TOKENS = {
   /** Top header model selector button when Dedicated ASR is prioritized */
@@ -284,6 +349,56 @@ export const MODEL_ACCENT_THEMES: Record<ModelAccentTier, ModelAccentTheme> = {
       "border-purple-200/70 bg-white text-purple-700 hover:bg-purple-50 dark:border-purple-800/80 dark:bg-slate-900 dark:text-purple-300 dark:hover:bg-purple-950/50",
     reviewIconBox: "bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300",
   },
+  neon: {
+    tier: "neon",
+    headerTrigger: NEON_THEME_TOKENS.headerTrigger,
+    pingOuter: "bg-cyan-400",
+    pingInner: "bg-cyan-500",
+    badge: NEON_THEME_TOKENS.badge,
+    activeCard: NEON_THEME_TOKENS.activeCard,
+    cascadeRowActive: NEON_THEME_TOKENS.cascadeRowActive,
+    cascadeRowInactive:
+      "border-cyan-200/80 bg-cyan-50/30 text-slate-700 hover:border-cyan-300 hover:bg-cyan-50/70 dark:border-cyan-900/70 dark:bg-cyan-950/20 dark:text-slate-200 dark:hover:border-cyan-700 dark:hover:bg-cyan-950/40",
+    callout: NEON_THEME_TOKENS.callout,
+    icon: NEON_THEME_TOKENS.icon,
+    accentText: NEON_THEME_TOKENS.accentText,
+    hoverText: "hover:text-cyan-700 dark:hover:text-cyan-300",
+    segmentedTabActive: "bg-white text-cyan-700 shadow-sm dark:bg-slate-900 dark:text-cyan-300",
+    underlineTabActive:
+      "border-cyan-600 bg-white text-cyan-700 dark:border-cyan-400 dark:bg-slate-900 dark:text-cyan-300",
+    focusRing: "focus:ring-cyan-500 focus-visible:ring-cyan-500",
+    ctaButton: NEON_THEME_TOKENS.ctaButton,
+    softBadge:
+      "border-cyan-200/90 bg-cyan-100 text-cyan-800 dark:border-cyan-800/80 dark:bg-cyan-950 dark:text-cyan-200",
+    solidBadge: "bg-cyan-700 text-white dark:bg-cyan-600",
+    cardSelected:
+      "border-cyan-500 bg-cyan-50/25 ring-1 ring-cyan-500 dark:border-cyan-400/90 dark:bg-cyan-950/35 dark:ring-cyan-400/70",
+    chipSelected:
+      "border-cyan-500 bg-cyan-50/50 font-bold text-cyan-800 dark:border-cyan-400/90 dark:bg-cyan-950/55 dark:text-cyan-200",
+    dropzoneDragActive: "border-cyan-500 bg-cyan-50/45 dark:border-cyan-400 dark:bg-cyan-950/45",
+    dropzoneHoverBorder:
+      "border-slate-200 hover:border-cyan-400 hover:bg-cyan-50/30 dark:border-slate-700 dark:hover:border-cyan-500 dark:hover:bg-cyan-950/25",
+    checkbox: "accent-cyan-600 text-cyan-600 focus:ring-cyan-500 dark:accent-cyan-500",
+    progressStrokeHex: "#0891b2",
+    progressHalo: "bg-cyan-50 dark:bg-cyan-950/45",
+    spinnerBorder: "border-cyan-600 dark:border-cyan-400",
+    progressBarFill: "bg-cyan-600 dark:bg-cyan-500",
+    activeParagraph:
+      "border border-cyan-200/80 bg-cyan-50/80 shadow-xs ring-1 ring-cyan-300/30 dark:border-cyan-800/80 dark:bg-cyan-950/40",
+    activeParagraphInner:
+      "rounded-r-lg border-l-cyan-600 bg-cyan-50/45 dark:border-l-cyan-400 dark:bg-cyan-950/35",
+    timestampButton:
+      "border-cyan-200/80 bg-cyan-50/90 text-cyan-700 hover:bg-cyan-100 hover:text-cyan-800 focus-visible:ring-cyan-500 dark:border-cyan-800 dark:bg-cyan-950/80 dark:text-cyan-300 dark:hover:bg-cyan-900 dark:hover:text-cyan-200",
+    timestampPlayIcon: "fill-cyan-600 text-cyan-600 dark:fill-cyan-400 dark:text-cyan-400",
+    audioToggleActive:
+      "border-cyan-700 bg-cyan-700 text-white dark:border-cyan-700 dark:bg-cyan-700 dark:text-white",
+    audioToggleActiveIcon: "text-cyan-200 dark:text-cyan-100",
+    queueRowSelected: "border-cyan-500 bg-cyan-50/50 shadow-sm dark:bg-cyan-950/40",
+    darkPreviewBadge: "border-cyan-500/30 bg-cyan-500/20 text-cyan-300",
+    rerunHighlight:
+      "border-cyan-200/70 bg-white text-cyan-700 hover:bg-cyan-50 dark:border-cyan-800/80 dark:bg-slate-900 dark:text-cyan-300 dark:hover:bg-cyan-950/50",
+    reviewIconBox: "bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300",
+  },
   asr: {
     tier: "asr",
     headerTrigger: DEDICATED_ASR_THEME_TOKENS.headerTrigger,
@@ -337,10 +452,10 @@ export const MODEL_ACCENT_THEMES: Record<ModelAccentTier, ModelAccentTheme> = {
   },
 };
 
-const FRONTIER_MODEL_PATTERNS = ["argon", "neon", "carbon"];
+const FRONTIER_MODEL_PATTERNS = ["argon", "carbon"];
 
 /**
- * Resolves the UI accent tier ("standard" | "frontier" | "asr") for any Gemini model ID.
+ * Resolves the UI accent tier ("standard" | "frontier" | "neon" | "asr") for any Gemini model ID.
  * Supports explicit flags from ModelStatusInfo as well as persisted `job.modelUsed` strings.
  */
 export function resolveModelAccent(
@@ -350,6 +465,9 @@ export function resolveModelAccent(
   const normalized = (modelId || "").trim().toLowerCase();
   if (flags?.isDedicatedSpeech || normalized.includes("transcribe") || normalized.includes("asr")) {
     return "asr";
+  }
+  if (normalized.includes("neon")) {
+    return "neon";
   }
   if (
     flags?.isFrontier ||

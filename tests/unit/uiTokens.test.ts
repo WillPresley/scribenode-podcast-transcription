@@ -4,6 +4,7 @@ import {
   FRONTIER_THEME_TOKENS,
   HEADER_CONTROL_TOKENS,
   MODEL_ACCENT_THEMES,
+  NEON_THEME_TOKENS,
   resolveModelAccent,
   type ModelAccentTier,
 } from "../../src/utils/uiTokens";
@@ -40,8 +41,8 @@ describe("UI Consistency Tokens (HEADER_CONTROL_TOKENS)", () => {
   });
 });
 
-describe("Frontier Tier Theme Tokens (FRONTIER_THEME_TOKENS)", () => {
-  it("uses purple semantic styling across every Frontier surface and includes paired dark: theme variants", () => {
+describe("Frontier Carbon Tier Theme Tokens (FRONTIER_THEME_TOKENS)", () => {
+  it("uses purple semantic styling across every Frontier Carbon surface and includes paired dark: theme variants", () => {
     for (const [tokenName, classList] of Object.entries(FRONTIER_THEME_TOKENS)) {
       expect(classList, `${tokenName} must include purple light-mode styling`).toMatch(/purple-/);
       expect(classList, `${tokenName} must include dark: theme overrides`).toMatch(/dark:/);
@@ -66,6 +67,27 @@ describe("Frontier Tier Theme Tokens (FRONTIER_THEME_TOKENS)", () => {
   });
 });
 
+describe("Frontier Neon Tier Theme Tokens (NEON_THEME_TOKENS)", () => {
+  it("uses electric cyan semantic styling across every Neon surface with paired dark: variants and no purple/orange overlap", () => {
+    for (const [tokenName, classList] of Object.entries(NEON_THEME_TOKENS)) {
+      expect(classList, `${tokenName} must include cyan light-mode styling`).toMatch(/cyan-/);
+      expect(classList, `${tokenName} must include dark: theme overrides`).toMatch(/dark:/);
+      expect(classList, `${tokenName} must include cyan dark-mode styling`).toMatch(
+        /dark:[^ ]*cyan-/
+      );
+      expect(classList, `${tokenName} must not collide with Carbon purple`).not.toMatch(/purple-/);
+      expect(classList, `${tokenName} must not collide with ASR orange`).not.toMatch(/orange-/);
+    }
+  });
+
+  it("provides accessible Neon CTA button (cyan-700 for WCAG AA white-text contrast) and focus ring styling", () => {
+    expect(NEON_THEME_TOKENS.ctaButton).toContain("bg-cyan-700");
+    expect(NEON_THEME_TOKENS.ctaButton).toContain("dark:bg-cyan-700");
+    expect(NEON_THEME_TOKENS.ctaButton).toContain("text-white");
+    expect(NEON_THEME_TOKENS.ctaButton).toContain("focus-visible:ring-cyan-500");
+  });
+});
+
 describe("Dedicated ASR Tier Theme Tokens (DEDICATED_ASR_THEME_TOKENS)", () => {
   it("uses warm orange semantic styling across every ASR surface and includes paired dark: theme variants", () => {
     for (const [tokenName, classList] of Object.entries(DEDICATED_ASR_THEME_TOKENS)) {
@@ -86,9 +108,9 @@ describe("Dedicated ASR Tier Theme Tokens (DEDICATED_ASR_THEME_TOKENS)", () => {
 });
 
 describe("Model-Aware Accent Themes (MODEL_ACCENT_THEMES)", () => {
-  const tiers: ModelAccentTier[] = ["standard", "frontier", "asr"];
+  const tiers: ModelAccentTier[] = ["standard", "frontier", "neon", "asr"];
 
-  it("defines identical theme token keys and valid hex progress strokes across all 3 tiers", () => {
+  it("defines identical theme token keys and valid hex progress strokes across all 4 tiers", () => {
     const standardKeys = Object.keys(MODEL_ACCENT_THEMES.standard).sort();
     for (const tier of tiers) {
       expect(Object.keys(MODEL_ACCENT_THEMES[tier]).sort()).toEqual(standardKeys);
@@ -97,10 +119,11 @@ describe("Model-Aware Accent Themes (MODEL_ACCENT_THEMES)", () => {
     }
     expect(MODEL_ACCENT_THEMES.standard.progressStrokeHex).toBe("#2563eb");
     expect(MODEL_ACCENT_THEMES.frontier.progressStrokeHex).toBe("#9333ea");
+    expect(MODEL_ACCENT_THEMES.neon.progressStrokeHex).toBe("#0891b2");
     expect(MODEL_ACCENT_THEMES.asr.progressStrokeHex).toBe("#ea580c");
   });
 
-  it("maps standard -> blue, frontier -> purple, and asr -> orange with dark mode variants on interactive/surface tokens", () => {
+  it("maps standard -> blue, frontier -> purple, neon -> cyan, and asr -> orange with dark mode variants on interactive/surface tokens", () => {
     const nonDarkVariantKeys = new Set([
       "tier",
       "progressStrokeHex",
@@ -113,6 +136,7 @@ describe("Model-Aware Accent Themes (MODEL_ACCENT_THEMES)", () => {
     const colorByTier: Record<ModelAccentTier, RegExp> = {
       standard: /blue-/,
       frontier: /purple-/,
+      neon: /cyan-/,
       asr: /orange-/,
     };
 
@@ -135,9 +159,13 @@ describe("Model-Aware Accent Themes (MODEL_ACCENT_THEMES)", () => {
 });
 
 describe("resolveModelAccent", () => {
-  it("resolves Frontier models and explicit isFrontier flags to 'frontier'", () => {
+  it("resolves Gemini 4 Neon to 'neon' even when isFrontier is true", () => {
+    expect(resolveModelAccent("gemini-4-neon")).toBe("neon");
+    expect(resolveModelAccent("gemini-4-neon", { isFrontier: true })).toBe("neon");
+  });
+
+  it("resolves Frontier Carbon/Argon models and explicit isFrontier flags to 'frontier'", () => {
     expect(resolveModelAccent("gemini-4-argon")).toBe("frontier");
-    expect(resolveModelAccent("gemini-4-neon")).toBe("frontier");
     expect(resolveModelAccent("gemini-4-carbon")).toBe("frontier");
     expect(resolveModelAccent("custom-model", { isFrontier: true })).toBe("frontier");
   });
@@ -149,7 +177,9 @@ describe("resolveModelAccent", () => {
     expect(resolveModelAccent("custom-model", { isDedicatedSpeech: true })).toBe("asr");
   });
 
-  it("defaults standard Hydrogen, Flash, and missing model IDs to 'standard'", () => {
+  it("defaults standard Helium, Hydrogen, Flash, and missing model IDs to 'standard'", () => {
+    expect(resolveModelAccent("gemini-helium")).toBe("standard");
+    expect(resolveModelAccent("gemini-4-helium")).toBe("standard");
     expect(resolveModelAccent("gemini-4-hydrogen")).toBe("standard");
     expect(resolveModelAccent("gemini-3.8-flash")).toBe("standard");
     expect(resolveModelAccent("gemini-flash-latest")).toBe("standard");
@@ -160,7 +190,7 @@ describe("resolveModelAccent", () => {
 });
 
 describe("AutoAssetsSelector Mode Presets", () => {
-  it("keeps STANDARD_AUTO_ASSET_MODES restricted to the 4 Gemini 4 Hydrogen tabs (excluding Frontier deep_synthesis)", () => {
+  it("keeps STANDARD_AUTO_ASSET_MODES restricted to the 4 Gemini Helium tabs (excluding Frontier deep_synthesis)", () => {
     expect(STANDARD_AUTO_ASSET_MODES).toEqual([
       "summary",
       "key_takeaways",

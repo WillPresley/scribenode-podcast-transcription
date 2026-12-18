@@ -14,7 +14,6 @@ import { ModelStatusInfo } from "../types";
 import { formatModelDisplayName } from "../utils/transcript";
 import {
   DEDICATED_ASR_THEME_TOKENS,
-  FRONTIER_THEME_TOKENS,
   MODEL_ACCENT_THEMES,
   resolveModelAccent,
 } from "../utils/uiTokens";
@@ -78,7 +77,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                       Gemini Model Orchestration
                     </h4>
                     <span className="xs:inline-flex hidden items-center gap-1 rounded-md border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-blue-700 uppercase dark:border-blue-800/80 dark:bg-blue-950 dark:text-blue-300">
-                      9-Tier Cascade
+                      10-Tier Cascade
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -111,8 +110,8 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                     <span
                       className={`rounded-md border px-2 py-0.5 text-[9px] font-bold tracking-wider whitespace-nowrap uppercase ${
                         modelStatus.status === "optimal"
-                          ? activeTier === "frontier"
-                            ? FRONTIER_THEME_TOKENS.badge
+                          ? activeTier === "frontier" || activeTier === "neon"
+                            ? activeAccent.badge
                             : activeTier === "asr"
                               ? DEDICATED_ASR_THEME_TOKENS.badge
                               : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
@@ -122,7 +121,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                       }`}
                     >
                       {modelStatus.status === "optimal"
-                        ? activeTier === "frontier"
+                        ? activeTier === "frontier" || activeTier === "neon"
                           ? "Frontier Tier"
                           : activeTier === "asr"
                             ? "Dedicated ASR"
@@ -158,7 +157,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                         type="button"
                         onClick={onResetCascade}
                         className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-                        title="Reset to default Gemini 4 Hydrogen cascade"
+                        title="Reset to default Gemini Helium cascade"
                       >
                         <RotateCcw className="h-2.5 w-2.5" />
                         Reset to Default
@@ -173,7 +172,8 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                       className="w-full cursor-pointer appearance-none rounded-lg border border-slate-300 bg-white py-2 pr-8 pl-2.5 text-xs font-semibold text-slate-800 shadow-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-hidden dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
                       {allModels.map((m) => {
-                        const isFrontier = m === "gemini-4-argon";
+                        const rowTier = resolveModelAccent(m);
+                        const isFrontier = rowTier === "frontier" || rowTier === "neon";
                         const isDedicatedSpeech = m === "gemini-transcribe-1";
                         const isPrimary = m === modelStatus.primaryModel;
                         return (
@@ -229,8 +229,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                           Native speaker diarization only works on clips under 15 min, SMART mode
                           cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM
                           pass for Markdown & host names (extra latency & output tokens). Keep{" "}
-                          <span className="font-semibold">Gemini 4 Hydrogen</span> for most
-                          podcasts.
+                          <span className="font-semibold">Gemini Helium</span> for most podcasts.
                         </p>
                       </div>
                     </div>
@@ -241,8 +240,8 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                       className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${
                         modelStatus.status === "degraded"
                           ? "border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-                          : modelStatus.isFrontierSelection
-                            ? "border-purple-200 bg-purple-50/90 text-purple-900 dark:border-purple-900/60 dark:bg-purple-950/40 dark:text-purple-300"
+                          : activeTier === "frontier" || activeTier === "neon"
+                            ? activeAccent.callout
                             : modelStatus.isCustomSelection
                               ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
                               : "border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
@@ -252,8 +251,8 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                         className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                           modelStatus.status === "degraded"
                             ? "text-red-600 dark:text-red-400"
-                            : modelStatus.isFrontierSelection
-                              ? "text-purple-600 dark:text-purple-400"
+                            : activeTier === "frontier" || activeTier === "neon"
+                              ? activeAccent.icon
                               : modelStatus.isCustomSelection
                                 ? "text-indigo-600 dark:text-indigo-400"
                                 : "text-amber-600 dark:text-amber-400"
@@ -302,7 +301,7 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                 </div>
               </div>
 
-              {/* Right Column: 9-Tier Fallback Chain List (md:col-span-7) */}
+              {/* Right Column: 10-Tier Fallback Chain List (md:col-span-7) */}
               <div className="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 sm:p-3.5 md:col-span-7 dark:border-slate-800 dark:bg-slate-950/50">
                 <div>
                   <div className="mb-2 flex items-center justify-between border-b border-slate-200/60 pb-1.5 dark:border-slate-800">
@@ -358,9 +357,9 @@ export const ModelDiagnosticsPopover: React.FC<ModelDiagnosticsPopoverProps> = (
                                       Primary Default
                                     </span>
                                   )}
-                                  {rowTier === "frontier" && (
+                                  {(rowTier === "frontier" || rowTier === "neon") && (
                                     <span
-                                      className={`py-0.2 rounded border px-1 text-[8px] font-bold uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                      className={`py-0.2 rounded border px-1 text-[8px] font-bold uppercase ${rowAccent.badge}`}
                                     >
                                       Frontier
                                     </span>

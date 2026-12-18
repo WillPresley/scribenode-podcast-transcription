@@ -25,7 +25,7 @@ describe("Native GitHub Release Notes & Codename Generator (scripts/release-note
   const rootChangelog = fs.readFileSync(path.join(process.cwd(), "CHANGELOG.md"), "utf-8");
 
   describe("Sequential Chelsea FC Codename Registry", () => {
-    it("maps release series chronologically starting from v1.0 = Zola through v1.8 = Cole (with patches sharing their X.Y legend)", () => {
+    it("maps release series chronologically starting from v1.0 = Zola through v1.9 = Essien (with patches sharing their X.Y legend)", () => {
       expect(RELEASE_CODENAMES).toEqual([
         "Zola",
         "di Matteo",
@@ -55,13 +55,14 @@ describe("Native GitHub Release Notes & Codename Generator (scripts/release-note
       expect(getReleaseCodename("1.6.0", rootChangelog)).toBe("Drogba");
       expect(getReleaseCodename("1.7.0", rootChangelog)).toBe("Cech");
       expect(getReleaseCodename("v1.8.0", rootChangelog)).toBe("Cole");
+      expect(getReleaseCodename("v1.9.0", rootChangelog)).toBe("Essien");
+      expect(getReleaseCodename("v1.9.2", rootChangelog)).toBe("Essien");
     });
 
-    it("advances seamlessly across future 1.9.x, 1.10.x, or 2.0.x jumps without skipping legends", () => {
-      const futureChangelog = `## [2.0.0] - 2027-02-01 — Next Major\n- Major update\n\n## [1.9.0] - 2027-01-15 — Next Minor\n- Minor update\n\n${rootChangelog}`;
+    it("advances seamlessly across future 1.10.x or 2.0.x jumps without skipping legends", () => {
+      const futureChangelog = `## [2.1.0] - 2027-03-01 — Next Minor\n- Minor update\n\n## [2.0.0] - 2027-02-01 — Next Major\n- Major update\n\n${rootChangelog}`;
 
       expect(getReleaseCodename("1.9.0", futureChangelog)).toBe("Essien");
-      expect(getReleaseCodename("1.9.2", futureChangelog)).toBe("Essien");
       expect(getReleaseCodename("2.0.0", futureChangelog)).toBe("Makelele");
       expect(getReleaseCodename("2.1.0", futureChangelog)).toBe("Hazard");
     });

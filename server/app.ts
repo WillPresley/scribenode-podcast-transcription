@@ -129,7 +129,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       } else if (modelStatus.isDedicatedSpeechSelection) {
         modelStatus.lastFallbackReason = `Dedicated ASR active (${formatModelDisplayName(selectedModel)}): up to 8h audio, word timestamps, noisy/accented speech & 1,000-term glossary biasing. Trade-offs: native speaker diarization is capped at <15 min clips, SMART mode cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM pass for Markdown/host formatting (added latency & output tokens).`;
       } else if (modelStatus.isFrontierSelection) {
-        modelStatus.lastFallbackReason = `Frontier model prioritized (${formatModelDisplayName(selectedModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`;
+        modelStatus.lastFallbackReason = `Frontier model prioritized (${formatModelDisplayName(selectedModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini Helium cascade if unavailable.`;
       } else {
         modelStatus.lastFallbackReason = `Custom selection: ${formatModelDisplayName(selectedModel)} prioritized first with automatic fallback cascade.`;
       }
@@ -473,7 +473,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
         : isDedicatedSpeech
           ? `Dedicated ASR active (${formatModelDisplayName(targetModel)}): up to 8h audio, word timestamps, noisy/accented speech & 1,000-term glossary biasing. Trade-offs: native speaker diarization is capped at <15 min clips, SMART mode cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM pass for Markdown/host formatting (added latency & output tokens).`
           : isFrontier
-            ? `Frontier model prioritized (${formatModelDisplayName(targetModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`
+            ? `Frontier model prioritized (${formatModelDisplayName(targetModel)}). High-reasoning deep analysis enabled; automatic fallback to Gemini Helium cascade if unavailable.`
             : `Custom selection: ${formatModelDisplayName(targetModel)} prioritized first with automatic fallback cascade.`;
 
       return res.json({ success: true, modelStatus });
@@ -549,10 +549,10 @@ export function createApp(options: CreateAppOptions = {}): Express {
         ? [...FRONTIER_MODELS, ...DEFAULT_ANALYSIS_MODELS]
         : DEFAULT_ANALYSIS_MODELS;
 
-    // Smart Gemini 4 prompt caching policy:
-    // - deep_synthesis runs on a separate higher-priced model (gemini-4-argon) once per episode -> opt out of 1.25x cache writes
-    //   (note: RequestCacheControlMode.OFF still allows 0.05x cached-read lookups if falling back to gemini-4-hydrogen)
-    // - Standard 4 tabs share the identical systemInstruction + Podcast Transcript prefix on gemini-4-hydrogen ->
+    // Smart Gemini Helium / Gemini 4 prompt caching policy:
+    // - deep_synthesis runs on a separate higher-priced Frontier model (gemini-4-carbon / gemini-4-neon) once per episode -> opt out of 1.25x cache writes
+    //   (note: RequestCacheControlMode.OFF still allows 0.05x cached-read lookups if falling back to gemini-helium / gemini-4-hydrogen)
+    // - Standard 4 tabs share the identical systemInstruction + Podcast Transcript prefix on gemini-helium ->
     //   keep caching enabled by default (35%-65% savings across 2-4 tabs within 5m TTL), unless GEMINI_ANALYSIS_CACHE_WRITES=false.
     const disableAnalysisCacheWrites =
       mode === "deep_synthesis" || !isGeminiAnalysisCacheWritesEnabled(env);
@@ -769,7 +769,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
 
       // Transcript-first durability: immediately persist the finished transcript and enter
       // `generating_assets` so the user can read/play audio while sequential insights populate.
-      // Running sequentially ("prime-then-run") warms Gemini 4's 5-minute prefix cache on Call 1
+      // Running sequentially ("prime-then-run") warms Gemini Helium's 5-minute prefix cache on Call 1
       // (1.25x) so all subsequent standard assets immediately hit the 95% cached-read discount (0.05x).
       job.status = "generating_assets";
       job.progress = 85;

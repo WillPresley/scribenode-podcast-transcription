@@ -213,7 +213,11 @@ describe("Transcript Formatting & Parsing Engine", () => {
 
   describe("formatModelDisplayName", () => {
     it("formats recognized model IDs into clean human-readable titles", () => {
+      expect(formatModelDisplayName("gemini-helium")).toBe("Gemini Helium");
+      expect(formatModelDisplayName("gemini-4-helium")).toBe("Gemini Helium");
       expect(formatModelDisplayName("gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
+      expect(formatModelDisplayName("gemini-4-carbon")).toBe("Gemini 4 Carbon");
+      expect(formatModelDisplayName("gemini-4-neon")).toBe("Gemini 4 Neon");
       expect(formatModelDisplayName("gemini-4-argon")).toBe("Gemini 4 Argon");
       expect(formatModelDisplayName("gemini-transcribe-1")).toBe("Gemini Transcribe 1");
       expect(formatModelDisplayName("gemini-3.8-flash")).toBe("Gemini 3.8 Flash");
@@ -230,8 +234,8 @@ describe("Transcript Formatting & Parsing Engine", () => {
     });
 
     it("handles empty or undefined inputs gracefully with fallback", () => {
-      expect(formatModelDisplayName(undefined)).toBe("Gemini 4 Hydrogen");
-      expect(formatModelDisplayName("")).toBe("Gemini 4 Hydrogen");
+      expect(formatModelDisplayName(undefined)).toBe("Gemini Helium");
+      expect(formatModelDisplayName("")).toBe("Gemini Helium");
     });
 
     it("formats custom or unexpected model strings cleanly", () => {

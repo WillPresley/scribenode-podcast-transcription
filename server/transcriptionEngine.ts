@@ -12,7 +12,7 @@ export { AudioTranscriptionConfigMode, ThinkingLevel, FinishReason, RequestCache
 export type { AudioTranscriptionConfig, RequestCacheControl };
 
 /**
- * Gemini 4 request-level prefix cache opt-out payload.
+ * Gemini Helium / Gemini 4 request-level prefix cache opt-out payload.
  * Disables paid cache writes (1.25x input rate starting Jan 12, 2027) on single-turn
  * requests while still permitting free cached-read lookups (0.05x) if a prefix already exists.
  */
@@ -439,10 +439,11 @@ export function extractSpeakersFromTranscript(transcript: string): string[] {
   return Array.from(speakersSet);
 }
 
-export const PRIMARY_TRANSCRIPTION_MODEL = "gemini-4-hydrogen";
-export const PRIMARY_DOWNSTREAM_MODEL = "gemini-4-hydrogen";
+export const PRIMARY_TRANSCRIPTION_MODEL = "gemini-helium";
+export const PRIMARY_DOWNSTREAM_MODEL = "gemini-helium";
 
 export const DEFAULT_DOWNSTREAM_MODELS = [
+  "gemini-helium",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
@@ -455,6 +456,7 @@ export const DEFAULT_DOWNSTREAM_MODELS = [
 ];
 
 export const DEFAULT_TRANSCRIPTION_MODELS = [
+  "gemini-helium",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
@@ -469,7 +471,7 @@ export const DEFAULT_TRANSCRIPTION_MODELS = [
 export const DEFAULT_ANALYSIS_MODELS = [...DEFAULT_DOWNSTREAM_MODELS];
 
 /** Frontier-class reasoning models available for opt-in prioritization or deep synthesis (requires paid API key). */
-export const FRONTIER_MODELS = ["gemini-4-argon"];
+export const FRONTIER_MODELS = ["gemini-4-carbon", "gemini-4-neon"];
 
 /** Dedicated speech-to-text (ASR) models available for opt-in prioritization (never part of default analysis or fallback cascade). */
 export const DEDICATED_SPEECH_MODELS = ["gemini-transcribe-1"];
@@ -590,6 +592,8 @@ export function getTranscriptionModelsForJob(duration?: string | number | null):
  * Normalizes model IDs and automatically migrates deprecated/superseded model strings.
  * - Gemini 2.5 Flash / Flash-Lite -> gemini-3.5-flash-lite
  * - Legacy gemini-3.5-transcribe -> gemini-transcribe-1
+ * - Alias gemini-4-helium -> gemini-helium
+ * - Deprecated gemini-4-argon -> gemini-4-carbon (auto-routed by Google effective Dec 15, 2026)
  */
 export function normalizeModelId(modelId?: string): string {
   if (!modelId || typeof modelId !== "string") return PRIMARY_TRANSCRIPTION_MODEL;
@@ -603,12 +607,21 @@ export function normalizeModelId(modelId?: string): string {
   if (clean === "gemini-3.5-transcribe") {
     return "gemini-transcribe-1";
   }
+  if (clean === "gemini-4-helium") {
+    return "gemini-helium";
+  }
+  if (clean === "gemini-4-argon") {
+    return "gemini-4-carbon";
+  }
   return clean;
 }
 
 export function formatModelDisplayName(modelId?: string): string {
-  if (!modelId) return "Gemini 4 Hydrogen";
+  if (!modelId) return "Gemini Helium";
   switch (modelId) {
+    case "gemini-helium":
+    case "gemini-4-helium":
+      return "Gemini Helium";
     case "gemini-4-hydrogen":
       return "Gemini 4 Hydrogen";
     case "gemini-4-neon":
@@ -1216,7 +1229,7 @@ export function cleanFallbackTranscript(
 }
 
 /**
- * Post-processes raw ASR transcript with gemini-4-hydrogen (and downstream fallback models)
+ * Post-processes raw ASR transcript with gemini-helium (and downstream fallback models)
  * to format into publication-quality, diarized Markdown with true speaker attribution.
  */
 export async function refineTranscriptWithLLM(params: {
@@ -1486,14 +1499,48 @@ function normalizeThinkingLevel(level: unknown): unknown {
   }
 }
 
+/** Returns true for Gemini Helium (unnumbered generation-4 successor, including its gemini-4-helium alias). */
+export function isGeminiHeliumModel(model?: string): boolean {
+  if (!model) return false;
+  const clean = model
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//, "");
+  return clean === "gemini-helium" || clean === "gemini-4-helium";
+}
+
+/** Returns true for models supporting request-level `cacheControl` (Gemini Helium & Gemini 4 series). */
+export function supportsRequestCacheControl(model?: string): boolean {
+  if (!model) return false;
+  const clean = model
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//, "");
+  return isGeminiHeliumModel(clean) || clean.startsWith("gemini-4-");
+}
+
+/** Returns true for models supporting ThinkingLevel.XHIGH (Gemini Helium, Hydrogen, Neon). */
+export function supportsXhighThinking(model?: string): boolean {
+  if (!model) return false;
+  const clean = model
+    .trim()
+    .toLowerCase()
+    .replace(/^models\//, "");
+  return isGeminiHeliumModel(clean) || clean === "gemini-4-hydrogen" || clean === "gemini-4-neon";
+}
+
 /**
  * Sanitizes model generation configuration according to modern Gemini API guidelines:
  * - Strips deprecated sampling parameters (temperature, top_p, top_k, topP, topK)
  *   to avoid 400 INVALID_ARGUMENT errors as Google enforces model defaults across Gemini 3+ and upcoming models.
  * - Migrates deprecated thinking_budget / thinkingBudget to thinkingConfig.thinkingLevel or removes it.
  * - Normalizes thinkingLevel to strict uppercase ThinkingLevel enum members for generateContent.
- * - Enforces model-specific thinking level constraints (e.g. gemini-4-hydrogen and gemini-4-argon do not support minimal;
- *   ThinkingLevel.XHIGH is exclusive to gemini-4-hydrogen and gemini-4-neon).
+ * - Enforces model-specific thinking level constraints:
+ *   - Gemini Helium supports all 5 levels including MINIMAL and XHIGH.
+ *   - Gemini 4 models (hydrogen, neon, argon, carbon) do not support MINIMAL (promoted to LOW).
+ *   - ThinkingLevel.XHIGH is supported on gemini-helium, gemini-4-hydrogen, and gemini-4-neon (clamped to HIGH elsewhere).
+ * - Gates request-level cacheControl to Gemini Helium & Gemini 4 models so Gemini 3 / dedicated ASR fallbacks
+ *   never receive an unsupported parameter (HTTP 400 INVALID_ARGUMENT).
  */
 export function sanitizeGenerationConfig(config?: any, model?: string): any {
   if (!config || typeof config !== "object") return config;
@@ -1507,17 +1554,19 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
   delete sanitized.topK;
   delete sanitized.top_k;
 
-  const isGemini4Model = Boolean(model && model.startsWith("gemini-4-"));
+  const isHeliumModel = isGeminiHeliumModel(model);
+  const isGemini4Family = supportsRequestCacheControl(model);
+  const isLegacyGemini4Model = isGemini4Family && !isHeliumModel;
 
-  // Strip candidateCount / candidate_count on Gemini 4 models (unsupported parameter)
+  // Strip candidateCount / candidate_count on Gemini Helium & Gemini 4 models (unsupported parameter)
   // and strip candidateCount > 1 on Gemini 3.5 Flash-Lite / other modern models (HTTP 400).
   if (
     sanitized.candidate_count !== undefined &&
-    (isGemini4Model || sanitized.candidate_count > 1)
+    (isGemini4Family || sanitized.candidate_count > 1)
   ) {
     delete sanitized.candidate_count;
   }
-  if (sanitized.candidateCount !== undefined && (isGemini4Model || sanitized.candidateCount > 1)) {
+  if (sanitized.candidateCount !== undefined && (isGemini4Family || sanitized.candidateCount > 1)) {
     delete sanitized.candidateCount;
   }
 
@@ -1563,20 +1612,20 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
   }
 
   // Model-specific optimizations:
-  // 1. Gemini 4 models (gemini-4-hydrogen, gemini-4-neon, gemini-4-argon, gemini-4-carbon) do not support MINIMAL thinking level
-  if (isGemini4Model && sanitized.thinkingConfig?.thinkingLevel === ThinkingLevel.MINIMAL) {
+  // 1. Numbered Gemini 4 models (hydrogen, neon, argon, carbon) do not support MINIMAL thinking level.
+  //    Gemini Helium reintroduces MINIMAL for low-latency turns, so preserve it there.
+  if (isLegacyGemini4Model && sanitized.thinkingConfig?.thinkingLevel === ThinkingLevel.MINIMAL) {
     sanitized.thinkingConfig = {
       ...sanitized.thinkingConfig,
       thinkingLevel: ThinkingLevel.LOW,
     };
   }
 
-  // 2. ThinkingLevel.XHIGH (@google/genai v3.3.0+) is exclusively supported on gemini-4-hydrogen and gemini-4-neon.
-  // Clamp XHIGH down to HIGH on other models (gemini-4-argon, gemini-4-carbon, Gemini 3 series, etc.) to prevent HTTP 400 INVALID_ARGUMENT.
+  // 2. ThinkingLevel.XHIGH is supported on gemini-helium, gemini-4-hydrogen, and gemini-4-neon.
+  //    Clamp XHIGH down to HIGH on other models (gemini-4-carbon, gemini-4-argon, Gemini 3 series, etc.) to prevent HTTP 400 INVALID_ARGUMENT.
   if (
     model &&
-    model !== "gemini-4-hydrogen" &&
-    model !== "gemini-4-neon" &&
+    !supportsXhighThinking(model) &&
     sanitized.thinkingConfig?.thinkingLevel === ThinkingLevel.XHIGH
   ) {
     sanitized.thinkingConfig = {
@@ -1585,8 +1634,8 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
     };
   }
 
-  // 3. Request-level prefix cacheControl (@google/genai v3.x, Gemini 4 paid cache write opt-out):
-  // Migrate snake_case cache_control -> cacheControl and normalize mode string to uppercase enum.
+  // 3. Request-level prefix cacheControl (@google/genai v3.x, paid cache write opt-out):
+  //    Migrate snake_case cache_control -> cacheControl and normalize mode string to uppercase enum.
   if (sanitized.cache_control !== undefined) {
     if (sanitized.cacheControl === undefined) {
       sanitized.cacheControl = sanitized.cache_control;
@@ -1609,9 +1658,9 @@ export function sanitizeGenerationConfig(config?: any, model?: string): any {
       }
     }
   }
-  // Gate cacheControl exclusively to Gemini 4 models when model is known so Gemini 3 / dedicated ASR fallbacks
+  // Gate cacheControl exclusively to Gemini Helium & Gemini 4 models when model is known so Gemini 3 / dedicated ASR fallbacks
   // never receive an unsupported request parameter (HTTP 400 INVALID_ARGUMENT).
-  if (model && !isGemini4Model && sanitized.cacheControl !== undefined) {
+  if (model && !isGemini4Family && sanitized.cacheControl !== undefined) {
     delete sanitized.cacheControl;
   }
 
@@ -1719,13 +1768,13 @@ export async function generateContentWithFallback(params: {
               },
             ];
           } else {
-            // Non-transcribe models (gemini-4-hydrogen, gemini-3.8-flash, gemini-3.7-flash, gemini-3.6-flash, etc.):
+            // Non-transcribe models (gemini-helium, gemini-4-hydrogen, gemini-3.8-flash, gemini-3.7-flash, etc.):
             // 1. Strictly remove transcribe-only configurations (audioTranscriptionConfig, audioTimestamp)
             delete modelConfig.audioTranscriptionConfig;
             delete modelConfig.audioTimestamp;
             // 2. Inject comprehensive developer system instruction and opt out of paid cache writes
             //    for single-turn audio transcription (unique audio files are never reused within TTL;
-            //    sanitizeGenerationConfig automatically strips cacheControl on non-Gemini-4 fallbacks)
+            //    sanitizeGenerationConfig automatically strips cacheControl on non-Helium / non-Gemini-4 fallbacks)
             modelConfig = {
               systemInstruction: getSystemInstruction(params.promptStyle),
               cacheControl: GEMINI_CACHE_WRITES_OFF,
@@ -1842,7 +1891,7 @@ export async function generateContentWithFallback(params: {
           throw new Error(`Model ${model} returned empty or blank text response${reasonInfo}.`);
         }
 
-        // When transcribe model was used, run refinement pass with gemini-4-hydrogen to produce publication-grade markdown with real speaker names
+        // When transcribe model was used, run refinement pass with gemini-helium to produce publication-grade markdown with real speaker names
         let finalTranscript = extractedText;
         if (params.fileUri && params.promptStyle && isTranscribeModel) {
           try {

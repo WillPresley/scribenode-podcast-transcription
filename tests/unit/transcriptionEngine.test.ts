@@ -40,6 +40,9 @@ import {
   GEMINI_CACHE_WRITES_OFF,
   normalizeModelId,
   formatModelDisplayName,
+  isGeminiHeliumModel,
+  supportsRequestCacheControl,
+  supportsXhighThinking,
   ThinkingLevel,
   FinishReason,
   RequestCacheControlMode,
@@ -47,25 +50,27 @@ import {
 
 describe("Transcription Engine & AI Fallback Mechanics", () => {
   describe("Model Definitions & Duration Thresholds", () => {
-    it("defines primary transcription model as gemini-4-hydrogen with gemini-3.8-flash at #2", () => {
-      expect(PRIMARY_TRANSCRIPTION_MODEL).toBe("gemini-4-hydrogen");
-      expect(DEFAULT_TRANSCRIPTION_MODELS.length).toBe(9);
-      expect(DEFAULT_TRANSCRIPTION_MODELS[0]).toBe("gemini-4-hydrogen");
-      expect(DEFAULT_TRANSCRIPTION_MODELS[1]).toBe("gemini-3.8-flash");
-      expect(DEFAULT_TRANSCRIPTION_MODELS[2]).toBe("gemini-3.6-flash");
-      expect(DEFAULT_TRANSCRIPTION_MODELS[3]).toBe("gemini-flash-latest");
-      expect(DEFAULT_TRANSCRIPTION_MODELS[4]).toBe("gemini-flash-lite-latest");
+    it("defines primary transcription model as gemini-helium with gemini-4-hydrogen at #2 and 10-tier cascade", () => {
+      expect(PRIMARY_TRANSCRIPTION_MODEL).toBe("gemini-helium");
+      expect(DEFAULT_TRANSCRIPTION_MODELS.length).toBe(10);
+      expect(DEFAULT_TRANSCRIPTION_MODELS[0]).toBe("gemini-helium");
+      expect(DEFAULT_TRANSCRIPTION_MODELS[1]).toBe("gemini-4-hydrogen");
+      expect(DEFAULT_TRANSCRIPTION_MODELS[2]).toBe("gemini-3.8-flash");
+      expect(DEFAULT_TRANSCRIPTION_MODELS[3]).toBe("gemini-3.6-flash");
+      expect(DEFAULT_TRANSCRIPTION_MODELS[4]).toBe("gemini-flash-latest");
+      expect(DEFAULT_TRANSCRIPTION_MODELS[5]).toBe("gemini-flash-lite-latest");
       expect(DEFAULT_TRANSCRIPTION_MODELS).not.toContain("gemini-2.5-flash-lite");
       expect(DEFAULT_TRANSCRIPTION_MODELS).not.toContain("gemini-2.5-flash");
       expect(DEFAULT_TRANSCRIPTION_MODELS).toContain("gemini-flash-lite-latest");
       expect(DEFAULT_TRANSCRIPTION_MODELS).toContain("gemini-flash-latest");
     });
 
-    it("defines primary downstream analysis model as gemini-4-hydrogen", () => {
-      expect(PRIMARY_DOWNSTREAM_MODEL).toBe("gemini-4-hydrogen");
-      expect(DEFAULT_ANALYSIS_MODELS[0]).toBe("gemini-4-hydrogen");
-      expect(DEFAULT_ANALYSIS_MODELS[1]).toBe("gemini-3.8-flash");
-      expect(DEFAULT_ANALYSIS_MODELS[2]).toBe("gemini-3.6-flash");
+    it("defines primary downstream analysis model as gemini-helium", () => {
+      expect(PRIMARY_DOWNSTREAM_MODEL).toBe("gemini-helium");
+      expect(DEFAULT_ANALYSIS_MODELS[0]).toBe("gemini-helium");
+      expect(DEFAULT_ANALYSIS_MODELS[1]).toBe("gemini-4-hydrogen");
+      expect(DEFAULT_ANALYSIS_MODELS[2]).toBe("gemini-3.8-flash");
+      expect(DEFAULT_ANALYSIS_MODELS[3]).toBe("gemini-3.6-flash");
       expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-3.5-transcribe");
       expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-transcribe-1");
       expect(DEFAULT_ANALYSIS_MODELS).not.toContain("gemini-2.5-flash-lite");
@@ -73,16 +78,46 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(DEFAULT_TRANSCRIPTION_MODELS).not.toContain("gemini-transcribe-1");
     });
 
-    it("defines FRONTIER_MODELS, DEDICATED_SPEECH_MODELS, and includes them in ALLOWED_SELECTABLE_MODELS", () => {
-      expect(FRONTIER_MODELS).toContain("gemini-4-argon");
+    it("defines FRONTIER_MODELS (Carbon & Neon), DEDICATED_SPEECH_MODELS, and includes them in ALLOWED_SELECTABLE_MODELS", () => {
+      expect(FRONTIER_MODELS).toEqual(["gemini-4-carbon", "gemini-4-neon"]);
+      expect(FRONTIER_MODELS).not.toContain("gemini-4-argon");
       expect(DEDICATED_SPEECH_MODELS).toContain("gemini-transcribe-1");
-      expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-4-argon");
+      expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-4-carbon");
+      expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-4-neon");
       expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-transcribe-1");
+      expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-helium");
       expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-4-hydrogen");
       expect(ALLOWED_SELECTABLE_MODELS).toContain("gemini-3.8-flash");
+      expect(formatModelDisplayName("gemini-helium")).toBe("Gemini Helium");
+      expect(formatModelDisplayName("gemini-4-helium")).toBe("Gemini Helium");
       expect(formatModelDisplayName("gemini-4-hydrogen")).toBe("Gemini 4 Hydrogen");
+      expect(formatModelDisplayName("gemini-4-carbon")).toBe("Gemini 4 Carbon");
+      expect(formatModelDisplayName("gemini-4-neon")).toBe("Gemini 4 Neon");
       expect(formatModelDisplayName("gemini-4-argon")).toBe("Gemini 4 Argon");
       expect(formatModelDisplayName("gemini-transcribe-1")).toBe("Gemini Transcribe 1");
+    });
+
+    it("exposes accurate capability helpers for Gemini Helium and Gemini 4 families", () => {
+      expect(isGeminiHeliumModel("gemini-helium")).toBe(true);
+      expect(isGeminiHeliumModel("gemini-4-helium")).toBe(true);
+      expect(isGeminiHeliumModel("models/gemini-helium")).toBe(true);
+      expect(isGeminiHeliumModel("gemini-4-hydrogen")).toBe(false);
+
+      expect(supportsRequestCacheControl("gemini-helium")).toBe(true);
+      expect(supportsRequestCacheControl("gemini-4-helium")).toBe(true);
+      expect(supportsRequestCacheControl("gemini-4-hydrogen")).toBe(true);
+      expect(supportsRequestCacheControl("gemini-4-carbon")).toBe(true);
+      expect(supportsRequestCacheControl("gemini-4-neon")).toBe(true);
+      expect(supportsRequestCacheControl("gemini-3.8-flash")).toBe(false);
+      expect(supportsRequestCacheControl("gemini-transcribe-1")).toBe(false);
+
+      expect(supportsXhighThinking("gemini-helium")).toBe(true);
+      expect(supportsXhighThinking("gemini-4-helium")).toBe(true);
+      expect(supportsXhighThinking("gemini-4-hydrogen")).toBe(true);
+      expect(supportsXhighThinking("gemini-4-neon")).toBe(true);
+      expect(supportsXhighThinking("gemini-4-carbon")).toBe(false);
+      expect(supportsXhighThinking("gemini-4-argon")).toBe(false);
+      expect(supportsXhighThinking("gemini-3.8-flash")).toBe(false);
     });
 
     it("sets MAX_TRANSCRIBE_MODEL_DURATION_SECONDS to 8 hours (28800s) and diarization cap to 15 minutes (900s)", () => {
@@ -102,6 +137,11 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         {
           name: "models/gemini-4-hydrogen",
           displayName: "Gemini 4 Hydrogen",
+          supportedActions: ["generateContent"],
+        },
+        {
+          name: "models/gemini-helium",
+          displayName: "Gemini Helium",
           supportedActions: ["generateContent"],
         },
         {
@@ -128,15 +168,17 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       };
 
       const result = await queryAvailableGenAIModels(mockAiClient);
-      expect(result.models.length).toBe(4); // excludes embedContent
-      expect(result.models[0].name).toBe("gemini-4-hydrogen");
+      expect(result.models.length).toBe(5); // excludes embedContent
+      expect(result.models[0].name).toBe("gemini-helium");
       expect(result.models[0].isConfiguredInCascade).toBe(true);
-      expect(result.models[1].name).toBe("gemini-3.8-flash");
+      expect(result.models[1].name).toBe("gemini-4-hydrogen");
       expect(result.models[1].isConfiguredInCascade).toBe(true);
-      expect(result.models[2].name).toBe("gemini-3.6-flash");
+      expect(result.models[2].name).toBe("gemini-3.8-flash");
       expect(result.models[2].isConfiguredInCascade).toBe(true);
-      expect(result.models[3].name).toBe("gemini-custom-future");
-      expect(result.models[3].isConfiguredInCascade).toBe(false);
+      expect(result.models[3].name).toBe("gemini-3.6-flash");
+      expect(result.models[3].isConfiguredInCascade).toBe(true);
+      expect(result.models[4].name).toBe("gemini-custom-future");
+      expect(result.models[4].isConfiguredInCascade).toBe(false);
       expect(result.configuredCascade).toEqual(DEFAULT_TRANSCRIPTION_MODELS);
     });
 
@@ -154,7 +196,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       warnSpy.mockRestore();
 
       expect(result.models.length).toBe(ALLOWED_SELECTABLE_MODELS.length);
-      expect(result.models[0].name).toBe("gemini-4-hydrogen");
+      expect(result.models[0].name).toBe("gemini-helium");
       expect(result.models.some((m) => m.isFrontier)).toBe(true);
       expect(result.configuredCascade).toEqual(DEFAULT_TRANSCRIPTION_MODELS);
     });
@@ -188,35 +230,36 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
   });
 
   describe("getTranscriptionModelsForJob", () => {
-    it("returns gemini-4-hydrogen as primary across transcription workloads", () => {
+    it("returns gemini-helium as primary across transcription workloads with gemini-4-hydrogen at #2", () => {
       const models59m = getTranscriptionModelsForJob("59:00");
-      expect(models59m[0]).toBe("gemini-4-hydrogen");
-      expect(models59m[1]).toBe("gemini-3.8-flash");
-      expect(models59m[2]).toBe("gemini-3.6-flash");
-      expect(models59m[3]).toBe("gemini-flash-latest");
-      expect(models59m[4]).toBe("gemini-flash-lite-latest");
+      expect(models59m[0]).toBe("gemini-helium");
+      expect(models59m[1]).toBe("gemini-4-hydrogen");
+      expect(models59m[2]).toBe("gemini-3.8-flash");
+      expect(models59m[3]).toBe("gemini-3.6-flash");
+      expect(models59m[4]).toBe("gemini-flash-latest");
+      expect(models59m[5]).toBe("gemini-flash-lite-latest");
 
       const models30m = getTranscriptionModelsForJob("30:00");
-      expect(models30m[0]).toBe("gemini-4-hydrogen");
+      expect(models30m[0]).toBe("gemini-helium");
     });
 
-    it("returns gemini-4-hydrogen as primary when audio duration is unknown or undefined", () => {
+    it("returns gemini-helium as primary when audio duration is unknown or undefined", () => {
       const modelsUndefined = getTranscriptionModelsForJob(undefined);
-      expect(modelsUndefined[0]).toBe("gemini-4-hydrogen");
+      expect(modelsUndefined[0]).toBe("gemini-helium");
 
       const modelsPlaceholder = getTranscriptionModelsForJob("--:--");
-      expect(modelsPlaceholder[0]).toBe("gemini-4-hydrogen");
+      expect(modelsPlaceholder[0]).toBe("gemini-helium");
     });
 
     it("maintains robust cascade across all audio durations", () => {
       const models59m1s = getTranscriptionModelsForJob("59:01");
-      expect(models59m1s[0]).toBe("gemini-4-hydrogen");
+      expect(models59m1s[0]).toBe("gemini-helium");
 
       const models1h = getTranscriptionModelsForJob("01:00:00");
-      expect(models1h[0]).toBe("gemini-4-hydrogen");
+      expect(models1h[0]).toBe("gemini-helium");
 
       const modelsNumeric = getTranscriptionModelsForJob(3600);
-      expect(modelsNumeric[0]).toBe("gemini-4-hydrogen");
+      expect(modelsNumeric[0]).toBe("gemini-helium");
     });
   });
 
@@ -916,7 +959,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
 
       const result = await generateContentWithFallback({
         aiClient: mockAiClient,
-        modelsToTry: ["gemini-transcribe-1", "gemini-4-hydrogen"],
+        modelsToTry: ["gemini-transcribe-1", "gemini-helium"],
         fileUri: "https://generativelanguage.googleapis.com/v1beta/files/audio123",
         mimeType: "audio/mp3",
         promptStyle: "combined",
@@ -936,15 +979,15 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
         wordTimestamp: true,
         customVocabulary: ["ScribeNode", "Kubernetes"],
       });
-      // Refinement pass used gemini-4-hydrogen and opted out of paid cache writes
-      expect(mockGenerateContent.mock.calls[1][0].model).toBe("gemini-4-hydrogen");
+      // Refinement pass used gemini-helium and opted out of paid cache writes
+      expect(mockGenerateContent.mock.calls[1][0].model).toBe("gemini-helium");
       expect(mockGenerateContent.mock.calls[1][0].config?.cacheControl).toEqual({
         mode: RequestCacheControlMode.OFF,
       });
       expect(result.text).toContain("# Tech Deep Dive");
     });
 
-    it("opts out of paid Gemini 4 cache writes on single-turn audio transcription and strips cacheControl on Gemini 3 failover", async () => {
+    it("opts out of paid cache writes on single-turn Gemini Helium audio transcription and strips cacheControl on Gemini 3 failover", async () => {
       const mockGenerateContent = vi
         .fn()
         .mockRejectedValueOnce(new Error("503 Service Unavailable"))
@@ -959,7 +1002,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
 
       const result = await generateContentWithFallback({
         aiClient: mockAiClient,
-        modelsToTry: ["gemini-4-hydrogen", "gemini-3.8-flash"],
+        modelsToTry: ["gemini-helium", "gemini-3.8-flash"],
         fileUri: "https://generativelanguage.googleapis.com/v1beta/files/episode1",
         mimeType: "audio/mp3",
         promptStyle: "combined",
@@ -968,8 +1011,8 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       });
 
       expect(result.model).toBe("gemini-3.8-flash");
-      // Gemini 4 primary call explicitly disables paid cache writes
-      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      // Gemini Helium primary call explicitly disables paid cache writes
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-helium");
       expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toEqual(
         GEMINI_CACHE_WRITES_OFF
       );
@@ -1357,7 +1400,19 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(sanitizeGenerationConfig(null)).toBeNull();
     });
 
-    it("promotes minimal thinking level to ThinkingLevel.LOW across the Gemini 4 model family", () => {
+    it("promotes minimal thinking level to LOW on numbered Gemini 4 models while preserving MINIMAL on gemini-helium", () => {
+      const heliumResult = sanitizeGenerationConfig(
+        { thinkingConfig: { thinkingLevel: "minimal" } },
+        "gemini-helium"
+      );
+      expect(heliumResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
+
+      const heliumAliasResult = sanitizeGenerationConfig(
+        { thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL } },
+        "gemini-4-helium"
+      );
+      expect(heliumAliasResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
+
       const input = {
         thinkingConfig: { thinkingLevel: "minimal" },
         systemInstruction: "Argon prompt",
@@ -1406,15 +1461,25 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(resultFlash.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.MINIMAL });
     });
 
-    it("preserves XHIGH on gemini-4-hydrogen and gemini-4-neon and clamps XHIGH to HIGH on other models (@google/genai v3.9.0)", () => {
+    it("preserves XHIGH on gemini-helium, gemini-4-hydrogen, and gemini-4-neon and clamps XHIGH to HIGH on other models", () => {
       expect(ThinkingLevel.XHIGH).toBe("XHIGH");
       expect(FinishReason.MALFORMED_RESPONSE).toBe("MALFORMED_RESPONSE");
       expect(FinishReason.MISSING_THOUGHT_SIGNATURE).toBe("MISSING_THOUGHT_SIGNATURE");
       expect(FinishReason.CONTINUATION).toBe("CONTINUATION");
+      expect(formatModelDisplayName("gemini-helium")).toBe("Gemini Helium");
       expect(formatModelDisplayName("gemini-4-neon")).toBe("Gemini 4 Neon");
       expect(formatModelDisplayName("gemini-4-carbon")).toBe("Gemini 4 Carbon");
 
       const callerThinking = { thinkingLevel: ThinkingLevel.XHIGH };
+      const heliumResult = sanitizeGenerationConfig(
+        {
+          thinkingConfig: callerThinking,
+          systemInstruction: "Helium deep audio reasoning",
+        },
+        "gemini-helium"
+      );
+      expect(heliumResult.thinkingConfig).toEqual({ thinkingLevel: ThinkingLevel.XHIGH });
+
       const hydrogenResult = sanitizeGenerationConfig(
         {
           thinkingConfig: callerThinking,
@@ -1462,7 +1527,7 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(callerThinking.thinkingLevel).toBe("XHIGH");
     });
 
-    it("strips candidateCount on Gemini 4 models and candidateCount > 1 on Gemini 3.5 Flash-Lite", () => {
+    it("strips candidateCount on Gemini Helium / Gemini 4 models and candidateCount > 1 on Gemini 3.5 Flash-Lite", () => {
       const input = {
         candidateCount: 2,
         candidate_count: 3,
@@ -1472,6 +1537,18 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(result.candidateCount).toBeUndefined();
       expect(result.candidate_count).toBeUndefined();
       expect(result.systemInstruction).toBe("Clean formatting");
+
+      const heliumResult = sanitizeGenerationConfig(
+        {
+          candidateCount: 1,
+          candidate_count: 1,
+          systemInstruction: "Helium formatting",
+        },
+        "gemini-helium"
+      );
+      expect(heliumResult.candidateCount).toBeUndefined();
+      expect(heliumResult.candidate_count).toBeUndefined();
+      expect(heliumResult.systemInstruction).toBe("Helium formatting");
 
       const g4Result = sanitizeGenerationConfig(
         {
@@ -1486,8 +1563,15 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(g4Result.systemInstruction).toBe("Gemini 4 formatting");
     });
 
-    it("gates cacheControl strictly to Gemini 4 models and normalizes snake_case / lowercase modes", () => {
-      // Preserves & normalizes cacheControl on Gemini 4 models
+    it("gates cacheControl strictly to Gemini Helium & Gemini 4 models and normalizes snake_case / lowercase modes", () => {
+      // Preserves & normalizes cacheControl on Gemini Helium and Gemini 4 models
+      const helium = sanitizeGenerationConfig(
+        { cache_control: { mode: "off" }, systemInstruction: "Podcast" },
+        "gemini-helium"
+      );
+      expect(helium.cache_control).toBeUndefined();
+      expect(helium.cacheControl).toEqual({ mode: RequestCacheControlMode.OFF });
+
       const g4Hydrogen = sanitizeGenerationConfig(
         { cache_control: { mode: "off" }, systemInstruction: "Podcast" },
         "gemini-4-hydrogen"
@@ -1495,11 +1579,11 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(g4Hydrogen.cache_control).toBeUndefined();
       expect(g4Hydrogen.cacheControl).toEqual({ mode: RequestCacheControlMode.OFF });
 
-      const g4Argon = sanitizeGenerationConfig(
+      const g4Carbon = sanitizeGenerationConfig(
         { cacheControl: GEMINI_CACHE_WRITES_OFF },
-        "gemini-4-argon"
+        "gemini-4-carbon"
       );
-      expect(g4Argon.cacheControl).toEqual({ mode: RequestCacheControlMode.OFF });
+      expect(g4Carbon.cacheControl).toEqual({ mode: RequestCacheControlMode.OFF });
 
       // Strips cacheControl on Gemini 3, dynamic aliases, and dedicated ASR models
       const g3Flash = sanitizeGenerationConfig(
@@ -1535,18 +1619,27 @@ describe("Transcription Engine & AI Fallback Mechanics", () => {
       expect(normalizeModelId("GEMINI-3.5-TRANSCRIBE")).toBe("gemini-transcribe-1");
     });
 
+    it("migrates gemini-4-helium alias to gemini-helium and deprecated gemini-4-argon to gemini-4-carbon", () => {
+      expect(normalizeModelId("gemini-4-helium")).toBe("gemini-helium");
+      expect(normalizeModelId("models/gemini-4-helium")).toBe("gemini-helium");
+      expect(normalizeModelId("gemini-4-argon")).toBe("gemini-4-carbon");
+      expect(normalizeModelId("models/gemini-4-argon")).toBe("gemini-4-carbon");
+    });
+
     it("preserves valid active model IDs unchanged", () => {
+      expect(normalizeModelId("gemini-helium")).toBe("gemini-helium");
       expect(normalizeModelId("gemini-4-hydrogen")).toBe("gemini-4-hydrogen");
+      expect(normalizeModelId("gemini-4-carbon")).toBe("gemini-4-carbon");
+      expect(normalizeModelId("gemini-4-neon")).toBe("gemini-4-neon");
       expect(normalizeModelId("gemini-3.8-flash")).toBe("gemini-3.8-flash");
       expect(normalizeModelId("gemini-3.6-flash")).toBe("gemini-3.6-flash");
       expect(normalizeModelId("gemini-3.5-flash-lite")).toBe("gemini-3.5-flash-lite");
-      expect(normalizeModelId("gemini-4-argon")).toBe("gemini-4-argon");
       expect(normalizeModelId("gemini-transcribe-1")).toBe("gemini-transcribe-1");
     });
 
     it("defaults to primary model for undefined or null inputs", () => {
-      expect(normalizeModelId(undefined)).toBe("gemini-4-hydrogen");
-      expect(normalizeModelId("")).toBe("gemini-4-hydrogen");
+      expect(normalizeModelId(undefined)).toBe("gemini-helium");
+      expect(normalizeModelId("")).toBe("gemini-helium");
     });
   });
 });

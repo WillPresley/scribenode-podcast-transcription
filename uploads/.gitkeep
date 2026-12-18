@@ -1,1 +1,1 @@
-# Keep the persistent uploads directory tracked in git while ignoring runtime audio files and jobs.json.
+# Tracked placeholder so Git preserves the runtime uploads/ directory (contents are ignored by .gitignore).

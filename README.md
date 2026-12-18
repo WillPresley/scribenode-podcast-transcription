@@ -1,11 +1,11 @@
 # <img src="public/logos/scribenode-logo-color.svg" alt="ScribeNode Logo" width="38" height="38" valign="middle" /> ScribeNode — AI Speech & Transcript Engine
 
-[![Version](https://img.shields.io/badge/version-1.8.1-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.9.0-blue.svg)](CHANGELOG.md)
 [![Node](https://img.shields.io/badge/node-v24_LTS_%7C_v26-brightgreen.svg)](package.json)
-[![Docker](https://img.shields.io/badge/docker-v1.8.1-blue.svg)](Dockerfile)
+[![Docker](https://img.shields.io/badge/docker-v1.9.0-blue.svg)](Dockerfile)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
-**ScribeNode** is a full-stack, high-throughput AI audio transcription and speech intelligence web application. Powered by Google's specialized Gemini 4 & Gemini 3 Flash AI model suite (`gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash`), ScribeNode transforms raw podcast recordings, meeting audio, interviews, and voice notes into polished clean-verbatim transcripts, structured chapters, executive summaries, and actionable key takeaways.
+**ScribeNode** is a full-stack, high-throughput AI audio transcription and speech intelligence web application. Powered by Google's specialized Gemini Helium, Gemini 4 & Gemini 3 Flash AI model suite (`gemini-helium`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash`), ScribeNode transforms raw podcast recordings, meeting audio, interviews, and voice notes into polished clean-verbatim transcripts, structured chapters, executive summaries, and actionable key takeaways.
 
 > **Note on Development**: This project was built using AI-assisted pair programming ("vibecoded") and then manually audited, refined, and tested for code quality, type safety, and container security.
 
@@ -32,13 +32,13 @@
 - 📻 **Podcast RSS Feed & Remote URL Ingestion**: Directly transcribe episodes from public podcast RSS feeds or direct audio URLs with live feed inspection and episode selection.
 - 📖 **Custom Vocabulary & Technical Glossary**: Inject domain-specific terminology, brand names, acronyms, and proper nouns into transcription prompts to maximize recognition accuracy.
 - ✏️ **Inline Quick Edit & Global Speaker Renaming**: In-place transcript editing via markdown editor and one-click global speaker alias replacement across entire transcripts.
-- 🎙️ **High-Fidelity Audio Transcription**: Multimodal transcription with `gemini-4-hydrogen` featuring a unified 1M-token context window, conversational reasoning, speaker diarization, and clean-verbatim parsing.
-- 🔄 **Intelligent Multi-Tier Failover Cascade**: Seamless automatic failover across `gemini-4-hydrogen` ➡️ `gemini-3.8-flash` ➡️ `gemini-3.6-flash` ➡️ `gemini-flash-latest` ➡️ `gemini-flash-lite-latest` ➡️ `gemini-3.1-flash-lite` ➡️ `gemini-3.7-flash` ➡️ `gemini-3.5-flash` ➡️ `gemini-3.5-flash-lite`.
+- 🎙️ **High-Fidelity Audio Transcription**: Multimodal transcription with `gemini-helium` featuring a unified 1M-token context window, conversational reasoning, speaker diarization, and clean-verbatim parsing.
+- 🔄 **Intelligent Multi-Tier Failover Cascade**: Seamless automatic failover across `gemini-helium` ➡️ `gemini-4-hydrogen` ➡️ `gemini-3.8-flash` ➡️ `gemini-3.6-flash` ➡️ `gemini-flash-latest` ➡️ `gemini-flash-lite-latest` ➡️ `gemini-3.1-flash-lite` ➡️ `gemini-3.7-flash` ➡️ `gemini-3.5-flash` ➡️ `gemini-3.5-flash-lite`.
 - 🩺 **Per-Model Diagnostics & Error Translation**: Live Model Orchestration inspector translating raw 503/429/400/403 errors into human-friendly explanations with one-click recovery.
 - 📱 **Adaptive Mobile Workspace**: Full responsive mobile navigation drawer, segmented workspace tabs, and touch-friendly controls with zero desktop layout regression.
 - ⚡ **Clean Verbatim Transcription**: Specialized prompting removes speech disfluencies, filler words (*uh*, *um*, *like*), stutters, and false starts while preserving technical domain terms.
 - 👥 **Speaker Diarization & Name Detection**: Contextually identifies speaker names and formats dialogue seamlessly with bold speaker labels and timestamps.
-- 📌 **Automated Chaptering & Intelligence**: Generates timestamped chapters, high-level summaries, key bulleted takeaways, and actionable next steps powered by `gemini-4-hydrogen`.
+- 📌 **Automated Chaptering & Intelligence**: Generates timestamped chapters, high-level summaries, key bulleted takeaways, and actionable next steps powered by `gemini-helium`.
 - 🔍 **Interactive Live Viewer & Audio Sync**: Live transcript filtering, full-text search, jump-to-timestamp playback, and text-selection inspection.
 - 📥 **Export & Sharing Options**: Download transcripts and intelligence assets in Markdown (`.md`) or Plain Text (`.txt`), with instant copy-to-clipboard support.
 - 🛡️ **Enterprise SSRF Protection & Zero-ReDoS Parsers**: Hardened remote RSS/media ingestion featuring pre-flight DNS record inspection (RFC 1918, RFC 3927, loopback, and cloud metadata 169.254.169.254 blocking), strict manual redirect verification, POSIX traversal sanitization, and linear $O(n)$ ReDoS-immune validation.
@@ -84,8 +84,8 @@
 | **Frontend** | React 19, Vite 8, Tailwind CSS v4, Lucide React Icons, Motion v12 |
 | **PWA & Offline** | Vite Plugin PWA, Workbox Service Worker, Standalone Web App Manifest |
 | **Backend** | Node.js (v24 LTS & v26), Express 5, Multer File Upload |
-| **AI Audio Engine** | Google Gen AI SDK (`@google/genai`), Gemini 4 Hydrogen (`gemini-4-hydrogen`), Gemini 3.8 Flash |
-| **AI Reasoning & Analysis** | Google Gemini 4 Hydrogen (`gemini-4-hydrogen`), Gemini 3.8 Flash, Gemini 3.6 Flash / Flash Lite |
+| **AI Audio Engine** | Google Gen AI SDK (`@google/genai`), Gemini Helium (`gemini-helium`), Gemini 4 Hydrogen, Gemini 3.8 Flash |
+| **AI Reasoning & Analysis** | Google Gemini Helium (`gemini-helium`), Gemini 4 Hydrogen (`gemini-4-hydrogen`), Gemini 3.8 Flash, Gemini 3.6 Flash / Flash Lite |
 | **Bundler & Build** | ESBuild (Node CJS bundling), Vite 8 |
 | **Container & CI/CD** | Docker (`node:26-alpine`), Docker Compose, GitHub Actions (Node 24 / 26), GHCR |
 
@@ -98,14 +98,14 @@
 </p>
 
 1. **Upload & Ingestion**: Audio files are uploaded to the Express backend via streaming multipart forms with configurable payload limits (`MAX_UPLOAD_SIZE_MB`).
-2. **Multimodal Audio Comprehension**: The engine routes directly to **`gemini-4-hydrogen`**, combining acoustic processing with contextual reasoning across its unified 1M context window to recognize domain vocabulary, infer human speaker names, and generate structured clean-verbatim transcripts in a single pass.
+2. **Multimodal Audio Comprehension**: The engine routes directly to **`gemini-helium`**, combining acoustic processing with contextual reasoning across its unified 1M context window to recognize domain vocabulary, infer human speaker names, and generate structured clean-verbatim transcripts in a single pass.
 3. **Resilient Multi-Tier Fallback Cascade**: If the primary model encounters temporary capacity constraints (503), quota limits (429), or parameter incompatibilities, the engine automatically fails over through:
-   `gemini-4-hydrogen` ➡️ `gemini-3.8-flash` ➡️ `gemini-3.6-flash` ➡️ `gemini-flash-latest` ➡️ `gemini-flash-lite-latest` ➡️ `gemini-3.1-flash-lite` ➡️ `gemini-3.7-flash` ➡️ `gemini-3.5-flash` ➡️ `gemini-3.5-flash-lite`
-   *(Note: Following Google AI Studio's deprecation of `gemini-2.5-flash`, ScribeNode routes modern lightweight tasks to `gemini-3.5-flash-lite` and automatically normalizes any legacy model identifiers).*
-4. **Interactive Model Selection, Model-Aware Accents & Instant Reset**: Users can specifically choose any model from the dropdown to prioritize it first—including opt-in frontier reasoning (`gemini-4-argon`, paid tier) or Google's dedicated ASR model (`gemini-transcribe-1`, supporting up to 8h audio, word-level timestamps, noisy/accented speech, and 1,000-term glossary biasing, with an in-app trade-off notice for its <15m native diarization cap and 2nd-pass LLM formatting)—automatically re-ordering the fallback cascade with instant one-click reset to the standard `gemini-4-hydrogen` hierarchy. Workflow controls, live progress indicators, and per-transcript review views dynamically shift to **Purple** for Frontier (`gemini-4-argon`) and **Orange** for Dedicated ASR (`gemini-transcribe-1`) across both Light and Dark themes while keeping ScribeNode's core app branding blue.
+   `gemini-helium` ➡️ `gemini-4-hydrogen` ➡️ `gemini-3.8-flash` ➡️ `gemini-3.6-flash` ➡️ `gemini-flash-latest` ➡️ `gemini-flash-lite-latest` ➡️ `gemini-3.1-flash-lite` ➡️ `gemini-3.7-flash` ➡️ `gemini-3.5-flash` ➡️ `gemini-3.5-flash-lite`
+   *(Note: ScribeNode automatically normalizes `gemini-4-helium` ➡️ `gemini-helium`, deprecated `gemini-4-argon` ➡️ `gemini-4-carbon`, and legacy `gemini-2.5-flash` / `gemini-2.5-flash-lite` ➡️ `gemini-3.5-flash-lite`).*
+4. **Interactive Model Selection, Model-Aware Accents & Instant Reset**: Users can specifically choose any model from the dropdown to prioritize it first—including opt-in frontier reasoning (`gemini-4-carbon` and `gemini-4-neon`, paid tier) or Google's dedicated ASR model (`gemini-transcribe-1`, supporting up to 8h audio, word-level timestamps, noisy/accented speech, and 1,000-term glossary biasing, with an in-app trade-off notice for its <15m native diarization cap and 2nd-pass LLM formatting)—automatically re-ordering the fallback cascade with instant one-click reset to the standard `gemini-helium` hierarchy. Workflow controls, live progress indicators, and per-transcript review views dynamically shift to **Purple** for Frontier Carbon (`gemini-4-carbon`), **Cyan** for Frontier Neon (`gemini-4-neon`), and **Orange** for Dedicated ASR (`gemini-transcribe-1`) across both Light and Dark themes while keeping ScribeNode's core app branding blue.
 5. **Console & Container Startup Visibility**: ScribeNode displays the active primary model, port binding, and the complete fallback chain in the pretty console and Docker startup banner upon boot.
 6. **Developer System Instructions**: Full system instructions (`BASE_TRANSCRIPTION_STANDARDS` / `getSystemInstruction()`) guide model outputs to strict, publication-ready Markdown.
-7. **Auto-Generated Downstream Intelligence & Smart Gemini 4 Prompt Caching**: Pre-transcription toggles (also configurable via `AUTO_GENERATE_ASSETS`, defaulting to `summary,key_takeaways`) automatically generate selected assets sequentially (**"prime-then-run"**) immediately after transcription finishes—with transcript-first visibility and non-fatal asset error isolation. The quick **`All (4)`** preset (and `AUTO_GENERATE_ASSETS="all"`) selects only the 4 standard `gemini-4-hydrogen` assets, keeping paid Frontier (`deep_synthesis` / `gemini-4-argon`, color-coded purple across light & dark themes) strictly explicit opt-in. Single-turn requests (audio transcription, ASR formatting, and `deep_synthesis`) automatically disable paid Gemini 4 cache writes (`cacheControl: { mode: "OFF" }`) to stay at the 1.0x base input rate, while the 4 shared `gemini-4-hydrogen` analysis tabs retain automatic 5-minute prefix caching by default (saving 35%–65% across 2–4 tabs, configurable via `GEMINI_ANALYSIS_CACHE_WRITES`).
+7. **Auto-Generated Downstream Intelligence & Smart Prompt Caching**: Pre-transcription toggles (also configurable via `AUTO_GENERATE_ASSETS`, defaulting to `summary,key_takeaways`) automatically generate selected assets sequentially (**"prime-then-run"**) immediately after transcription finishes—with transcript-first visibility and non-fatal asset error isolation. The quick **`All (4)`** preset (and `AUTO_GENERATE_ASSETS="all"`) selects only the 4 standard `gemini-helium` assets, keeping paid Frontier (`deep_synthesis` / `gemini-4-carbon` & `gemini-4-neon`, color-coded purple across light & dark themes) strictly explicit opt-in. Single-turn requests (audio transcription, ASR formatting, and `deep_synthesis`) automatically disable paid cache writes (`cacheControl: { mode: "OFF" }`) to stay at the 1.0x base input rate, while the 4 shared `gemini-helium` analysis tabs retain automatic 5-minute prefix caching by default (saving 35%–65% across 2–4 tabs, configurable via `GEMINI_ANALYSIS_CACHE_WRITES`).
 8. **Live Orchestration & Friendly Diagnostics**: The UI tracks individual model health in real time, translating raw API errors into clear diagnostic messages (*"Model demand too high, try again later"*, *"Rate limit reached"*, *"Configuration parameters adapted"*) with instant one-click recovery.
 9. **State Persistence**: Processing jobs, transcripts, chapters, and audio files are persisted to `/app/uploads/jobs.json` within the mounted volume (`scribenode_uploads`), preserving all transcript data across container restarts and rebuilds.
 
@@ -117,7 +117,7 @@ To run ScribeNode, configuration values can be provided via a `.env` file or dir
 
 ### 🔑 Google Gemini API Key & Cloud Setup Guide
 
-ScribeNode connects to Google's specialized Gemini 4 & Gemini 3 Flash AI model suite (`gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, etc.) using the official `@google/genai` SDK. For ScribeNode to function properly, your Google Cloud project MUST have the **Generative Language API** (`generativelanguage.googleapis.com`) enabled.
+ScribeNode connects to Google's specialized Gemini Helium, Gemini 4 & Gemini 3 Flash AI model suite (`gemini-helium`, `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash`, etc.) using the official `@google/genai` SDK. For ScribeNode to function properly, your Google Cloud project MUST have the **Generative Language API** (`generativelanguage.googleapis.com`) enabled.
 
 #### Option A: Google AI Studio (Fastest & Recommended)
 1. Navigate to the [Google AI Studio API Key Portal](https://aistudio.google.com/app/apikey).
@@ -191,18 +191,18 @@ MAX_UPLOAD_SIZE_MB=100
 ALLOWED_REMOTE_DOMAINS=""
 
 # 🤖 OPTIONAL: Custom Gemini API User-Agent Telemetry Header
-# Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.8.1").
+# Defaults to "aistudio-build". You can optionally customize this header for private homelab or self-hosted tracking (e.g., "scribenode/1.9.0").
 GEMINI_USER_AGENT="aistudio-build"
 
-# 💾 OPTIONAL: Gemini 4 Prompt Caching for Multi-Tab Analysis
+# 💾 OPTIONAL: Gemini Helium / Gemini 4 Prompt Caching for Multi-Tab Analysis
 # Defaults to "true". Audio transcription, ASR refinement, and Deep Synthesis ALWAYS disable paid cache writes (1.0x rate).
-# Set to "false" to disable Gemini 4 cache writes on the 4 shared analysis tabs as well (if you only run 1 tab per episode).
+# Set to "false" to disable cache writes on the 4 shared analysis tabs as well (if you only run 1 tab per episode).
 GEMINI_ANALYSIS_CACHE_WRITES="true"
 
 # ✨ OPTIONAL: Auto-Generated Post-Transcription Insights
 # Comma-separated assets to auto-generate sequentially after transcription / re-run (summary, key_takeaways, chapters, social_media, deep_synthesis, "all" for the 4 standard assets, or "none").
-# Note: "all" excludes paid Frontier deep_synthesis (Gemini 4 Argon); use "all,deep_synthesis" to opt into all 5 explicitly.
-# Defaults to "summary,key_takeaways" (warmed sequentially for 95% Gemini 4 cache-read hits on follow-up tabs).
+# Note: "all" excludes paid Frontier deep_synthesis (Gemini 4 Carbon / Neon); use "all,deep_synthesis" to opt into all 5 explicitly.
+# Defaults to "summary,key_takeaways" (warmed sequentially for 95% cache-read hits on follow-up tabs).
 AUTO_GENERATE_ASSETS="summary,key_takeaways"
 ```
 
@@ -415,7 +415,7 @@ npm run test:coverage
   - **Transcript Engine**: Speaker inference, title normalization, header stripping, speaker bolding, Markdown clean-verbatim rules, SRT subtitle formatting, WebVTT generation, and chapter breakdown.
   - **Audio Math & Optimization**: Duration formatting, timestamp conversion, sample rate & PCM bit depth calculations.
   - **Security & Config Guard**: Environment variable parsing, quote stripping, boolean flags normalization, HTTP Basic Auth credential validator.
-  - **AI Model Cascade & Fallback Engine**: Model registry verification (`gemini-4-hydrogen` primary multimodal engine), dynamic system instruction injection, exponential backoff retry/fallback mechanics across the 9-tier cascade (`gemini-4-hydrogen` ➡️ `gemini-3.8-flash` ➡️ `3.6-flash` ➡️ `gemini-flash-latest` ➡️ `...`), per-model failover tracking, and friendly error categorization.
+  - **AI Model Cascade & Fallback Engine**: Model registry verification (`gemini-helium` primary multimodal engine), dynamic system instruction injection, exponential backoff retry/fallback mechanics across the 10-tier cascade (`gemini-helium` ➡️ `gemini-4-hydrogen` ➡️ `gemini-3.8-flash` ➡️ `3.6-flash` ➡️ `gemini-flash-latest` ➡️ `...`), per-model failover tracking, and friendly error categorization.
   - **Storage & Disk Persistence**: JSON database persistence, preseeded sample items lifecycle, garbage collection for orphaned uploads and temporary files.
 - **Integration Tests (`tests/integration/`)**:
   - **API Endpoints**: Health probes (`/api/health`, `/healthz`), configuration (`/api/config`), Jobs CRUD, archive toggle (`/api/jobs/:id/archive`), sample job retranscription, analysis generation (`/api/jobs/:id/analyze`), and Basic Auth enforcement.
@@ -444,7 +444,7 @@ The repository includes a GitHub Actions workflow (`.github/workflows/deploy.yml
 - Builds the client bundle and bundles the server entry point via `esbuild`.
 - Publishes the Docker container image to **GitHub Container Registry (GHCR)** on every push to `main` with `:latest`, SemVer tags (`:vX.Y.Z`, `:X.Y`, `:X`), `:<sha>`, and OpenContainer (OCI) metadata annotations.
 - **Automated GitHub Releases (`publish-release`)**: Whenever `package.json` advances to an untagged SemVer version on `main`, automatically publishes a GitHub Release via the native `gh` CLI using `scripts/release-notes.mjs`:
-  - Applies the **Sequential Chelsea FC Legend Codename** per `X.Y` release series (`1.0.x` = *Zola*, `1.1.x` = *di Matteo*, `1.2.x` = *Wise*, `1.3.x` = *Poyet*, `1.4.x` = *Terry*, `1.5.x` = *Lampard*, `1.6.x` = *Drogba*, `1.7.x` = *Cech*, `1.8.x` = *Cole*, followed by *Essien*, *Makelele*, *Hazard*, *Azpi*, *Kante* as future `1.9.x`, `1.10.x`, or `2.0.x` releases land).
+  - Applies the **Sequential Chelsea FC Legend Codename** per `X.Y` release series (`1.0.x` = *Zola*, `1.1.x` = *di Matteo*, `1.2.x` = *Wise*, `1.3.x` = *Poyet*, `1.4.x` = *Terry*, `1.5.x` = *Lampard*, `1.6.x` = *Drogba*, `1.7.x` = *Cech*, `1.8.x` = *Cole*, `1.9.x` = *Essien*, followed by *Makelele*, *Hazard*, *Azpi*, *Kante* as future `1.10.x` or `2.0.x` releases land).
   - Combines the curated `CHANGELOG.md` entry, GHCR pull commands, GitHub auto-generated PR highlights, a collapsible linked commit log since the prior tag, and the `Full Changelog` compare URL.
   - Attaches homelab starter assets (`docker-compose.yml`, `.env.example`, and `SHA256SUMS.txt`) alongside GitHub's automatic source archives.
 - **Chained Screenshot Refresh (`update-screenshots`)**: Automatically chains into `.github/workflows/update-screenshots.yml` via `workflow_call` immediately after any newly published non-draft release, refreshing all 12 Desktop/Tablet/Mobile × Light/Dark PNGs in `docs/images/screenshots/` and committing with `[skip ci]`.
@@ -478,7 +478,7 @@ Because Gitea's native pull mirror syncs Git branches and tags but does not mirr
 
 ## Changelog & Release History
 
-See [`CHANGELOG.md`](CHANGELOG.md) for the complete version history from `v1.0.0` through `v1.8.1`.
+See [`CHANGELOG.md`](CHANGELOG.md) for the complete version history from `v1.0.0` through `v1.9.0`.
 
 ---
 

@@ -98,6 +98,7 @@ import {
   FRONTIER_THEME_TOKENS,
   HEADER_CONTROL_TOKENS,
   MODEL_ACCENT_THEMES,
+  NEON_THEME_TOKENS,
   resolveModelAccent,
 } from "./utils/uiTokens";
 
@@ -132,6 +133,7 @@ const ScribeNodeLogo = ({
 );
 
 const DEFAULT_FLAGSHIP_MODELS: string[] = [
+  "gemini-helium",
   "gemini-4-hydrogen",
   "gemini-3.8-flash",
   "gemini-3.6-flash",
@@ -143,7 +145,7 @@ const DEFAULT_FLAGSHIP_MODELS: string[] = [
   "gemini-3.5-flash-lite",
 ];
 
-const FRONTIER_MODELS: string[] = ["gemini-4-argon"];
+const FRONTIER_MODELS: string[] = ["gemini-4-carbon", "gemini-4-neon"];
 
 const DEDICATED_SPEECH_MODELS: string[] = ["gemini-transcribe-1"];
 
@@ -545,9 +547,10 @@ export default function App() {
 
   // Model Orchestration & Failover status
   const [modelStatus, setModelStatus] = useState<ModelStatusInfo>({
-    primaryModel: "gemini-4-hydrogen",
-    activeModel: "gemini-4-hydrogen",
+    primaryModel: "gemini-helium",
+    activeModel: "gemini-helium",
     fallbackModels: [
+      "gemini-helium",
       "gemini-4-hydrogen",
       "gemini-3.8-flash",
       "gemini-3.6-flash",
@@ -627,7 +630,7 @@ export default function App() {
         ? isDedicatedSpeech
           ? `Dedicated ASR active (${formatModelDisplayName(modelId)}): up to 8h audio, word timestamps, noisy/accented speech & 1,000-term glossary biasing. Trade-offs: native speaker diarization is capped at <15 min clips, SMART mode cannot combine with timestamps/diarization, and ScribeNode runs a 2nd LLM pass for Markdown/host formatting (added latency & output tokens).`
           : isFrontier
-            ? `Frontier model prioritized (${formatModelDisplayName(modelId)}). High-reasoning deep analysis enabled; automatic fallback to Gemini 4 Hydrogen cascade if unavailable.`
+            ? `Frontier model prioritized (${formatModelDisplayName(modelId)}). High-reasoning deep analysis enabled; automatic fallback to Gemini Helium cascade if unavailable.`
             : `Custom selection: ${formatModelDisplayName(modelId)} prioritized first with automatic fallback cascade.`
         : undefined,
     }));
@@ -937,7 +940,7 @@ export default function App() {
         status: "uploading",
         progress: 10,
         createdAt: Date.now(),
-        modelUsed: modelStatus.activeModel || "gemini-4-hydrogen",
+        modelUsed: modelStatus.activeModel || "gemini-helium",
         duration: durationStr,
         glossary: glossary.trim() || undefined,
       });
@@ -990,7 +993,7 @@ export default function App() {
         status: "uploading",
         progress: 10,
         createdAt: Date.now(),
-        modelUsed: modelStatus.activeModel || "gemini-4-hydrogen",
+        modelUsed: modelStatus.activeModel || "gemini-helium",
         duration: episode.duration,
         sourceType: "rss",
         sourceUrl: episode.audioUrl,
@@ -1053,7 +1056,7 @@ export default function App() {
         status: "uploading",
         progress: 10,
         createdAt: Date.now(),
-        modelUsed: modelStatus.activeModel || "gemini-4-hydrogen",
+        modelUsed: modelStatus.activeModel || "gemini-helium",
         duration: "--:--",
         sourceType: "url",
         sourceUrl: directAudioUrl.trim(),
@@ -1452,6 +1455,12 @@ export default function App() {
   const jobModelTier = resolveModelAccent(job?.modelUsed || modelStatus.activeModel);
   const jobAccent = MODEL_ACCENT_THEMES[jobModelTier];
 
+  // Deep Synthesis tab accent (Cyan for Gemini 4 Neon, Purple for Carbon / default)
+  const deepSynthesisModelTier = resolveModelAccent(job?.deep_synthesis_model || "gemini-4-carbon");
+  const deepSynthesisTheme =
+    deepSynthesisModelTier === "neon" ? NEON_THEME_TOKENS : FRONTIER_THEME_TOKENS;
+  const deepSynthesisBadgeLabel = deepSynthesisModelTier === "neon" ? "Neon" : "Carbon";
+
   // Search & Audio Synced highlighter component
   const HighlightedParagraph = ({
     text,
@@ -1802,7 +1811,7 @@ export default function App() {
                   className="flex cursor-pointer items-center gap-2 font-medium text-slate-400 transition-colors hover:text-blue-300 hover:text-slate-200"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-amber-400" />
-                  <span>v1.8.1 Release Notes</span>
+                  <span>v1.9.0 Release Notes</span>
                 </button>
                 {isInstallable && (
                   <button
@@ -1924,13 +1933,13 @@ export default function App() {
       {/* Main Content Area */}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top Header */}
-        <header className="relative z-20 flex h-16 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-2.5 transition-colors select-none sm:px-6 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3.5">
+        <header className="relative z-20 flex h-16 shrink-0 items-center justify-between gap-2 border-b border-slate-200 bg-white px-2.5 transition-colors select-none sm:gap-4 sm:px-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-3.5">
             {/* Mobile Navigation Drawer Hamburger Button */}
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className={`lg:hidden ${HEADER_CONTROL_TOKENS.iconButtonSize} ${HEADER_CONTROL_TOKENS.radius} -ml-0.5 flex cursor-pointer items-center justify-center text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white`}
+              className={`lg:hidden ${HEADER_CONTROL_TOKENS.iconButtonSize} ${HEADER_CONTROL_TOKENS.radius} -ml-0.5 flex shrink-0 cursor-pointer items-center justify-center text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white`}
               aria-label="Open Navigation Menu"
             >
               <Menu className="h-5 w-5" />
@@ -1952,7 +1961,10 @@ export default function App() {
             </button>
 
             {/* Desktop Page Title */}
-            <h2 className="hidden max-w-xs truncate text-sm font-semibold text-slate-800 sm:block sm:text-base md:max-w-md dark:text-slate-100">
+            <h2
+              className="hidden min-w-0 truncate text-sm font-semibold text-slate-800 sm:block sm:text-base dark:text-slate-100"
+              title={job?.status === "completed" ? job.filename : "Transcript Queue"}
+            >
               {job?.status === "completed" ? `Review: ${job.filename}` : "Transcript Queue"}
             </h2>
           </div>
@@ -2019,9 +2031,9 @@ export default function App() {
                     <span className="rounded border border-red-200 bg-red-100 px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide text-red-800 uppercase sm:text-[9px] dark:border-red-800 dark:bg-red-950 dark:text-red-300">
                       High Demand
                     </span>
-                  ) : activeModelTier === "frontier" ? (
+                  ) : activeModelTier === "frontier" || activeModelTier === "neon" ? (
                     <span
-                      className={`rounded border px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide uppercase sm:text-[9px] ${FRONTIER_THEME_TOKENS.badge}`}
+                      className={`rounded border px-1.5 py-0.5 text-[8px] leading-none font-extrabold tracking-wide uppercase sm:text-[9px] ${activeAccent.badge}`}
                     >
                       Frontier
                     </span>
@@ -2075,7 +2087,7 @@ export default function App() {
                                 Gemini Model Orchestration
                               </h4>
                               <span className="xs:inline-flex hidden items-center gap-1 rounded-md border border-blue-200/60 bg-blue-50 px-2 py-0.5 text-[9px] font-extrabold tracking-wider text-blue-700 uppercase dark:border-blue-800/80 dark:bg-blue-950 dark:text-blue-300">
-                                9-Tier Cascade
+                                10-Tier Cascade
                               </span>
                             </div>
                             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -2108,8 +2120,8 @@ export default function App() {
                               <span
                                 className={`rounded-md border px-2 py-0.5 text-[9px] font-bold tracking-wider whitespace-nowrap uppercase ${
                                   modelStatus.status === "optimal"
-                                    ? activeModelTier === "frontier"
-                                      ? FRONTIER_THEME_TOKENS.badge
+                                    ? activeModelTier === "frontier" || activeModelTier === "neon"
+                                      ? activeAccent.badge
                                       : activeModelTier === "asr"
                                         ? DEDICATED_ASR_THEME_TOKENS.badge
                                         : "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
@@ -2119,7 +2131,7 @@ export default function App() {
                                 }`}
                               >
                                 {modelStatus.status === "optimal"
-                                  ? activeModelTier === "frontier"
+                                  ? activeModelTier === "frontier" || activeModelTier === "neon"
                                     ? "Frontier Active"
                                     : activeModelTier === "asr"
                                       ? "Dedicated ASR"
@@ -2138,9 +2150,9 @@ export default function App() {
                                   Flagship
                                 </span>
                               )}
-                              {activeModelTier === "frontier" && (
+                              {(activeModelTier === "frontier" || activeModelTier === "neon") && (
                                 <span
-                                  className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                  className={`rounded border px-1.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${activeAccent.badge}`}
                                 >
                                   Frontier Tier
                                 </span>
@@ -2176,7 +2188,7 @@ export default function App() {
                                   type="button"
                                   onClick={handleResetModelCascade}
                                   className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-blue-600 transition-colors hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
-                                  title="Reset to default Gemini 4 Hydrogen cascade"
+                                  title="Reset to default Gemini Helium cascade"
                                 >
                                   <RotateCcw className="h-2.5 w-2.5" />
                                   Reset to Default
@@ -2250,8 +2262,8 @@ export default function App() {
                                     SMART mode cannot combine with timestamps/diarization, and
                                     ScribeNode runs a 2nd LLM pass for Markdown & host names (extra
                                     latency & output tokens). Keep{" "}
-                                    <span className="font-semibold">Gemini 4 Hydrogen</span> for
-                                    most podcasts.
+                                    <span className="font-semibold">Gemini Helium</span> for most
+                                    podcasts.
                                   </p>
                                 </div>
                               </div>
@@ -2262,9 +2274,10 @@ export default function App() {
                                 className={`flex items-start gap-2 rounded-xl border p-2.5 text-[11px] ${
                                   modelStatus.status === "degraded"
                                     ? "border-red-200 bg-red-50/90 text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
-                                    : modelStatus.isFrontierSelection ||
+                                    : activeModelTier === "frontier" ||
+                                        activeModelTier === "neon" ||
                                         FRONTIER_MODELS.includes(modelStatus.activeModel)
-                                      ? FRONTIER_THEME_TOKENS.callout
+                                      ? activeAccent.callout
                                       : modelStatus.isCustomSelection
                                         ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-300"
                                         : "border-amber-200 bg-amber-50/90 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
@@ -2274,9 +2287,10 @@ export default function App() {
                                   className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
                                     modelStatus.status === "degraded"
                                       ? "text-red-600 dark:text-red-400"
-                                      : modelStatus.isFrontierSelection ||
+                                      : activeModelTier === "frontier" ||
+                                          activeModelTier === "neon" ||
                                           FRONTIER_MODELS.includes(modelStatus.activeModel)
-                                        ? FRONTIER_THEME_TOKENS.icon
+                                        ? activeAccent.icon
                                         : modelStatus.isCustomSelection
                                           ? "text-indigo-600 dark:text-indigo-400"
                                           : "text-amber-600 dark:text-amber-400"
@@ -2347,7 +2361,7 @@ export default function App() {
                                 type="button"
                                 onClick={handleResetModelCascade}
                                 className="flex cursor-pointer items-center gap-1 text-[10px] font-bold text-blue-600 hover:text-blue-800 hover:underline dark:text-blue-400 dark:hover:text-blue-300"
-                                title="Reset cascade to standard Gemini 4 Hydrogen hierarchy"
+                                title="Reset cascade to standard Gemini Helium hierarchy"
                               >
                                 <RotateCcw className="h-2.5 w-2.5" /> Reset Cascade
                               </button>
@@ -2358,7 +2372,7 @@ export default function App() {
                             )}
                           </div>
 
-                          {/* Complete 9-Tier Sequence List */}
+                          {/* Complete 10-Tier Sequence List */}
                           <div className="space-y-1.5 text-xs font-medium">
                             {modelStatus.fallbackModels.map((m, idx) => {
                               const isActive = modelStatus.activeModel === m;
@@ -2402,9 +2416,9 @@ export default function App() {
                                           Flagship
                                         </span>
                                       )}
-                                      {rowTier === "frontier" && (
+                                      {(rowTier === "frontier" || rowTier === "neon") && (
                                         <span
-                                          className={`py-0.2 shrink-0 rounded border px-1.5 text-[8px] font-extrabold tracking-wider uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                          className={`py-0.2 shrink-0 rounded border px-1.5 text-[8px] font-extrabold tracking-wider uppercase ${rowAccent.badge}`}
                                         >
                                           Frontier
                                         </span>
@@ -2463,21 +2477,23 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleReset}
+                title="Back to List"
                 className={`xs:px-2.5 px-2 sm:px-3 ${HEADER_CONTROL_TOKENS.height} border border-slate-200/80 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700/80 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${HEADER_CONTROL_TOKENS.radius} flex shrink-0 cursor-pointer items-center gap-1 text-xs font-bold transition-colors ${HEADER_CONTROL_TOKENS.shadow} focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden`}
               >
                 <RotateCcw className="h-3 w-3 shrink-0" />
-                <span className="hidden sm:inline">Back to List</span>
-                <span className="sm:hidden">List</span>
+                <span className="hidden xl:inline">Back to List</span>
+                <span className="xl:hidden">List</span>
               </button>
             )}
             <button
               type="button"
               onClick={handleReset}
+              title="New Transcription"
               className={`xs:px-2.5 px-2 sm:px-3 ${HEADER_CONTROL_TOKENS.height} border border-blue-600 bg-blue-600 text-white hover:border-blue-700 hover:bg-blue-700 ${HEADER_CONTROL_TOKENS.radius} text-xs font-bold ${HEADER_CONTROL_TOKENS.shadow} flex shrink-0 cursor-pointer items-center gap-1 transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:outline-hidden`}
             >
               <Plus className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden sm:inline">New Transcription</span>
-              <span className="sm:hidden">New</span>
+              <span className="hidden xl:inline">New Transcription</span>
+              <span className="xl:hidden">New</span>
             </button>
           </div>
         </header>
@@ -3004,10 +3020,10 @@ export default function App() {
                         className={`relative flex flex-1 shrink-0 cursor-pointer items-center justify-center gap-1 border-b-2 px-2 py-2.5 text-center text-[10px] font-bold tracking-wider whitespace-nowrap uppercase transition-all ${
                           activeAnalysisTab === tab
                             ? tab === "deep_synthesis"
-                              ? "border-purple-600 bg-purple-50/20 font-extrabold text-purple-700 dark:border-purple-500 dark:bg-purple-950/20 dark:text-purple-400"
+                              ? deepSynthesisTheme.tabActive
                               : "border-blue-600 bg-blue-50/20 font-extrabold text-blue-700 dark:border-blue-500 dark:bg-blue-950/20 dark:text-blue-400"
                             : tab === "deep_synthesis"
-                              ? "border-transparent text-purple-700/80 hover:bg-purple-50/50 hover:text-purple-800 dark:text-purple-300/80 dark:hover:bg-purple-950/30 dark:hover:text-purple-200"
+                              ? deepSynthesisTheme.tabInactive
                               : "border-transparent text-slate-500 hover:bg-slate-50/50 hover:text-blue-700 dark:text-slate-400 dark:hover:bg-slate-800/50 dark:hover:text-blue-300"
                         }`}
                       >
@@ -3016,7 +3032,7 @@ export default function App() {
                         {tab === "chapters" && <Clock className="h-3 w-3" />}
                         {tab === "social_media" && <Share2 className="h-3 w-3" />}
                         {tab === "deep_synthesis" && (
-                          <Sparkles className={`h-3 w-3 ${FRONTIER_THEME_TOKENS.icon}`} />
+                          <Sparkles className={`h-3 w-3 ${deepSynthesisTheme.icon}`} />
                         )}
                         <span>
                           {tab === "summary" && "Summary"}
@@ -3027,19 +3043,19 @@ export default function App() {
                         </span>
                         {tab === "deep_synthesis" && (
                           <span
-                            className={`py-0.2 hidden rounded border px-1 text-[7px] font-extrabold uppercase sm:inline-block ${FRONTIER_THEME_TOKENS.badge}`}
+                            className={`py-0.2 hidden rounded border px-1 text-[7px] font-extrabold uppercase sm:inline-block ${deepSynthesisTheme.badge}`}
                           >
-                            Argon
+                            {deepSynthesisBadgeLabel}
                           </span>
                         )}
                         {job && (job[tab] || analysisResults[tab]) ? (
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${tab === "deep_synthesis" ? "bg-purple-600 dark:bg-purple-400" : "bg-blue-600 dark:bg-blue-400"} ml-0.5`}
+                            className={`h-1.5 w-1.5 rounded-full ${tab === "deep_synthesis" ? deepSynthesisTheme.dot : "bg-blue-600 dark:bg-blue-400"} ml-0.5`}
                           />
                         ) : job?.status === "generating_assets" &&
                           job.autoAssetsProgress?.current === tab ? (
                           <span
-                            className={`ml-0.5 h-1.5 w-1.5 animate-ping rounded-full ${tab === "deep_synthesis" ? "bg-purple-500" : "bg-blue-500"}`}
+                            className={`ml-0.5 h-1.5 w-1.5 animate-ping rounded-full ${tab === "deep_synthesis" ? deepSynthesisTheme.dotPing : "bg-blue-500"}`}
                             title="Auto-generating now"
                           />
                         ) : analysisErrors[tab] ? (
@@ -3165,23 +3181,23 @@ export default function App() {
                             <div className="flex flex-1 flex-col space-y-2">
                               {activeAnalysisTab === "deep_synthesis" && (
                                 <div
-                                  className={`flex items-center justify-between gap-2 rounded-lg border p-2 text-[11px] select-none ${FRONTIER_THEME_TOKENS.callout}`}
+                                  className={`flex items-center justify-between gap-2 rounded-lg border p-2 text-[11px] select-none ${deepSynthesisTheme.callout}`}
                                 >
                                   <div className="flex min-w-0 items-center gap-1.5">
                                     <Sparkles
-                                      className={`h-3.5 w-3.5 shrink-0 ${FRONTIER_THEME_TOKENS.icon}`}
+                                      className={`h-3.5 w-3.5 shrink-0 ${deepSynthesisTheme.icon}`}
                                     />
                                     <span className="truncate">
                                       Frontier Deep Synthesis · Model:{" "}
                                       <strong>
                                         {formatModelDisplayName(
-                                          job?.deep_synthesis_model || "gemini-4-argon"
+                                          job?.deep_synthesis_model || "gemini-4-carbon"
                                         )}
                                       </strong>
                                     </span>
                                   </div>
                                   <span
-                                    className={`shrink-0 rounded border px-1.5 py-0.5 text-[8px] font-bold uppercase ${FRONTIER_THEME_TOKENS.badge}`}
+                                    className={`shrink-0 rounded border px-1.5 py-0.5 text-[8px] font-bold uppercase ${deepSynthesisTheme.badge}`}
                                   >
                                     Frontier Tier
                                   </span>
@@ -3207,7 +3223,7 @@ export default function App() {
                           <Sparkles
                             className={`mb-3 h-6 w-6 animate-spin ${
                               activeAnalysisTab === "deep_synthesis"
-                                ? FRONTIER_THEME_TOKENS.icon
+                                ? deepSynthesisTheme.icon
                                 : "text-blue-500"
                             }`}
                           />
@@ -3223,9 +3239,9 @@ export default function App() {
                               {job.status === "generating_assets" &&
                               job.autoAssetsProgress?.current &&
                               job.autoAssetsProgress.current !== activeAnalysisTab
-                                ? "Waiting for previous asset to warm Gemini 4's 5-min prefix cache..."
+                                ? "Waiting for previous asset to warm Gemini Helium's 5-min prefix cache..."
                                 : activeAnalysisTab === "deep_synthesis"
-                                  ? "Gemini 4 Argon is synthesizing deep logic and thematic nuances..."
+                                  ? "Gemini 4 Carbon is synthesizing deep logic and thematic nuances..."
                                   : "Gemini is processing speech semantics..."}
                             </p>
                           </div>
@@ -3284,7 +3300,7 @@ export default function App() {
                                     type="button"
                                     onClick={handleResetModelCascade}
                                     className="flex cursor-pointer items-center gap-1.5 rounded border border-slate-300 bg-white px-3 py-1.5 text-[10px] font-bold tracking-wider text-slate-700 uppercase shadow-sm transition-colors hover:bg-slate-100 focus-visible:ring-1 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                                    title="Reset to flagship Gemini 4 Hydrogen cascade"
+                                    title="Reset to flagship Gemini Helium cascade"
                                   >
                                     <RotateCcw className="h-3 w-3 text-blue-500" />
                                     Reset to Flagship
@@ -3307,7 +3323,7 @@ export default function App() {
                           ) : (
                             <>
                               <div
-                                className={`h-10 w-10 ${activeAnalysisTab === "deep_synthesis" ? "bg-purple-50 text-purple-600 dark:bg-purple-950/80 dark:text-purple-400" : "bg-blue-50 text-blue-600 dark:bg-blue-950/80 dark:text-blue-400"} flex items-center justify-center rounded-full`}
+                                className={`h-10 w-10 ${activeAnalysisTab === "deep_synthesis" ? deepSynthesisTheme.emptyIconBox : "bg-blue-50 text-blue-600 dark:bg-blue-950/80 dark:text-blue-400"} flex items-center justify-center rounded-full`}
                               >
                                 <Sparkles className="h-5 w-5 animate-pulse" />
                               </div>
@@ -3334,11 +3350,11 @@ export default function App() {
                                 </p>
                                 {activeAnalysisTab === "deep_synthesis" && (
                                   <div
-                                    className={`mx-auto max-w-xs rounded-lg border p-2 text-left text-[10px] leading-relaxed ${FRONTIER_THEME_TOKENS.callout}`}
+                                    className={`mx-auto max-w-xs rounded-lg border p-2 text-left text-[10px] leading-relaxed ${deepSynthesisTheme.callout}`}
                                   >
-                                    ⚡ <strong>Frontier Mode:</strong> Prioritizes Gemini 4 Argon
-                                    with automatic failover to Gemini 4 Hydrogen if rate limits or
-                                    billing constraints occur.
+                                    ⚡ <strong>Frontier Mode:</strong> Prioritizes Gemini 4 Carbon
+                                    (with Gemini 4 Neon fallback) and automatically cascades to
+                                    Gemini Helium if rate limits or billing constraints occur.
                                   </div>
                                 )}
                               </div>
@@ -3347,13 +3363,13 @@ export default function App() {
                                 onClick={() => generateAnalysis(activeAnalysisTab)}
                                 className={`${
                                   activeAnalysisTab === "deep_synthesis"
-                                    ? FRONTIER_THEME_TOKENS.ctaButton
+                                    ? deepSynthesisTheme.ctaButton
                                     : "bg-blue-600 text-white hover:bg-blue-700 focus-visible:ring-blue-500"
                                 } flex cursor-pointer items-center gap-1.5 rounded px-4 py-2 text-[10px] font-bold tracking-wider uppercase shadow-sm transition-colors focus-visible:ring-2`}
                               >
                                 <Sparkles className="h-3.5 w-3.5" />
                                 {activeAnalysisTab === "deep_synthesis"
-                                  ? "Generate with Gemini 4 Argon"
+                                  ? "Generate with Gemini 4 Carbon"
                                   : "Generate with Gemini"}
                               </button>
                             </>
@@ -4278,7 +4294,12 @@ export default function App() {
                                           )}
                                           {item.deep_synthesis && (
                                             <span
-                                              className={`flex items-center rounded border p-0.5 ${FRONTIER_THEME_TOKENS.miniIcon}`}
+                                              className={`flex items-center rounded border p-0.5 ${
+                                                resolveModelAccent(item.deep_synthesis_model) ===
+                                                "neon"
+                                                  ? NEON_THEME_TOKENS.miniIcon
+                                                  : FRONTIER_THEME_TOKENS.miniIcon
+                                              }`}
                                               title="Frontier Deep Synthesis Available"
                                             >
                                               <Sparkles className="h-2.5 w-2.5" />
@@ -4510,7 +4531,11 @@ export default function App() {
                                       )}
                                       {item.deep_synthesis && (
                                         <span
-                                          className={`flex items-center rounded border p-0.5 ${FRONTIER_THEME_TOKENS.miniIcon}`}
+                                          className={`flex items-center rounded border p-0.5 ${
+                                            resolveModelAccent(item.deep_synthesis_model) === "neon"
+                                              ? NEON_THEME_TOKENS.miniIcon
+                                              : FRONTIER_THEME_TOKENS.miniIcon
+                                          }`}
                                           title="Frontier Deep Synthesis Available"
                                         >
                                           <Sparkles className="h-2.5 w-2.5" />
@@ -4777,7 +4802,7 @@ export default function App() {
           >
             <Sparkles className="h-3.5 w-3.5 text-blue-500 transition-transform group-hover:scale-110" />
             <span className="font-mono text-xs font-bold text-slate-800 dark:text-slate-100">
-              v1.8.1
+              v1.9.0
             </span>
             <span className="xs:inline hidden border-l border-slate-200 pl-1.5 text-[10px] font-normal text-slate-400 sm:pl-2 dark:border-slate-700 dark:text-slate-500">
               About & Release Notes

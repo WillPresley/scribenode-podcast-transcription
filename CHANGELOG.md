@@ -4,6 +4,24 @@ All notable changes to **ScribeNode** are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-18 — Gemini Helium Flagship, Frontier Carbon & Neon, TypeScript 7 & Responsive Header
+
+### Added
+- **Gemini Helium (`gemini-helium`) as `#1` Flagship Model**: Upgraded to `@google/genai@^3.12.0` and promoted `gemini-helium` to the primary default model for audio transcription, multimodal comprehension, and downstream analysis inside an expanded **10-tier automatic failover cascade** (`gemini-helium` → `gemini-4-hydrogen` → `gemini-3.8-flash` → `gemini-3.6-flash` → `gemini-flash-latest` → `gemini-flash-lite-latest` → `gemini-3.1-flash-lite` → `gemini-3.7-flash` → `gemini-3.5-flash` → `gemini-3.5-flash-lite`), with automatic normalization mapping `gemini-4-helium` → `gemini-helium`.
+- **Frontier Gemini 4 Carbon & Neon (`FRONTIER_MODELS`)**: Replaced deprecated `gemini-4-argon` with both `gemini-4-carbon` (primary) and `gemini-4-neon` (secondary fallback) for opt-in `deep_synthesis` analysis (`carbon` / `neon` aliases supported in `AUTO_GENERATE_ASSETS`), automatically redirecting legacy `gemini-4-argon` requests to `gemini-4-carbon`.
+- **Dedicated Cyan Accent Theme for Gemini 4 Neon (`NEON_THEME_TOKENS`)**: Added a fourth model-aware accent tier (`"neon"`) using electric cyan (`#0891b2`, with `cyan-700` WCAG AA buttons) across Light and Dark modes—visually separating **Neon (Cyan)** from **Carbon (Purple)**, **Dedicated ASR (Orange)**, and standard **Gemini Helium (Blue)** across the header trigger, orchestration modal, cascade list, badges, notice callouts, Insights Hub Deep Synthesis tab, queue rows, mini-icons, and Quick Preview.
+
+### Changed
+- **Helium / Gemini 4 Thinking-Level & Prompt-Caching Capabilities**: Added `isGeminiHeliumModel`, `supportsRequestCacheControl`, and `supportsXhighThinking` in `server/transcriptionEngine.ts`; preserved `MINIMAL` thinking on `gemini-helium` (promoting `MINIMAL` → `LOW` on numbered Gemini 4 models), permitted `XHIGH` on `gemini-helium` / `gemini-4-helium` / `gemini-4-hydrogen` / `gemini-4-neon` (clamping `XHIGH` → `HIGH` on `gemini-4-carbon` / `gemini-4-argon` / Gemini 3), and extended `cacheControl` and `candidateCount` safeguards across Helium and Gemini 4.
+- **TypeScript 7 & Supply Chain Updates**: Upgraded `typescript` (`~5.9.3` → `^7.1.2`, fixing `TS2769` in `vite.config.ts` via `allowedHosts: true as const`), `@google/genai` (`^3.12.0`), `lucide-react` (`^1.94.0`), `dotenv` (`^18.0.10`), and transitive security overrides (`minimatch@^11.0.15`, `ws@^8.23.3`) with `0` `npm audit` vulnerabilities and verified `x86-64-v2` homelab CPU safety (keeping `oxfmt` pinned at `0.79.0`).
+- **Docs, Metadata & Test Suite Alignment**: Synchronized `metadata.json`, `index.html`, `.env.example`, `docker-compose.yml`, `README.md`, architecture diagrams, project guidelines, and the full Vitest unit/integration suite (428 passing tests) for `v1.9.0` **"Essien"**.
+
+### Fixed
+- **Header Overflow on Long Transcript Titles**: Fixed a flex-shrinking issue in the top header bar where long filenames pushed **Back to List** / **New Transcription** off-screen on split panes and medium viewports; titles now truncate fluidly with hover tooltips and action buttons switch to compact **List** / **New** labels below `xl`.
+- **Stale UI Badges & Hardcoded Theme Classes**: Updated the lingering `Argon` Deep Synthesis tab badge to dynamically display `Carbon` or `Neon`, updated the orchestration modal header badge from `9-Tier Cascade` to `10-Tier Cascade`, and replaced hardcoded `purple-` classes in the Insights Hub and popover callout with semantic theme tokens.
+
+---
+
 ## [1.8.1] - 2026-12-11 — Automated Releases, Historical Backfill & Gitea CI Parity
 
 ### Added

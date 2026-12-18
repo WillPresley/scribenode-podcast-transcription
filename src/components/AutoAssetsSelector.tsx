@@ -47,7 +47,7 @@ const ASSET_OPTIONS: Array<{
     mode: "deep_synthesis",
     label: "Frontier",
     title:
-      "Explicit opt-in: Auto-generate Deep Synthesis using paid Gemini 4 Argon (not included in All)",
+      "Explicit opt-in: Auto-generate Deep Synthesis using paid Gemini 4 Carbon (Frontier; not included in All)",
     isFrontier: true,
   },
 ];
@@ -75,7 +75,7 @@ export function AutoAssetsSelector({
     } else {
       nextSet.add(mode);
     }
-    // Preserve canonical prime-then-run order (standard Hydrogen tabs first, deep_synthesis last)
+    // Preserve canonical prime-then-run order (standard Helium tabs first, deep_synthesis last)
     onChange(ALL_AUTO_ASSET_MODES.filter((m) => nextSet.has(m)));
   };
 
@@ -130,7 +130,7 @@ export function AutoAssetsSelector({
               )
             }
             disabled={allStandardSelected}
-            title="Select all 4 standard Gemini 4 Hydrogen insights (excludes paid Frontier)"
+            title="Select all 4 standard Gemini Helium insights (excludes paid Frontier)"
             className="cursor-pointer text-slate-500 transition-colors hover:text-blue-600 disabled:cursor-default disabled:opacity-40 dark:text-slate-400 dark:hover:text-blue-400"
           >
             All (4)
@@ -222,7 +222,7 @@ export function AutoAssetsSelector({
                 <span
                   className={`py-0.2 shrink-0 rounded border px-1 text-[8px] font-extrabold tracking-wide uppercase ${FRONTIER_THEME_TOKENS.badge}`}
                 >
-                  Argon
+                  Carbon
                 </span>
               ) : null}
             </button>
@@ -236,30 +236,30 @@ export function AutoAssetsSelector({
           "Transcript only — you can still generate any insight manually from the Insights Hub afterward."
         ) : standardSelectedCount >= 2 ? (
           <>
-            Runs sequentially right after transcription so follow-up insights reuse Gemini 4&apos;s
-            5-min prefix cache (95% read discount).
+            Runs sequentially right after transcription so follow-up insights reuse Gemini
+            Helium&apos;s 5-min prefix cache (95% read discount).
             {hasFrontier && (
               <span className={`ml-1 font-semibold ${FRONTIER_THEME_TOKENS.accentText}`}>
-                Frontier uses Gemini 4 Argon (explicit per-session opt-in, higher paid cost, cache
+                Frontier uses Gemini 4 Carbon (explicit per-session opt-in, higher paid cost, cache
                 writes off).
               </span>
             )}
           </>
         ) : standardSelectedCount === 1 ? (
           <>
-            Generates automatically after transcription and pre-warms Gemini 4&apos;s 5-min cache
-            for additional manual tabs.
+            Generates automatically after transcription and pre-warms Gemini Helium&apos;s 5-min
+            cache for additional manual tabs.
             {hasFrontier && (
               <span className={`ml-1 font-semibold ${FRONTIER_THEME_TOKENS.accentText}`}>
-                Frontier uses Gemini 4 Argon (explicit per-session opt-in, higher paid cost, cache
+                Frontier uses Gemini 4 Carbon (explicit per-session opt-in, higher paid cost, cache
                 writes off).
               </span>
             )}
           </>
         ) : (
           <span className={`font-semibold ${FRONTIER_THEME_TOKENS.accentText}`}>
-            Frontier Deep Synthesis runs on Gemini 4 Argon after transcription (explicit per-session
-            opt-in, higher paid cost, cache writes off).
+            Frontier Deep Synthesis runs on Gemini 4 Carbon after transcription (explicit
+            per-session opt-in, higher paid cost, cache writes off).
           </span>
         )}
       </p>

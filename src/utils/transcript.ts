@@ -415,10 +415,17 @@ export const convertTranscriptToSrt = (rawText: string): string => {
 };
 
 export const formatModelDisplayName = (modelId?: string): string => {
-  if (!modelId) return "Gemini 4 Hydrogen";
+  if (!modelId) return "Gemini Helium";
   switch (modelId) {
+    case "gemini-helium":
+    case "gemini-4-helium":
+      return "Gemini Helium";
     case "gemini-4-hydrogen":
       return "Gemini 4 Hydrogen";
+    case "gemini-4-carbon":
+      return "Gemini 4 Carbon";
+    case "gemini-4-neon":
+      return "Gemini 4 Neon";
     case "gemini-4-argon":
       return "Gemini 4 Argon";
     case "gemini-transcribe-1":

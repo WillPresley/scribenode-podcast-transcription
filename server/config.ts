@@ -174,6 +174,8 @@ const ANALYSIS_ASSET_ALIASES: Record<string, AnalysisAssetMode> = {
   deep_synthesis: "deep_synthesis",
   frontier: "deep_synthesis",
   argon: "deep_synthesis",
+  carbon: "deep_synthesis",
+  neon: "deep_synthesis",
 };
 
 /**
@@ -181,12 +183,12 @@ const ANALYSIS_ASSET_ALIASES: Record<string, AnalysisAssetMode> = {
  * an environment string (e.g. "summary,key_takeaways", "all", "none"), a JSON
  * array string from multipart FormData, or a string[] from JSON request bodies.
  *
- * Note: "all" (or "standard") expands strictly to the 4 standard Gemini 4 Hydrogen
- * assets so higher-cost Frontier (`deep_synthesis` / `gemini-4-argon`) is never
- * enabled accidentally. Combine `"all,deep_synthesis"` to opt into all 5 explicitly.
+ * Note: "all" (or "standard") expands strictly to the 4 standard Gemini Helium
+ * assets so higher-cost Frontier (`deep_synthesis` / `gemini-4-carbon` / `gemini-4-neon`)
+ * is never enabled accidentally. Combine `"all,deep_synthesis"` to opt into all 5 explicitly.
  *
  * Always deduplicates and returns assets in canonical prime-then-run order:
- * standard Gemini 4 Hydrogen tabs first (to warm the 5-minute prefix cache),
+ * standard Gemini Helium tabs first (to warm the 5-minute prefix cache),
  * followed by `deep_synthesis` last.
  */
 export const parseAutoGenerateAssets = (
@@ -260,7 +262,7 @@ export const parseAutoGenerateAssets = (
     }
   }
 
-  // Return in canonical order (standard Gemini 4 Hydrogen tabs first, deep_synthesis last)
+  // Return in canonical order (standard Gemini Helium tabs first, deep_synthesis last)
   return ALL_ANALYSIS_ASSET_MODES.filter((mode) => resolvedSet.has(mode));
 };
 

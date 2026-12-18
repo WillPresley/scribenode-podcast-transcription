@@ -62,8 +62,8 @@ describe("API Integration & Route Endpoints", () => {
       expect(res.body.hasGeminiKey).toBe(true);
       expect(res.body.maxUploadSizeMB).toBe(100);
       expect(res.body.modelStatus).toBeDefined();
-      expect(res.body.modelStatus.primaryModel).toBe("gemini-4-hydrogen");
-      expect(res.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
+      expect(res.body.modelStatus.primaryModel).toBe("gemini-helium");
+      expect(res.body.modelStatus.activeModel).toBe("gemini-helium");
     });
 
     it("returns custom MAX_UPLOAD_SIZE_MB in /api/config when configured", async () => {
@@ -85,9 +85,10 @@ describe("API Integration & Route Endpoints", () => {
       const app = createApp({ storage, skipVite: true });
       const res = await request(app).get("/api/model-status");
       expect(res.status).toBe(200);
-      expect(res.body.primaryModel).toBe("gemini-4-hydrogen");
-      expect(res.body.activeModel).toBe("gemini-4-hydrogen");
+      expect(res.body.primaryModel).toBe("gemini-helium");
+      expect(res.body.activeModel).toBe("gemini-helium");
       expect(res.body.status).toBe("optimal");
+      expect(res.body.fallbackModels).toContain("gemini-helium");
       expect(res.body.fallbackModels).toContain("gemini-4-hydrogen");
       expect(res.body.fallbackModels).toContain("gemini-3.8-flash");
       expect(res.body.fallbackModels).toContain("gemini-3.7-flash");
@@ -105,6 +106,11 @@ describe("API Integration & Route Endpoints", () => {
             {
               name: "models/gemini-3.8-flash",
               displayName: "Gemini 3.8 Flash",
+              supportedActions: ["generateContent"],
+            },
+            {
+              name: "models/gemini-helium",
+              displayName: "Gemini Helium",
               supportedActions: ["generateContent"],
             },
             {
@@ -126,8 +132,9 @@ describe("API Integration & Route Endpoints", () => {
       expect(res.body.models).toBeInstanceOf(Array);
       expect(res.body.configuredCascade).toBeInstanceOf(Array);
       expect(res.body.source).toBe("live_genai_api");
-      expect(res.body.models[0].name).toBe("gemini-4-hydrogen");
-      expect(res.body.models[1].name).toBe("gemini-3.8-flash");
+      expect(res.body.models[0].name).toBe("gemini-helium");
+      expect(res.body.models[1].name).toBe("gemini-4-hydrogen");
+      expect(res.body.models[2].name).toBe("gemini-3.8-flash");
     });
 
     it("allows manually selecting a model and re-ordering fallbacks via POST /api/model-status", async () => {
@@ -151,28 +158,41 @@ describe("API Integration & Route Endpoints", () => {
       // Reset back to default
       const resetRes = await request(app).post("/api/model-status").send({ reset: true });
       expect(resetRes.status).toBe(200);
-      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
-      expect(resetRes.body.modelStatus.fallbackModels[0]).toBe("gemini-4-hydrogen");
+      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-helium");
+      expect(resetRes.body.modelStatus.fallbackModels[0]).toBe("gemini-helium");
       expect(resetRes.body.modelStatus.isCustomSelection).toBe(false);
       expect(resetRes.body.modelStatus.lastFallbackReason).toBeUndefined();
     });
 
-    it("allows selecting frontier model gemini-4-argon with isFrontierSelection=true via POST /api/model-status", async () => {
+    it("allows selecting frontier models gemini-4-carbon and gemini-4-neon with isFrontierSelection=true and migrates legacy gemini-4-argon", async () => {
       const app = createApp({ storage, skipVite: true });
 
-      const selectRes = await request(app)
+      const carbonRes = await request(app)
+        .post("/api/model-status")
+        .send({ model: "gemini-4-carbon" });
+      expect(carbonRes.status).toBe(200);
+      expect(carbonRes.body.success).toBe(true);
+      expect(carbonRes.body.modelStatus.activeModel).toBe("gemini-4-carbon");
+      expect(carbonRes.body.modelStatus.isFrontierSelection).toBe(true);
+      expect(carbonRes.body.modelStatus.lastFallbackReason).toContain("Frontier model prioritized");
+
+      const neonRes = await request(app).post("/api/model-status").send({ model: "gemini-4-neon" });
+      expect(neonRes.status).toBe(200);
+      expect(neonRes.body.modelStatus.activeModel).toBe("gemini-4-neon");
+      expect(neonRes.body.modelStatus.isFrontierSelection).toBe(true);
+
+      // Deprecated gemini-4-argon auto-routes to gemini-4-carbon
+      const argonRes = await request(app)
         .post("/api/model-status")
         .send({ model: "gemini-4-argon" });
-      expect(selectRes.status).toBe(200);
-      expect(selectRes.body.success).toBe(true);
-      expect(selectRes.body.modelStatus.activeModel).toBe("gemini-4-argon");
-      expect(selectRes.body.modelStatus.isFrontierSelection).toBe(true);
-      expect(selectRes.body.modelStatus.lastFallbackReason).toContain("Frontier model prioritized");
+      expect(argonRes.status).toBe(200);
+      expect(argonRes.body.modelStatus.activeModel).toBe("gemini-4-carbon");
+      expect(argonRes.body.modelStatus.isFrontierSelection).toBe(true);
 
       // Reset back to default
       const resetRes = await request(app).post("/api/model-status").send({ reset: true });
       expect(resetRes.status).toBe(200);
-      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
+      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-helium");
       expect(resetRes.body.modelStatus.isFrontierSelection).toBe(false);
     });
 
@@ -188,7 +208,7 @@ describe("API Integration & Route Endpoints", () => {
       expect(selectRes.body.modelStatus.isDedicatedSpeechSelection).toBe(true);
       expect(selectRes.body.modelStatus.isCustomSelection).toBe(true);
       expect(selectRes.body.modelStatus.fallbackModels[0]).toBe("gemini-transcribe-1");
-      expect(selectRes.body.modelStatus.fallbackModels[1]).toBe("gemini-4-hydrogen");
+      expect(selectRes.body.modelStatus.fallbackModels[1]).toBe("gemini-helium");
       expect(selectRes.body.modelStatus.lastFallbackReason).toContain("<15 min");
 
       // Legacy gemini-3.5-transcribe normalizes cleanly to gemini-transcribe-1
@@ -202,7 +222,7 @@ describe("API Integration & Route Endpoints", () => {
       // Reset clears dedicated speech selection cleanly
       const resetRes = await request(app).post("/api/model-status").send({ reset: true });
       expect(resetRes.status).toBe(200);
-      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-4-hydrogen");
+      expect(resetRes.body.modelStatus.activeModel).toBe("gemini-helium");
       expect(resetRes.body.modelStatus.isDedicatedSpeechSelection).toBe(false);
     });
 
@@ -475,7 +495,7 @@ describe("API Integration & Route Endpoints", () => {
   });
 
   describe("Downstream Analysis Generation", () => {
-    it("generates summary, key takeaways, chapters, and social media analysis using gemini-4-hydrogen", async () => {
+    it("generates summary, key takeaways, chapters, and social media analysis using gemini-helium", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model, contents }) => {
         return {
           text: `Generated analysis from model ${model} for query: ${JSON.stringify(contents)}`,
@@ -501,17 +521,17 @@ describe("API Integration & Route Endpoints", () => {
         expect(res.status).toBe(200);
         expect(res.body.result).toContain("Generated analysis");
         if (mode === "deep_synthesis") {
-          expect(res.body.modelUsed).toBe("gemini-4-argon");
+          expect(res.body.modelUsed).toBe("gemini-4-carbon");
         } else {
-          expect(res.body.modelUsed).toBe("gemini-4-hydrogen");
+          expect(res.body.modelUsed).toBe("gemini-helium");
         }
       }
 
-      // Check that standard analysis used gemini-4-hydrogen (keeping prefix caching enabled by default)
-      // and deep_synthesis used gemini-4-argon (with XHIGH clamped to HIGH and paid cache writes OFF)
-      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      // Check that standard analysis used gemini-helium (keeping prefix caching enabled by default)
+      // and deep_synthesis used gemini-4-carbon (with XHIGH clamped to HIGH and paid cache writes OFF)
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-helium");
       expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toBeUndefined();
-      expect(mockGenerateContent.mock.calls[4][0].model).toBe("gemini-4-argon");
+      expect(mockGenerateContent.mock.calls[4][0].model).toBe("gemini-4-carbon");
       expect(mockGenerateContent.mock.calls[4][0].config?.thinkingConfig).toEqual({
         thinkingLevel: "HIGH",
       });
@@ -523,10 +543,10 @@ describe("API Integration & Route Endpoints", () => {
       expect(updatedJob?.chapters).toBeDefined();
       expect(updatedJob?.social_media).toBeDefined();
       expect(updatedJob?.deep_synthesis).toBeDefined();
-      expect(updatedJob?.deep_synthesis_model).toBe("gemini-4-argon");
+      expect(updatedJob?.deep_synthesis_model).toBe("gemini-4-carbon");
     });
 
-    it("disables Gemini 4 cache writes on standard analysis tabs when GEMINI_ANALYSIS_CACHE_WRITES=false", async () => {
+    it("disables cache writes on standard analysis tabs when GEMINI_ANALYSIS_CACHE_WRITES=false", async () => {
       const mockGenerateContent = vi.fn().mockResolvedValue({
         text: "Summary with cache writes disabled",
       });
@@ -549,14 +569,14 @@ describe("API Integration & Route Endpoints", () => {
         .post("/api/jobs/sample-sarah/analyze")
         .send({ mode: "summary" });
       expect(res.status).toBe(200);
-      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-hydrogen");
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-helium");
       expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toEqual({ mode: "OFF" });
     });
 
-    it("preserves ThinkingLevel.XHIGH and cacheControl OFF when deep_synthesis fails over from gemini-4-argon to gemini-4-hydrogen", async () => {
+    it("preserves ThinkingLevel.XHIGH and cacheControl OFF when deep_synthesis fails over from gemini-4-carbon to gemini-4-neon and gemini-helium", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model }) => {
-        if (model === "gemini-4-argon") {
-          throw new Error("403 PERMISSION_DENIED: Paid tier key required for gemini-4-argon");
+        if (model === "gemini-4-carbon" || model === "gemini-4-neon") {
+          throw new Error(`403 PERMISSION_DENIED: Paid tier key required for ${model}`);
         }
         return { text: `Deep synthesis from ${model}` };
       });
@@ -572,15 +592,22 @@ describe("API Integration & Route Endpoints", () => {
         .send({ mode: "deep_synthesis" });
 
       expect(res.status).toBe(200);
-      expect(res.body.modelUsed).toBe("gemini-4-hydrogen");
+      expect(res.body.modelUsed).toBe("gemini-helium");
+      expect(mockGenerateContent.mock.calls[0][0].model).toBe("gemini-4-carbon");
       expect(mockGenerateContent.mock.calls[0][0].config?.thinkingConfig).toEqual({
         thinkingLevel: "HIGH",
       });
       expect(mockGenerateContent.mock.calls[0][0].config?.cacheControl).toEqual({ mode: "OFF" });
+      expect(mockGenerateContent.mock.calls[1][0].model).toBe("gemini-4-neon");
       expect(mockGenerateContent.mock.calls[1][0].config?.thinkingConfig).toEqual({
         thinkingLevel: "XHIGH",
       });
       expect(mockGenerateContent.mock.calls[1][0].config?.cacheControl).toEqual({ mode: "OFF" });
+      expect(mockGenerateContent.mock.calls[2][0].model).toBe("gemini-helium");
+      expect(mockGenerateContent.mock.calls[2][0].config?.thinkingConfig).toEqual({
+        thinkingLevel: "XHIGH",
+      });
+      expect(mockGenerateContent.mock.calls[2][0].config?.cacheControl).toEqual({ mode: "OFF" });
     });
 
     it("rejects invalid analysis mode with 400", async () => {
@@ -593,9 +620,9 @@ describe("API Integration & Route Endpoints", () => {
       expect(res.body.error).toBe("Invalid analysis mode");
     });
 
-    it("successfully falls over to secondary analysis models (gemini-3.8-flash) during 503 high demand", async () => {
+    it("successfully falls over to secondary analysis models (gemini-4-hydrogen) during 503 high demand", async () => {
       const mockGenerateContent = vi.fn().mockImplementation(async ({ model }) => {
-        if (model === "gemini-4-hydrogen") {
+        if (model === "gemini-helium") {
           throw new Error(
             "503 Service Unavailable: This model is currently experiencing high demand."
           );
@@ -615,12 +642,12 @@ describe("API Integration & Route Endpoints", () => {
         .send({ mode: "summary" });
 
       expect(res.status).toBe(200);
-      expect(res.body.result).toContain("Generated summary from fallback model gemini-3.8-flash");
-      expect(res.body.modelUsed).toBe("gemini-3.8-flash");
+      expect(res.body.result).toContain("Generated summary from fallback model gemini-4-hydrogen");
+      expect(res.body.modelUsed).toBe("gemini-4-hydrogen");
       expect(res.body.job).toBeDefined();
 
       const updatedJob = storage.get("sample-sarah");
-      expect(updatedJob?.summary).toContain("gemini-3.8-flash");
+      expect(updatedJob?.summary).toContain("gemini-4-hydrogen");
     });
   });
 
@@ -722,7 +749,7 @@ describe("API Integration & Route Endpoints", () => {
             text = "### Takeaways\n1. Sequential priming guarantees cache hits.";
           } else if (contentJson.includes("exhaustive, high-level frontier synthesis")) {
             kind = "deep_synthesis";
-            text = "### Frontier Synthesis\nDeep argon insights.";
+            text = "### Frontier Synthesis\nDeep carbon insights.";
           }
 
           callOrder.push({ kind, model, cacheControl: config?.cacheControl });
@@ -765,8 +792,8 @@ describe("API Integration & Route Endpoints", () => {
       expect(completedJob?.transcript).toContain("Hello podcast listeners");
       expect(completedJob?.summary).toContain("Auto-generated executive summary");
       expect(completedJob?.key_takeaways).toContain("Sequential priming guarantees cache hits");
-      expect(completedJob?.deep_synthesis).toContain("Deep argon insights");
-      expect(completedJob?.deep_synthesis_model).toBe("gemini-4-argon");
+      expect(completedJob?.deep_synthesis).toContain("Deep carbon insights");
+      expect(completedJob?.deep_synthesis_model).toBe("gemini-4-carbon");
       expect(completedJob?.autoAssetsProgress?.completed).toEqual([
         "summary",
         "key_takeaways",
@@ -776,10 +803,10 @@ describe("API Integration & Route Endpoints", () => {
       // Strictly sequential (never parallel) to prevent double 1.25x cache writes
       expect(maxConcurrent).toBe(1);
       expect(callOrder).toEqual([
-        { kind: "audio", model: "gemini-4-hydrogen", cacheControl: { mode: "OFF" } },
-        { kind: "summary", model: "gemini-4-hydrogen", cacheControl: undefined },
-        { kind: "key_takeaways", model: "gemini-4-hydrogen", cacheControl: undefined },
-        { kind: "deep_synthesis", model: "gemini-4-argon", cacheControl: { mode: "OFF" } },
+        { kind: "audio", model: "gemini-helium", cacheControl: { mode: "OFF" } },
+        { kind: "summary", model: "gemini-helium", cacheControl: undefined },
+        { kind: "key_takeaways", model: "gemini-helium", cacheControl: undefined },
+        { kind: "deep_synthesis", model: "gemini-4-carbon", cacheControl: { mode: "OFF" } },
       ]);
     });
 

@@ -30,7 +30,7 @@ describe("Server Configuration & Security Guard Engine", () => {
   describe("getAppVersion", () => {
     it("returns the current version matching package.json", () => {
       const version = getAppVersion();
-      expect(version).toBe("1.8.1");
+      expect(version).toBe("1.9.0");
     });
   });
 
@@ -269,7 +269,7 @@ describe("Server Configuration & Security Guard Engine", () => {
     });
   });
 
-  describe("Gemini 4 Analysis Cache Writes Toggle (isGeminiAnalysisCacheWritesEnabled)", () => {
+  describe("Gemini Helium / Gemini 4 Analysis Cache Writes Toggle (isGeminiAnalysisCacheWritesEnabled)", () => {
     it("defaults to true so multi-tab analysis benefits from shared prefix caching", () => {
       expect(DEFAULT_GEMINI_ANALYSIS_CACHE_WRITES).toBe(true);
       expect(isGeminiAnalysisCacheWritesEnabled({})).toBe(true);
@@ -318,7 +318,7 @@ describe("Server Configuration & Security Guard Engine", () => {
       expect(parseAutoGenerateAssets("[]")).toEqual([]);
     });
 
-    it('maps "all" and "standard" keywords strictly to the 4 standard Hydrogen modes (excluding paid Frontier deep_synthesis)', () => {
+    it('maps "all" and "standard" keywords strictly to the 4 standard Helium modes (excluding paid Frontier deep_synthesis)', () => {
       const all = getAutoGenerateAssets({ AUTO_GENERATE_ASSETS: "all" });
       expect(all).toEqual([...STANDARD_ANALYSIS_ASSET_MODES]);
       expect(all).not.toContain("deep_synthesis");
@@ -350,6 +350,9 @@ describe("Server Configuration & Security Guard Engine", () => {
         "chapters",
         "deep_synthesis",
       ]);
+
+      expect(parseAutoGenerateAssets("summary,carbon")).toEqual(["summary", "deep_synthesis"]);
+      expect(parseAutoGenerateAssets("summary,neon")).toEqual(["summary", "deep_synthesis"]);
     });
 
     it("ignores unknown tokens cleanly", () => {
