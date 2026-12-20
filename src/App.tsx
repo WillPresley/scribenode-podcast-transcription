@@ -4628,7 +4628,7 @@ export default function App() {
 
                 {/* Right Panel: Side Panel Stats & Template Info (col-span-4) */}
                 <div
-                  className={`col-span-12 flex-col gap-4 sm:gap-6 lg:col-span-4 ${
+                  className={`col-span-12 flex-col gap-4 sm:gap-6 lg:relative lg:col-span-4 lg:min-h-[480px] ${
                     mobileDashboardTab === "preview" ? "flex" : "hidden lg:flex"
                   }`}
                 >
@@ -4661,9 +4661,9 @@ export default function App() {
                   */}
 
                   {/* Dark Immersive Preview Panel */}
-                  <div className="flex flex-1 flex-col justify-between rounded-xl border border-slate-800 bg-[#0F172A] p-5 text-white shadow-lg">
-                    <div>
-                      <h3 className="mb-1 flex items-center justify-between text-[10px] font-bold tracking-widest text-slate-400 uppercase">
+                  <div className="flex flex-1 flex-col justify-between rounded-xl border border-slate-800 bg-[#0F172A] p-5 text-white shadow-lg lg:absolute lg:inset-0">
+                    <div className="flex min-h-0 flex-1 flex-col">
+                      <h3 className="mb-1 flex shrink-0 items-center justify-between text-[10px] font-bold tracking-widest text-slate-400 uppercase">
                         <span>Quick Preview</span>
                         {previewJob && (
                           <div className="flex items-center gap-1.5">
@@ -4682,7 +4682,7 @@ export default function App() {
                         )}
                       </h3>
 
-                      <div className="mt-4 max-h-[450px] scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent space-y-4 overflow-y-auto pr-2 lg:max-h-[580px] xl:max-h-[680px]">
+                      <div className="mt-4 max-h-[450px] min-h-0 flex-1 scrollbar-thin scrollbar-thumb-slate-800 scrollbar-track-transparent space-y-4 overflow-y-auto pr-2 lg:max-h-none">
                         {!previewJob ? (
                           <div className="p-8 text-center font-sans text-slate-400">
                             <FileAudio className="mx-auto mb-3 h-8 w-8 text-slate-600" />
