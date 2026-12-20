@@ -1,1 +1,1 @@
-# Tracked placeholder so Git preserves the runtime uploads/ directory (contents are ignored by .gitignore).
+# Persistent uploads directory placeholder (non-empty so workspace snapshots preserve uploads/.gitkeep)
