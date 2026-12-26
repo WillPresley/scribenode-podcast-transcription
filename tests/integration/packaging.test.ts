@@ -29,8 +29,8 @@ describe("Build, Packaging & Release Configuration Verification", () => {
     expect(pkg.overrides?.["fast-uri"]).toBe("^4.2.4");
     expect(pkg.overrides?.["ip-address"]).toBe("^10.7.8");
     expect(pkg.overrides?.["serialize-javascript"]).toBe("^7.1.6");
-    expect(pkg.overrides?.glob).toBe("^14.0.7");
-    expect(pkg.overrides?.minimatch).toBe("^11.0.21");
+    expect(pkg.overrides?.glob).toBe("^14.0.9");
+    expect(pkg.overrides?.minimatch).toBe("^11.0.27");
     expect(pkg.overrides?.terser).toBe("^5.51.4");
     expect(pkg.overrides?.ws).toBe("^8.23.4");
     expect(pkg.overrides?.deepmerge).toBe("4.1.2");
